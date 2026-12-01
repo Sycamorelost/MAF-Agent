@@ -12,13 +12,20 @@
 //! 配置落盘 `data/search_config.json`(只含 engine / base_url,不含 Key);
 //! Key 按 `{engine}-search` 为 id 走 keychain 加密落盘。
 
+mod budget;
 mod engine;
 mod fetch;
+mod filter;
 pub(crate) mod page;
+mod policy;
 mod rank;
 
 use serde::{Deserialize, Serialize};
 
+#[allow(unused_imports)]
+pub(crate) use budget::{
+    SUPPLEMENT_LIMIT, reset as reset_search_budget, try_consume as try_consume_search,
+};
 #[allow(unused_imports)]
 pub use engine::{
     DEFAULT_MCP_SERVER, ENGINES, RawSearchResult, SEARCH_MODES, SearchConfig, SearchEngine,
@@ -27,6 +34,8 @@ pub use engine::{
 };
 #[allow(unused_imports)]
 pub use fetch::{Bocha, SearXng, Tavily};
+pub(crate) use filter::{apply as apply_filter, evidence_kind};
+pub(crate) use policy::SearchPolicy;
 #[allow(unused_imports)]
 pub use rank::{DeepseekSearch, Zhipu};
 
@@ -37,6 +46,12 @@ pub struct SourceItem {
     pub title: String,
     pub url: String,
     pub snippet: String,
+    /// 面向模型的长摘要；界面仍使用 snippet，旧数据没有此字段。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
     pub engine: String,
     pub published: Option<String>,
+    /// 证据类型:原理 / 事实 / 结论 / 观点(由质量门判定,注入时展示给模型)。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<String>,
 }

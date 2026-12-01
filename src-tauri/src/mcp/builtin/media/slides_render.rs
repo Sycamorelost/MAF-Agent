@@ -24,6 +24,61 @@ fn write_temp_png(deck: &Deck, bag: &mut Vec<PathBuf>, bytes: &[u8]) -> Result<P
     bag.push(p.clone());
     Ok(p)
 }
+fn text_box(text: &str, y: f64, background: &str) -> ppt_rs::generator::Shape {
+    use ppt_rs::generator::{Shape, ShapeFill, ShapeType};
+    use ppt_rs::prelude::inches;
+    Shape::new(
+        ShapeType::Rectangle,
+        inches(1.65),
+        inches(y),
+        inches(10.0),
+        inches(0.6),
+    )
+    .with_fill(ShapeFill::new(background).with_transparency(100))
+    .with_text(text)
+}
+fn fit_image(
+    mut image: ppt_rs::Image,
+    x: f64,
+    y: f64,
+    max_w: f64,
+    max_h: f64,
+) -> Result<ppt_rs::Image, String> {
+    use ppt_rs::prelude::inches;
+    if max_w <= 0.0 || max_h <= 0.0 || image.width == 0 || image.height == 0 {
+        return Err("图片可用区域或原始尺寸无效".into());
+    }
+    let scale = (inches(max_w) as f64 / image.width as f64)
+        .min(inches(max_h) as f64 / image.height as f64)
+        .min(1.0);
+    image.width = ((image.width as f64 * scale).round() as u32).max(1);
+    image.height = ((image.height as f64 * scale).round() as u32).max(1);
+    let left = inches(x) + (inches(max_w) - image.width) / 2;
+    let top = inches(y) + (inches(max_h) - image.height) / 2;
+    Ok(image.position(left, top))
+}
+fn stacked_image(
+    image: ppt_rs::Image,
+    slide: &super::slides::Slide,
+) -> Result<ppt_rs::Image, String> {
+    let used: usize = slide
+        .bullets
+        .iter()
+        .map(|b| super::slides_preflight::lines_of(b, slide.body_pt))
+        .sum();
+    let mut y = token::CONTENT_TOP_IN
+        + used as f64 * slide.body_pt as f64 / token::PT_PER_IN * token::LINE_SPACING
+        + 0.15;
+    if let Some(t) = &slide.table {
+        let rows = t.rows.len() + usize::from(!t.header.is_empty());
+        y = y.max(
+            token::TABLE_Y_EMU as f64 / 914_400.0 + rows as f64 * 400_000.0 / 914_400.0 + 0.15,
+        );
+    }
+    let max_h = token::CONTENT_BOTTOM_IN - y;
+    fit_image(image, 0.5, y, 9.0, max_h.min(token::DIAGRAM_H_IN))
+        .map_err(|e| format!("第 {} 页图文区域溢出:{e}", slide.title))
+}
 
 fn chart_of(c: &SlideChart, fallback_title: &str) -> Result<ppt_rs::generator::Chart, String> {
     use ppt_rs::generator::{ChartBuilder, ChartSeries, ChartType};
@@ -59,18 +114,16 @@ pub(super) fn build_and_write(deck: &Deck, session_id: Option<&str>) -> Result<S
 
     let mut pres = ppt_rs::Presentation::with_title(&deck.title).with_theme(theme_of(&deck.theme));
     // 封面:居中大标题 + 可选副标题 + 顶部色条
+    let colors = token::colors(&deck.theme);
     let mut cover = ppt_rs::SlideContent::new(&deck.title)
         .layout(SlideLayout::CenteredTitle)
         .title_size(token::COVER_TITLE_PT)
         .content_size(token::COVER_SUB_PT)
         .with_shapes(chrome(deck, None));
     if let Some(sub) = &deck.subtitle {
-        cover = cover.add_bullet(sub);
+        cover = cover.add_shape(text_box(sub, 4.65, &colors.background));
     }
-    let colors = token::colors(&deck.theme);
-    cover = cover
-        .title_color(&colors.title)
-        .content_color(&colors.text);
+    cover = cover.title_color(&colors.title).content_color(&colors.text);
     pres = pres.add_slide(cover);
 
     let accent = token::accent(&deck.theme);
@@ -154,7 +207,7 @@ pub(super) fn build_and_write(deck: &Deck, session_id: Option<&str>) -> Result<S
                 if let Some(q) = &s.quote
                     && !q.source.is_empty()
                 {
-                    sc = sc.add_bullet(&q.source);
+                    sc = sc.add_shape(text_box(&q.source, 4.65, &colors.background));
                 }
             }
             if s.layout == Layout::Cards && !s.cards.is_empty() {
@@ -177,7 +230,14 @@ pub(super) fn build_and_write(deck: &Deck, session_id: Option<&str>) -> Result<S
                         .ok_or("chart_style=raster 但缺少有效图表数据")?;
                     let png = spec.render_png()?;
                     let p = write_temp_png(deck, &mut temp_imgs, &png)?;
-                    sc = sc.add_image(ppt_rs::Image::from_path(&p)?);
+                    let image = fit_image(
+                        ppt_rs::Image::from_path(&p)?,
+                        token::CHART_X_IN,
+                        token::CHART_Y_IN,
+                        token::CHART_W_IN,
+                        token::CHART_H_IN,
+                    )?;
+                    sc = sc.add_image(image);
                 } else {
                     sc = sc.add_chart(chart_of(c, &s.title)?);
                 }
@@ -192,7 +252,7 @@ pub(super) fn build_and_write(deck: &Deck, session_id: Option<&str>) -> Result<S
                             inches(token::CONTENT_W_IN),
                             inches(token::FOOTER_ROW_H_IN),
                         )
-                        .with_fill(ShapeFill::new(&colors.muted).with_transparency(92))
+                        .with_fill(ShapeFill::new(&colors.background).with_transparency(92))
                         .with_text(&text),
                     );
                 }
@@ -212,24 +272,39 @@ pub(super) fn build_and_write(deck: &Deck, session_id: Option<&str>) -> Result<S
         }
         if let Some(img) = &s.image {
             let path = crate::fs::paths::resolve(&deck.root, img, true)?;
-            sc = sc.add_image(ppt_rs::Image::from_path(&path)?);
-            // 右图版式保留默认图文分区;其余图文同页时上下堆叠,避免图片压住要点
-            if s.layout != Layout::ImageRight {
-                sc.layout_stacked_content();
-            }
+            let image = ppt_rs::Image::from_path(&path)?;
+            let image = if s.layout == Layout::ImageRight {
+                fit_image(
+                    image,
+                    token::IMAGE_RIGHT_X_IN,
+                    token::CONTENT_TOP_IN,
+                    token::IMAGE_RIGHT_W_IN,
+                    token::IMAGE_RIGHT_H_IN,
+                )?
+            } else {
+                stacked_image(image, s)?
+            };
+            sc = sc.add_image(image);
         } else if s.table.is_some() {
             sc.layout_stacked_content();
         }
-        // 结构图(Mermaid 子集):charts-rs 渲染 PNG 插入,非法语法在解析/渲染阶段已报错
+        // 结构图按剩余版心等比缩放并显式定位,避免 ppt-rs 默认尺寸越界。
         if let Some(spec) = &s.diagram {
             let png = spec.render_png()?;
             let p = write_temp_png(deck, &mut temp_imgs, &png)?;
-            let mut image = ppt_rs::Image::from_path(&p)?;
-            let ratio = image.width as f64 / image.height.max(1) as f64;
-            image.height = ppt_rs::prelude::inches(token::DIAGRAM_H_IN);
-            image.width = (image.height as f64 * ratio).round() as u32;
+            let image = ppt_rs::Image::from_path(&p)?;
+            let image = if s.layout == Layout::ImageRight {
+                fit_image(
+                    image,
+                    token::IMAGE_RIGHT_X_IN,
+                    token::CONTENT_TOP_IN,
+                    token::IMAGE_RIGHT_W_IN,
+                    token::IMAGE_RIGHT_H_IN,
+                )?
+            } else {
+                stacked_image(image, s)?
+            };
             sc = sc.add_image(image);
-            sc.layout_stacked_content();
         }
         let mut note_parts = Vec::new();
         if let Some(n) = &s.notes {
@@ -252,14 +327,26 @@ pub(super) fn build_and_write(deck: &Deck, session_id: Option<&str>) -> Result<S
         sc = sc.with_shapes(chrome(deck, Some(page)));
         pres = pres.add_slide(sc);
     }
-    let bytes = pres.build().map_err(|e| format!("生成 pptx 失败:{e}"))?;
-    // 包级校验:解包检查关系/引用;失败不阻断交付,但写入回执便于排查
-    let validation = super::slides_validate::validate_pptx(&bytes);
-    // build 已把图片字节读入包内,临时文件可清理
+    let built = pres
+        .build()
+        .map_err(|e| format!("生成 pptx 失败:{e}"))
+        .and_then(|bytes| super::slides::chart_xml::normalize_package(deck, bytes));
+    // build 已把图片字节读入包内,无论成功与否均清理临时文件。
     for p in &temp_imgs {
         let _ = std::fs::remove_file(p);
     }
-    std::fs::write(&deck.target, &bytes).map_err(|e| format!("写入 pptx 失败: {e}"))?;
+    write_validated(deck, session_id, &built?)
+}
+
+/// 先校验完整 OOXML 包再写盘;任何校验错误都不会产生“成功”的 pptx。
+pub(super) fn write_validated(
+    deck: &Deck,
+    session_id: Option<&str>,
+    bytes: &[u8],
+) -> Result<String, String> {
+    let validation = super::slides_validate::validate_pptx(bytes)
+        .map_err(|errs| format!("OOXML 包/边界校验失败:{}", errs.join(";")))?;
+    std::fs::write(&deck.target, bytes).map_err(|e| format!("写入 pptx 失败: {e}"))?;
 
     let rel = crate::fs::paths::rel_of(&deck.root, &deck.target)
         .unwrap_or_else(|_| deck.target.display().to_string().replace('\\', "/"));
@@ -270,14 +357,10 @@ pub(super) fn build_and_write(deck: &Deck, session_id: Option<&str>) -> Result<S
     if !ok {
         log::warn!("登记演示文稿产物失败: {note}");
     }
-    let mut msg = format!(
-        "已生成演示文稿:{rel}(共 {} 页含封面,{} KB){}",
-        deck.slides.len() + 1,
+    Ok(format!(
+        "已生成演示文稿:{rel}(共 {} 页含封面,{} KB,OOXML 包/可见内容/边界校验通过){}",
+        validation.slide_count,
         bytes.len() / 1024,
         if ok { ",已登记产物" } else { "" }
-    );
-    if let Err(errs) = validation {
-        msg.push_str(&format!(";包校验 {} 处问题:{}", errs.len(), errs.join(";")));
-    }
-    Ok(msg)
+    ))
 }

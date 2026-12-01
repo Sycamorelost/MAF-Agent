@@ -1,4 +1,6 @@
 import type { StreamChunk } from '../../lib/ipc';
+import { useToolActivityStore } from '../../stores/toolActivity';
+import { useSubagentsStore } from '../../stores/subagents';
 
 /** 流式 chunk 写入所依赖的消息 store 动作(由调用方注入,保持引用稳定)。 */
 export interface StreamHandlers {
@@ -24,9 +26,28 @@ export function createStreamChunks(
     else if (chunk.type === 'reasoning') pushStreamReasoning(sessionId, chunk.content);
     // P1-4:后端阶段心跳 —— 占位文案从「准备中」推进到「连接模型中…」
     else if (chunk.type === 'phase') setStreamPhase(sessionId, chunk.phase);
+    // P0-A:工具执行实时活动 —— 活动条只在当前工具执行期间展示
+    else if (chunk.type === 'tool_call_started') {
+      useToolActivityStore.getState().start(sessionId, {
+        toolCallId: chunk.tool_call_id,
+        tool: chunk.tool_name,
+        server: chunk.server_name,
+        args: chunk.arguments ?? null,
+      });
+    } else if (chunk.type === 'tool_progress') {
+      useToolActivityStore.getState().progress(sessionId, chunk.tool_call_id, chunk.chunk);
+    } else if (chunk.type === 'heartbeat') {
+      useToolActivityStore.getState().heartbeat(sessionId, chunk.elapsed_ms);
+    } else if (chunk.type === 'subagent') {
+      useSubagentsStore.getState().upsert(sessionId, chunk.event);
+    }
     // Phase 5e:工具执行结果 —— 以 maf-tool 围栏块并入正文(小字一行 + 折叠详情)
     // 性能:该正文会落库并随历史每轮重发,故单条结果截断到 1000 字符(原 4000)
     else if (chunk.type === 'tool_call_result') {
+      const activity = useToolActivityStore.getState().bySession[sessionId];
+      if (activity?.toolCallId === chunk.tool_call_id) {
+        useToolActivityStore.getState().clear(sessionId);
+      }
       const body = chunk.content.length > 1000
         ? `${chunk.content.slice(0, 1000)}\n…(已截断,完整结果见工具详情)`
         : chunk.content;

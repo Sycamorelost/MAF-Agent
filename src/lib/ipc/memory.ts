@@ -83,11 +83,9 @@ export interface AppSettings {
   nav_order: string[];
   /** 首次启动引导是否已完成(R3 首次安装向导) */
   first_run_completed: boolean;
-  /** 用户自定义应用名称(空 = 使用 "myAgent",仅影响窗口标题/托盘/快捷方式) */
-  custom_app_name: string | null;
   /** 用户自定义应用图标路径(空 = 使用内置图标,仅影响窗口/托盘/快捷方式) */
   custom_app_icon: string | null;
-  /** 用户自定义首页提示语(空 = 使用默认「myAgent | 向更美好的生活出发！」) */
+  /** 用户自定义首页提示语(空 = 使用默认「Question For Truth」) */
   home_prompt: string | null;
   /** 默认工作区根目录(空 = <数据目录>/workspace;环境变量 MYAGENT_WORKSPACE 仍优先) */
   workspace_root: string | null;
@@ -103,6 +101,10 @@ export interface AppSettings {
   attachment_session_max_mb: number;
   /** 单次生成的总时长上限(分钟):1..=1440,默认 10 */
   chat_timeout_minutes: number;
+  /** 单次主对话 run 的累计 token 上限；0 = 不限 */
+  run_token_budget: number;
+  /** 单次主对话 run 的累计费用上限(纳元)；0 = 不限 */
+  run_cost_budget_nano: number;
 }
 
 export const getSettings = () => invoke<AppSettings>('get_settings');

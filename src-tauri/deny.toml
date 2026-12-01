@@ -1,0 +1,69 @@
+# cargo-deny 依赖策略（与 .cargo/audit.toml 互补：audit 查漏洞，deny 查许可证/来源/禁用）
+#
+# 设计取向：单人维护、桌面应用会把整棵依赖树交付给用户，因此许可证与来源必须显式白名单；
+# 但首次接入期把「重复依赖」降为 warn，避免存量多处重复直接阻断开发。
+
+[graph]
+targets = [
+  { triple = "x86_64-pc-windows-msvc" },
+]
+
+[advisories]
+# 漏洞阻断；unmaintained / unsound 仅告警，避免被上游「不再维护」的通用库卡住
+version = 2
+yanked = "deny"
+# 0.22 起此处是检查范围而非等级；这两类提示由 cargo audit 输出，deny 不重复阻断。
+unmaintained = "none"
+unsound = "none"
+ignore = [
+  # 与 .cargo/audit.toml 保持一致：均位于 docx-rs 传递依赖 zip 8.6.0 的 extract() 路径，
+  # 本项目只做内存 by_name 读取，从不调用 extract()。docx-rs 升级后应删除。
+  "RUSTSEC-2026-0367",
+  "RUSTSEC-2026-0368",
+  "RUSTSEC-2026-0369",
+  "RUSTSEC-2026-0429",
+  # 与 .cargo/audit.toml 一致：DOCX 由 docx_guard 拒绝加密和旧式编码；
+  # PPTX 仅生成非加密包；不调用旧 zip 的 extract / ZipStreamReader / zstd 旧帧解压。
+  "RUSTSEC-2026-0403",
+  "RUSTSEC-2026-0545",
+  "RUSTSEC-2026-0546",
+  "RUSTSEC-2026-0547",
+  "RUSTSEC-2026-0548",
+]
+
+[licenses]
+# 允许的许可证集合：覆盖 Rust 生态主流宽松许可证 + Unicode/OpenSSL 例外条款
+version = 2
+confidence-threshold = 0.8
+allow = [
+  "MIT",
+  "MIT-0",
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Zlib",
+  "0BSD",
+  "Unlicense",
+  "CC0-1.0",
+  "MPL-2.0",
+  "BSL-1.0",
+  "Unicode-3.0",
+  "bzip2-1.0.6",
+]
+
+# 本仓库自身的 crate 不参与许可证检查
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+# 明确禁止的 crate 写在这里（当前无）
+deny = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "warn"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

@@ -1,0 +1,224 @@
+/* 会话任务清单:抽屉面板 / 列表 / 行状态。
+   从 settings/tokens.css 拆出,控制单文件体积。 */
+
+/* === 抽屉面板:悬浮层,从紧凑头上方向上浮出,完全脱离文档流 === */
+.chat-todos-drawer {
+  position: absolute;
+  bottom: calc(var(--ctl-h) + 6px); /* 紧凑头和抽屉间留 6px 间隙 */
+  left: 0;
+  right: 0;
+  z-index: var(--z-base);
+  background: var(--bg-surface);
+  border: 1px solid var(--text-4); /* 高亮30%:用最深灰代替默认边框 */
+  border-radius: var(--radius-m);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.22),
+    0 2px 6px rgba(0, 0, 0, 0.15); /* 增强阴影 */
+  overflow: hidden;
+  /* 头部固定 + 列表滚动:抽屉总高由 ChatTodos 按可用空间写 maxHeight,
+     小窗里也只会内部滚动,不会顶出窗口被裁。 */
+  display: flex;
+  flex-direction: column;
+  animation: todos-drawer-pop 0.18s ease-out;
+  transform-origin: bottom center;
+  outline: 1px solid rgba(255, 255, 255, 0.06); /* 内侧亮描边,增强悬浮感 */
+}
+@keyframes todos-drawer-pop {
+  from {
+    transform: translateY(6px) scaleY(0.94);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scaleY(1);
+    opacity: 1;
+  }
+}
+.chat-todos-drawer.is-closing {
+  animation: todos-drawer-pop-rev 0.18s ease-in forwards;
+}
+@keyframes todos-drawer-pop-rev {
+  from {
+    transform: translateY(0) scaleY(1);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(6px) scaleY(0.94);
+    opacity: 0;
+  }
+}
+.chat-todos-drawer-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 36px; /* 行高加大,宽松感 */
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--text-4); /* 高亮30% */
+  box-sizing: border-box;
+  flex: none;
+  background: var(--bg-surface);
+  line-height: 1.6;
+}
+.chat-todos-drawer-head-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-family: var(--font);
+  font-size: var(--font-caption);
+  color: var(--text-1);
+  text-align: left;
+  cursor: default; /* 只读:箭头变默认 */
+  min-width: 0;
+  pointer-events: none; /* 禁止点击 */
+  user-select: none;
+}
+.chat-todos-drawer-head-main .chat-todos-title {
+  flex: none;
+}
+.chat-todos-drawer-head-main .chat-todos-count {
+  flex: none;
+}
+.chat-todos-refresh,
+.chat-todos-close {
+  flex: none;
+  width: var(--ctl-h);
+  height: var(--ctl-h);
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+.chat-todos-refresh:hover,
+.chat-todos-close:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+/* 手动刷新进行中:图标持续旋转直到拉取完成(由组件 .spin 控制) */
+.chat-todos-refresh svg.spin {
+  animation: todos-spin 0.7s linear infinite;
+}
+.chat-todos-refresh:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+@keyframes todos-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+.chat-todos-list {
+  list-style: none;
+  padding: var(--space-3) var(--space-4); /* 四周加大内边距,宽松 */
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3); /* 任务间间距放大(原 space-2) */
+  flex: 1 1 auto;
+  min-height: 0; /* 允许在抽屉被压矮时收缩,才能内部滚动 */
+  max-height: 280px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  scrollbar-width: thin;
+}
+/* 抽屉内滚动条(细 + 主题色),与其它列表保持一致 */
+.chat-todos-list::-webkit-scrollbar {
+  width: 6px;
+}
+.chat-todos-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.chat-todos-list::-webkit-scrollbar-thumb {
+  background: var(--text-4);
+  border-radius: 3px;
+}
+.chat-todos-list::-webkit-scrollbar-thumb:hover {
+  background: var(--text-3);
+}
+.chat-todo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3); /* 元素间间距放大 */
+  font-size: var(--font-caption);
+  color: var(--text-2);
+  line-height: 1.75; /* 行高放宽(原 1.5) */
+  padding: var(--space-1) 0; /* 每项上下留白 */
+}
+.chat-todo-text {
+  flex: 1;
+  min-width: 0;
+}
+.chat-todo-status {
+  flex: none;
+  font-size: var(--font-mini);
+  padding: 0 6px;
+  border-radius: 3px;
+  background: rgba(120, 120, 120, 0.14);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.chat-todo.is-completed .chat-todo-text {
+  text-decoration: line-through;
+  color: var(--text-4);
+}
+.chat-todo.is-completed .chat-todo-status {
+  background: rgba(34, 197, 94, 0.12);
+  color: var(--ok);
+}
+.chat-todo.is-in_progress .chat-todo-status {
+  background: var(--brand-soft, rgba(59, 130, 246, 0.12));
+  color: var(--brand, #3b82f6);
+}
+.chat-todo.is-cancelled {
+  color: var(--text-4);
+  opacity: 0.7;
+}
+.chat-todo.is-cancelled .chat-todo-status {
+  background: rgba(200, 80, 80, 0.12);
+  color: #c85050;
+}
+.todo-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  border: 2px solid var(--text-4);
+}
+.todo-dot.is-in_progress {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.todo-dot.is-completed {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+.todo-dot.is-cancelled {
+  border-color: var(--text-4);
+  background: var(--text-4);
+  opacity: 0.5;
+}
+.chat-todo-prio {
+  flex: none;
+  font-size: var(--font-mini);
+  font-weight: 600;
+  padding: 0 4px;
+  border-radius: var(--radius-s);
+  color: var(--warn);
+  background: rgba(198, 122, 9, 0.12);
+}

@@ -63,7 +63,7 @@ describe('agents store', () => {
   });
 
   it('save 先落盘再刷新列表', async () => {
-    vi.mocked(ipc.saveAgentTemplate).mockResolvedValueOnce(undefined as never);
+    vi.mocked(ipc.saveAgentTemplate).mockResolvedValueOnce(undefined);
     vi.mocked(ipc.listAgentTemplates).mockResolvedValueOnce([AGENT]);
     await useAgentsStore.getState().save(AGENT);
     expect(ipc.saveAgentTemplate).toHaveBeenCalledWith(AGENT);
@@ -72,7 +72,7 @@ describe('agents store', () => {
 
   it('remove 删除后刷新列表', async () => {
     useAgentsStore.setState({ templates: [AGENT], loaded: true });
-    vi.mocked(ipc.deleteAgentTemplate).mockResolvedValueOnce(undefined as never);
+    vi.mocked(ipc.deleteAgentTemplate).mockResolvedValueOnce(undefined);
     vi.mocked(ipc.listAgentTemplates).mockResolvedValueOnce([]);
     await useAgentsStore.getState().remove('a1');
     expect(ipc.deleteAgentTemplate).toHaveBeenCalledWith('a1');

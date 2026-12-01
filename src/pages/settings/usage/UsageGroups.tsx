@@ -42,6 +42,13 @@ export function UsageGroups({ data }: { data: UsageData }) {
               key={g.key}
               onClick={() => data.setDrill(data.drill === g.key ? null : g.key)}
               role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  data.setDrill(data.drill === g.key ? null : g.key);
+                }
+              }}
               title="点击下钻:只看该分类的请求明细"
             >
               <span className="nm" title={g.name}>

@@ -7,17 +7,15 @@ import {
   IconPullRequest,
   IconTrash,
   IconX,
-  IconMore,
 } from '../../components/icons';
 import { useWorkbenchChrome } from '../../lib/workbenchChrome';
-import { collectSessionTraces } from '../../lib/toolTrace';
 import { useMessagesStore } from '../../stores/messages';
-import { useProvidersStore } from '../../stores/providers';
 import { useSessionsStore } from '../../stores/sessions';
 import * as ipc from '../../lib/ipc';
 import { safeExportName } from '../../lib/export/names';
 import { buildSessionHtml, buildSessionMarkdown } from './chatExport';
 import { uiConfirm } from '../../components/confirmService';
+import { ChatStats } from './ChatStats';
 
 /** 分支显示名:用户自定义 > 默认(主分支 / 分支 xxxx)。 */
 function branchLabel(b: ipc.BranchInfo | undefined, fallbackId: string): string {
@@ -174,14 +172,7 @@ export function ChatHeader({
   };
 
   // ---------- P2-2:状态信息上移(plan 5.2),数据同源已删除的底部 StatusBar ----------
-  const current = useProvidersStore((s) => s.current);
-  const statMessages = useMessagesStore((s) => s.bySession[sessionId]);
-  const [statMenuOpen, setStatMenuOpen] = useState(false);
-  const tokens = useMemo(
-    () => (statMessages ?? []).reduce((n, m) => n + (m.tokens || 0), 0),
-    [statMessages],
-  );
-  const toolCount = useMemo(() => collectSessionTraces(statMessages ?? []).length, [statMessages]);
+  // 具体渲染拆到 ChatStats:窄窗口下 Token 明细按行展示
 
   return (
     <div className="chat-head">
@@ -315,35 +306,7 @@ export function ChatHeader({
       )}
       <span className="sp" />
       {/* P2-2:状态信息上移(plan 5.2);容器变窄按 工具→Token 依次藏入 ··· */}
-      <span className="hs-item hs-tokens" title="本会话消息 Token 合计">
-        Token {tokens.toLocaleString()}
-      </span>
-      <span className="hs-item hs-tools" title="本会话工具调用次数">
-        工具 {toolCount}
-      </span>
-      <div className="hs-more-wrap">
-        <button
-          type="button"
-          className="icon-btn"
-          title="状态详情"
-          onClick={() => setStatMenuOpen((v) => !v)}
-        >
-          <IconMore size={14} />
-        </button>
-        {statMenuOpen && (
-          <>
-            <div
-              style={{ position: 'fixed', inset: 0, zIndex: 'var(--z-menu)' }}
-              onClick={() => setStatMenuOpen(false)}
-            />
-            <div className="set-pop" style={{ right: 0, top: 'calc(100% + 4px)', minWidth: 150 }}>
-              <div className="hs-more-row">模型 {current?.model ?? '未配置'}</div>
-              <div className="hs-more-row">Token {tokens.toLocaleString()}</div>
-              <div className="hs-more-row">工具 {toolCount} 次</div>
-            </div>
-          </>
-        )}
-      </div>
+      <ChatStats sessionId={sessionId} />
       {/* 停止生成按钮已移至 Composer 底部工具栏(与发送按钮同位置互斥显示) */}
       {chrome && (
         <button

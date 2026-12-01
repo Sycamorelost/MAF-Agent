@@ -20,10 +20,14 @@ pub mod rebuild;
 pub mod rotation;
 pub mod templates;
 
+#[cfg(test)]
+mod tests;
+
 use async_trait::async_trait;
 use futures::Stream;
 use serde::{Deserialize, Serialize};
 use std::pin::Pin;
+use std::sync::Arc;
 
 /// 对话消息(与 OpenAI chat.completions 协议对齐)。
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -172,6 +176,21 @@ impl Default for ChatRequest {
     }
 }
 
+/// 子代理任务快照。随 `chat:run` 按 seq 广播与重放,前端据此实时重建任务树。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SubagentEvent {
+    pub task_id: String,
+    pub parent_id: Option<String>,
+    pub role: String,
+    pub title: String,
+    pub status: String,
+    pub depth: u8,
+    pub current_action: Option<String>,
+    pub elapsed_ms: u64,
+    /// 结构化回执;任务未完成时为 None。字段由 subagent::receipt 校验。
+    pub receipt: Option<serde_json::Value>,
+}
+
 /// 流式输出的最小单元。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -228,6 +247,20 @@ pub enum StreamChunk {
         #[serde(default)]
         log_id: Option<i64>,
     },
+    /// 工具开始执行(P0-A):前端据此显示「运行中」活动条;arguments 为参数摘要(已截断)。
+    ToolCallStarted {
+        tool_call_id: String,
+        tool_name: String,
+        server_name: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        arguments: Option<String>,
+    },
+    /// 工具执行中的增量输出(目前仅 shell_exec 产生;已按 100ms/2KB 合并)。
+    ToolProgress { tool_call_id: String, chunk: String },
+    /// 长任务心跳:工具执行期间每秒一次,前端据此区分「仍在跑」与「已卡死」。
+    Heartbeat { phase: String, elapsed_ms: u64 },
+    /// 子代理状态快照(P1-0):不进入模型正文,只驱动前端任务树。
+    Subagent { event: SubagentEvent },
 }
 
 /// 流式响应:Pin<Box<dyn Stream>>。Provider 内部可自由组合 reqwest SSE / 测试 mock。
@@ -265,8 +298,9 @@ pub trait Provider: Send + Sync {
 
 /// 子调用 LLM 通道(harness:上下文压缩 / 子智能体委派共用)。
 /// 由 chat 链路按当前会话 provider/模型构造一次、跨轮复用;只活在内存,不落库。
+#[derive(Clone)]
 pub struct SubLlm {
-    pub provider: Box<dyn Provider>,
+    pub provider: Arc<dyn Provider>,
     pub model: String,
 }
 

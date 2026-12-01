@@ -52,8 +52,8 @@ pub(super) fn apply_news(s: &mut DocStyle) {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::super::profile::Profile;
+    use super::*;
 
     fn base_style() -> DocStyle {
         DocStyle::for_profile(Profile::General)

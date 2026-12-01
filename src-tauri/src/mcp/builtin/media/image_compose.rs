@@ -17,7 +17,11 @@ pub(super) async fn exec(args: &Value, session_id: Option<&str>) -> (String, boo
     match run(args, session_id) {
         Ok(msg) => (msg, true),
         Err(e) => {
-            let code = if e.starts_with("参数错误") { "invalid_argument" } else { "compose_failed" };
+            let code = if e.starts_with("参数错误") {
+                "invalid_argument"
+            } else {
+                "compose_failed"
+            };
             (json!({ "ok": false, "error": { "code": code, "message": format!("图片合成失败:{e}") } }).to_string(), false)
         }
     }
@@ -44,13 +48,20 @@ fn run(args: &Value, session_id: Option<&str>) -> Result<String, String> {
     };
     check_pixels(out.width, out.height)?;
     if out.bytes.len() > MAX_OUTPUT_BYTES {
-        return Err(format!("输出图片为 {} 字节,超过 24 MiB 上限", out.bytes.len()));
+        return Err(format!(
+            "输出图片为 {} 字节,超过 24 MiB 上限",
+            out.bytes.len()
+        ));
     }
     let explicit = if mode == "annotate" && annotate::path_is_input(args) {
         text_arg(args, "output_path", 1024, false)?
     } else {
         let output = text_arg(args, "output_path", 1024, false)?;
-        if output.is_empty() { text_arg(args, "path", 1024, false)? } else { output }
+        if output.is_empty() {
+            text_arg(args, "path", 1024, false)?
+        } else {
+            output
+        }
     };
     let target = output_path(&root, &explicit, &out.default_name)?;
     if out.source.as_ref().is_some_and(|p| same_path(p, &target)) {
@@ -62,14 +73,22 @@ fn run(args: &Value, session_id: Option<&str>) -> Result<String, String> {
     std::fs::write(&target, &out.bytes).map_err(|e| format!("写入图片失败:{e}"))?;
     let rel = crate::fs::paths::rel_of(&root, &target)
         .unwrap_or_else(|_| target.display().to_string().replace('\\', "/"));
-    let (note, registered) = crate::deliverables::present(session_id, &json!({
-        "path": rel, "kind": "image", "name": target.file_name().and_then(|s| s.to_str())
-    }));
+    let (note, registered) = crate::deliverables::present(
+        session_id,
+        &json!({
+            "path": rel, "kind": "image", "name": target.file_name().and_then(|s| s.to_str())
+        }),
+    );
     if !registered {
         log::warn!("登记合成图片失败:{note}");
     }
-    Ok(format!("已合成图片:{rel}({}×{},{} KB){}", out.width, out.height,
-        out.bytes.len() / 1024, if registered { ",已登记产物" } else { "" }))
+    Ok(format!(
+        "已合成图片:{rel}({}×{},{} KB){}",
+        out.width,
+        out.height,
+        out.bytes.len() / 1024,
+        if registered { ",已登记产物" } else { "" }
+    ))
 }
 
 fn output_path(root: &Path, explicit: &str, default_name: &str) -> Result<PathBuf, String> {
@@ -119,10 +138,15 @@ fn u32_arg(args: &Value, key: &str, default: u32, min: u32, max: u32) -> Result<
 
 fn check_pixels(width: u32, height: u32) -> Result<(), String> {
     if width == 0 || height == 0 || width > MAX_SIDE || height > MAX_SIDE {
-        return Err(format!("图片尺寸 {width}×{height} 超出 1..={MAX_SIDE} 限制"));
+        return Err(format!(
+            "图片尺寸 {width}×{height} 超出 1..={MAX_SIDE} 限制"
+        ));
     }
     if width as u64 * height as u64 > MAX_PIXELS {
-        return Err(format!("图片像素 {} 超过 {MAX_PIXELS} 上限", width as u64 * height as u64));
+        return Err(format!(
+            "图片像素 {} 超过 {MAX_PIXELS} 上限",
+            width as u64 * height as u64
+        ));
     }
     Ok(())
 }
@@ -150,7 +174,11 @@ struct Design {
 
 impl Design {
     fn parse(args: &Value, mode: &str) -> Result<Self, String> {
-        let (dw, dh) = if mode == "poster" { (1200, 1600) } else { (1600, 900) };
+        let (dw, dh) = if mode == "poster" {
+            (1200, 1600)
+        } else {
+            (1600, 900)
+        };
         let width = u32_arg(args, "width", dw, 64, MAX_SIDE)?;
         let height = u32_arg(args, "height", dh, 64, MAX_SIDE)?;
         check_pixels(width, height)?;
@@ -160,51 +188,114 @@ impl Design {
             Some(_) => return Err(bad("brand_color", "必须是字符串")),
         };
         rgba(&brand)?;
-        let safe = u32_arg(args, "safe_area", if mode == "poster" { 72 } else { 64 }, 8, 1024)?;
+        let safe = u32_arg(
+            args,
+            "safe_area",
+            if mode == "poster" { 72 } else { 64 },
+            8,
+            1024,
+        )?;
         if safe > width.min(height) / 4 {
             return Err(bad("safe_area", "不能大于短边的四分之一"));
         }
-        Ok(Self { mode: mode.into(), title: text_arg(args, "title", 120, true)?,
-            subtitle: text_arg(args, "subtitle", 240, false)?, author: text_arg(args, "author", 80, false)?,
-            date: text_arg(args, "date", 40, false)?, brand, width, height, safe })
+        Ok(Self {
+            mode: mode.into(),
+            title: text_arg(args, "title", 120, true)?,
+            subtitle: text_arg(args, "subtitle", 240, false)?,
+            author: text_arg(args, "author", 80, false)?,
+            date: text_arg(args, "date", 40, false)?,
+            brand,
+            width,
+            height,
+            safe,
+        })
     }
 
     fn render(&self) -> Result<ComposeOutput, String> {
         let poster = self.mode == "poster";
         let title_size = if poster { 64 } else { 56 };
         let available = self.width - self.safe * 2;
-        let titles = wrap_lines(&self.title, (available as usize * 2 / title_size).max(4), if poster { 5 } else { 3 })?;
+        let titles = wrap_lines(
+            &self.title,
+            (available as usize * 2 / title_size).max(4),
+            if poster { 5 } else { 3 },
+        )?;
         let subtitles = wrap_lines(&self.subtitle, (available as usize * 2 / 28).max(4), 3)?;
-        let (background, foreground) = if poster { ("#F8FAFC", "#0F172A") } else { (self.brand.as_str(), "#FFFFFF") };
-        let mut svg = format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\" viewBox=\"0 0 {} {}\"><rect width=\"100%\" height=\"100%\" fill=\"{background}\"/>", self.width, self.height, self.width, self.height);
-        if poster {
-            let _ = write!(svg, "<rect width=\"{}\" height=\"20\" fill=\"{}\"/><rect x=\"{}\" y=\"{}\" width=\"96\" height=\"8\" fill=\"{}\"/>", self.width, self.brand, self.safe, self.safe, self.brand);
+        let (background, foreground) = if poster {
+            ("#F8FAFC", "#0F172A")
         } else {
-            let _ = write!(svg, "<circle cx=\"{}\" cy=\"0\" r=\"{}\" fill=\"#FFFFFF\" opacity=\"0.10\"/>", self.width, self.height / 2);
+            (self.brand.as_str(), "#FFFFFF")
+        };
+        let mut svg = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\" viewBox=\"0 0 {} {}\"><rect width=\"100%\" height=\"100%\" fill=\"{background}\"/>",
+            self.width, self.height, self.width, self.height
+        );
+        if poster {
+            let _ = write!(
+                svg,
+                "<rect width=\"{}\" height=\"20\" fill=\"{}\"/><rect x=\"{}\" y=\"{}\" width=\"96\" height=\"8\" fill=\"{}\"/>",
+                self.width, self.brand, self.safe, self.safe, self.brand
+            );
+        } else {
+            let _ = write!(
+                svg,
+                "<circle cx=\"{}\" cy=\"0\" r=\"{}\" fill=\"#FFFFFF\" opacity=\"0.10\"/>",
+                self.width,
+                self.height / 2
+            );
         }
-        let title_y = if poster { self.safe + 150 } else { self.height * 35 / 100 };
+        let title_y = if poster {
+            self.safe + 150
+        } else {
+            self.height * 35 / 100
+        };
         let mut y = title_y;
         for line in &titles {
-            let _ = write!(svg, "<text x=\"{}\" y=\"{y}\" fill=\"{foreground}\" font-family=\"Microsoft YaHei,PingFang SC,Arial,sans-serif\" font-size=\"{title_size}\" font-weight=\"700\">{}</text>", self.safe, xml(line));
+            let _ = write!(
+                svg,
+                "<text x=\"{}\" y=\"{y}\" fill=\"{foreground}\" font-family=\"Microsoft YaHei,PingFang SC,Arial,sans-serif\" font-size=\"{title_size}\" font-weight=\"700\">{}</text>",
+                self.safe,
+                xml(line)
+            );
             y += title_size as u32 * 6 / 5;
         }
         y += 20;
         for line in &subtitles {
-            let _ = write!(svg, "<text x=\"{}\" y=\"{y}\" fill=\"{foreground}\" opacity=\"0.78\" font-family=\"Microsoft YaHei,PingFang SC,Arial,sans-serif\" font-size=\"28\">{}</text>", self.safe, xml(line));
+            let _ = write!(
+                svg,
+                "<text x=\"{}\" y=\"{y}\" fill=\"{foreground}\" opacity=\"0.78\" font-family=\"Microsoft YaHei,PingFang SC,Arial,sans-serif\" font-size=\"28\">{}</text>",
+                self.safe,
+                xml(line)
+            );
             y += 40;
         }
         let bottom = self.height - self.safe;
         if !self.author.is_empty() {
-            let _ = write!(svg, "<text x=\"{}\" y=\"{bottom}\" fill=\"{foreground}\" font-family=\"Microsoft YaHei,PingFang SC,Arial,sans-serif\" font-size=\"24\">{}</text>", self.safe, xml(&self.author));
+            let _ = write!(
+                svg,
+                "<text x=\"{}\" y=\"{bottom}\" fill=\"{foreground}\" font-family=\"Microsoft YaHei,PingFang SC,Arial,sans-serif\" font-size=\"24\">{}</text>",
+                self.safe,
+                xml(&self.author)
+            );
         }
         if !self.date.is_empty() {
-            let _ = write!(svg, "<text x=\"{}\" y=\"{bottom}\" text-anchor=\"end\" fill=\"{foreground}\" opacity=\"0.75\" font-family=\"Arial,sans-serif\" font-size=\"22\">{}</text>", self.width - self.safe, xml(&self.date));
+            let _ = write!(
+                svg,
+                "<text x=\"{}\" y=\"{bottom}\" text-anchor=\"end\" fill=\"{foreground}\" opacity=\"0.75\" font-family=\"Arial,sans-serif\" font-size=\"22\">{}</text>",
+                self.width - self.safe,
+                xml(&self.date)
+            );
         }
         svg.push_str("</svg>");
         let bytes = charts_rs::svg_to_png_with_size(&svg, Some(self.width), Some(self.height))
             .map_err(|e| format!("SVG 光栅化失败:{e}"))?;
-        Ok(ComposeOutput { bytes, width: self.width, height: self.height,
-            default_name: format!("{}-{}.png", self.mode, slug(&self.title)), source: None })
+        Ok(ComposeOutput {
+            bytes,
+            width: self.width,
+            height: self.height,
+            default_name: format!("{}-{}.png", self.mode, slug(&self.title)),
+            source: None,
+        })
     }
 }
 
@@ -226,23 +317,41 @@ fn wrap_lines(text: &str, units: usize, max_lines: usize) -> Result<Vec<String>,
         line.push(ch);
         used += w;
     }
-    if !line.is_empty() || text.is_empty() { out.push(line); }
-    if out.len() > max_lines { return Err(bad("title/subtitle", &format!("按当前安全区排版需要 {} 行,最多 {max_lines} 行", out.len()))); }
+    if !line.is_empty() || text.is_empty() {
+        out.push(line);
+    }
+    if out.len() > max_lines {
+        return Err(bad(
+            "title/subtitle",
+            &format!("按当前安全区排版需要 {} 行,最多 {max_lines} 行", out.len()),
+        ));
+    }
     Ok(out)
 }
 
 fn xml(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
 }
 
 fn slug(s: &str) -> String {
     let mut out = String::new();
     for ch in s.chars().take(24) {
-        if ch.is_alphanumeric() || ch == '-' || ch == '_' { out.push(ch); }
-        else if !out.ends_with('-') { out.push('-'); }
+        if ch.is_alphanumeric() || ch == '-' || ch == '_' {
+            out.push(ch);
+        } else if !out.ends_with('-') {
+            out.push('-');
+        }
     }
     let out = out.trim_matches('-');
-    if out.is_empty() { "image".into() } else { out.into() }
+    if out.is_empty() {
+        "image".into()
+    } else {
+        out.into()
+    }
 }
 
 fn encode_png(img: DynamicImage) -> Result<Vec<u8>, String> {

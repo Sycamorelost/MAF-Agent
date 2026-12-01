@@ -39,10 +39,10 @@ export const getSession = (id: string) => invoke<SessionRow | null>('get_session
 export interface TodoItem {
   id: string;
   content: string;
-  /** pending | in_progress | completed | cancelled */
-  status: 'pending' | 'in_progress' | 'completed' | 'cancelled' | string;
-  /** high | medium | low */
-  priority: 'high' | 'medium' | 'low' | string;
+  /** pending | in_progress | completed | cancelled,后端为 String */
+  status: string;
+  /** high | medium | low,后端为 String */
+  priority: string;
   /** 关联的目标级任务 id(V25;可空,空 = 未关联) */
   task_id?: string | null;
 }

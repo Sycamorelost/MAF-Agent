@@ -91,8 +91,8 @@ pub(super) struct DiagramScene {
 
 impl DiagramScene {
     pub(super) fn from_json(value: &Value) -> Result<Self, String> {
-        let scene: Self = serde_json::from_value(value.clone())
-            .map_err(|e| format!("scene 结构错误:{e}"))?;
+        let scene: Self =
+            serde_json::from_value(value.clone()).map_err(|e| format!("scene 结构错误:{e}"))?;
         scene.validate()?;
         Ok(scene)
     }
@@ -151,30 +151,90 @@ impl DiagramScene {
         let (w, h) = (self.canvas.width, self.canvas.height);
         let mut out = format!(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\" viewBox=\"0 0 {} {}\">",
-            n(w), n(h), n(w), n(h)
+            n(w),
+            n(h),
+            n(w),
+            n(h)
         );
         out.push_str("<defs><marker id=\"arrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto-start-reverse\"><path d=\"M 0 0 L 10 5 L 0 10 z\" fill=\"#526079\"/></marker></defs>");
-        out.push_str(&format!("<rect width=\"{}\" height=\"{}\" fill=\"#ffffff\"/>", n(w), n(h)));
+        out.push_str(&format!(
+            "<rect width=\"{}\" height=\"{}\" fill=\"#ffffff\"/>",
+            n(w),
+            n(h)
+        ));
         for edge in &self.edges {
-            let a = self.nodes.iter().find(|n| n.id == edge.source).unwrap().geometry.center();
-            let b = self.nodes.iter().find(|n| n.id == edge.target).unwrap().geometry.center();
-            let points = std::iter::once(a).chain(edge.points.iter().copied()).chain(std::iter::once(b))
-                .map(|p| format!("{},{}", n(p.x), n(p.y))).collect::<Vec<_>>().join(" ");
+            let a = self
+                .nodes
+                .iter()
+                .find(|n| n.id == edge.source)
+                .unwrap()
+                .geometry
+                .center();
+            let b = self
+                .nodes
+                .iter()
+                .find(|n| n.id == edge.target)
+                .unwrap()
+                .geometry
+                .center();
+            let points = std::iter::once(a)
+                .chain(edge.points.iter().copied())
+                .chain(std::iter::once(b))
+                .map(|p| format!("{},{}", n(p.x), n(p.y)))
+                .collect::<Vec<_>>()
+                .join(" ");
             out.push_str(&format!("<polyline id=\"{}\" points=\"{}\" fill=\"none\" stroke=\"#526079\" stroke-width=\"2\" marker-end=\"url(#arrow)\"/>", xml_escape(&edge.id), points));
             if !edge.label.is_empty() {
-                push_text(&mut out, (a.x + b.x) / 2.0, (a.y + b.y) / 2.0 - 8.0, &edge.label, 14, "#526079");
+                push_text(
+                    &mut out,
+                    (a.x + b.x) / 2.0,
+                    (a.y + b.y) / 2.0 - 8.0,
+                    &edge.label,
+                    14,
+                    "#526079",
+                );
             }
         }
         for node in &self.nodes {
             let g = node.geometry;
             let id = xml_escape(&node.id);
-            let common = format!("id=\"{id}\" fill=\"#f5f8ff\" stroke=\"#3568b8\" stroke-width=\"2\"");
+            let common =
+                format!("id=\"{id}\" fill=\"#f5f8ff\" stroke=\"#3568b8\" stroke-width=\"2\"");
             match node.shape {
-                NodeShape::Rectangle => out.push_str(&format!("<rect {common} x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"6\"/>", n(g.x), n(g.y), n(g.width), n(g.height))),
-                NodeShape::Ellipse => out.push_str(&format!("<ellipse {common} cx=\"{}\" cy=\"{}\" rx=\"{}\" ry=\"{}\"/>", n(g.x + g.width / 2.0), n(g.y + g.height / 2.0), n(g.width / 2.0), n(g.height / 2.0))),
-                NodeShape::Diamond => out.push_str(&format!("<polygon {common} points=\"{},{} {},{} {},{} {},{}\"/>", n(g.x + g.width / 2.0), n(g.y), n(g.x + g.width), n(g.y + g.height / 2.0), n(g.x + g.width / 2.0), n(g.y + g.height), n(g.x), n(g.y + g.height / 2.0))),
+                NodeShape::Rectangle => out.push_str(&format!(
+                    "<rect {common} x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" rx=\"6\"/>",
+                    n(g.x),
+                    n(g.y),
+                    n(g.width),
+                    n(g.height)
+                )),
+                NodeShape::Ellipse => out.push_str(&format!(
+                    "<ellipse {common} cx=\"{}\" cy=\"{}\" rx=\"{}\" ry=\"{}\"/>",
+                    n(g.x + g.width / 2.0),
+                    n(g.y + g.height / 2.0),
+                    n(g.width / 2.0),
+                    n(g.height / 2.0)
+                )),
+                NodeShape::Diamond => out.push_str(&format!(
+                    "<polygon {common} points=\"{},{} {},{} {},{} {},{}\"/>",
+                    n(g.x + g.width / 2.0),
+                    n(g.y),
+                    n(g.x + g.width),
+                    n(g.y + g.height / 2.0),
+                    n(g.x + g.width / 2.0),
+                    n(g.y + g.height),
+                    n(g.x),
+                    n(g.y + g.height / 2.0)
+                )),
             }
-            push_text(&mut out, g.x + g.width / 2.0, g.y + g.height / 2.0, &node.label, 18, "#17233b");
+            push_text(
+                &mut out,
+                g.x + g.width / 2.0,
+                g.y + g.height / 2.0,
+                &node.label,
+                18,
+                "#17233b",
+            );
         }
         out.push_str("</svg>");
         Ok(out)
@@ -188,8 +248,13 @@ impl DiagramScene {
 }
 
 fn check_extent(width: f64, height: f64, name: &str) -> Result<(), String> {
-    if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0
-        || width > MAX_CANVAS || height > MAX_CANVAS {
+    if !width.is_finite()
+        || !height.is_finite()
+        || width <= 0.0
+        || height <= 0.0
+        || width > MAX_CANVAS
+        || height > MAX_CANVAS
+    {
         return Err(format!("{name} 尺寸必须有限、为正且不超过 {MAX_CANVAS}"));
     }
     Ok(())
@@ -205,40 +270,68 @@ fn check_geometry(g: &Geometry, c: &Canvas, id: &str) -> Result<(), String> {
 }
 
 fn check_point(p: &Point, c: &Canvas, id: &str) -> Result<(), String> {
-    if !p.x.is_finite() || !p.y.is_finite() || p.x < 0.0 || p.y < 0.0 || p.x > c.width || p.y > c.height {
+    if !p.x.is_finite()
+        || !p.y.is_finite()
+        || p.x < 0.0
+        || p.y < 0.0
+        || p.x > c.width
+        || p.y > c.height
+    {
         return Err(format!("图元「{id}」坐标出界或非有限值"));
     }
     Ok(())
 }
 
 fn check_id(id: &str) -> Result<(), String> {
-    if id.is_empty() || id.trim() != id || id.chars().count() > 128 || id.chars().any(char::is_control) {
+    if id.is_empty()
+        || id.trim() != id
+        || id.chars().count() > 128
+        || id.chars().any(char::is_control)
+    {
         return Err(format!("非法图元 ID「{id}」"));
     }
     Ok(())
 }
 
 fn check_label(label: &str) -> Result<(), String> {
-    if label.chars().count() > 1000 || label.chars().any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t')) {
+    if label.chars().count() > 1000
+        || label
+            .chars()
+            .any(|c| c.is_control() && !matches!(c, '\n' | '\r' | '\t'))
+    {
         return Err("标签为空格以外的非法控制字符，或超过 1000 字".into());
     }
     Ok(())
 }
 
 fn push_text(out: &mut String, x: f64, y: f64, label: &str, size: u32, color: &str) {
-    if label.is_empty() { return; }
+    if label.is_empty() {
+        return;
+    }
     let lines = label.lines().collect::<Vec<_>>();
     let start = y - (lines.len().saturating_sub(1) as f64) * size as f64 * 0.6;
     out.push_str(&format!("<text x=\"{}\" y=\"{}\" text-anchor=\"middle\" dominant-baseline=\"middle\" font-family=\"Arial,Microsoft YaHei,sans-serif\" font-size=\"{size}\" fill=\"{color}\">", n(x), n(start)));
     for (i, line) in lines.iter().enumerate() {
-        out.push_str(&format!("<tspan x=\"{}\" dy=\"{}\">{}</tspan>", n(x), if i == 0 { "0".into() } else { format!("{}", size as f64 * 1.2) }, xml_escape(line)));
+        out.push_str(&format!(
+            "<tspan x=\"{}\" dy=\"{}\">{}</tspan>",
+            n(x),
+            if i == 0 {
+                "0".into()
+            } else {
+                format!("{}", size as f64 * 1.2)
+            },
+            xml_escape(line)
+        ));
     }
     out.push_str("</text>");
 }
 
 pub(super) fn xml_escape(raw: &str) -> String {
-    raw.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
-        .replace('"', "&quot;").replace('\'', "&apos;")
+    raw.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&apos;")
 }
 
 fn n(v: f64) -> String {
@@ -268,7 +361,12 @@ mod tests {
         let scene = fixture();
         scene.validate().unwrap();
         assert_eq!(scene.render_svg().unwrap(), scene.render_svg().unwrap());
-        assert!(scene.render_png().unwrap().starts_with(&[0x89, b'P', b'N', b'G']));
+        assert!(
+            scene
+                .render_png()
+                .unwrap()
+                .starts_with(&[0x89, b'P', b'N', b'G'])
+        );
     }
 
     #[test]
@@ -285,6 +383,8 @@ mod tests {
         let mut scene = fixture();
         scene.version = 2;
         assert!(scene.validate().unwrap_err().contains("version"));
-        assert!(DiagramScene::from_json(&serde_json::json!({"version":1,"kind":"sequence"})).is_err());
+        assert!(
+            DiagramScene::from_json(&serde_json::json!({"version":1,"kind":"sequence"})).is_err()
+        );
     }
 }

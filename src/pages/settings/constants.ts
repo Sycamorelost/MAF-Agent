@@ -1,6 +1,17 @@
 import { type ComponentType } from 'react';
 import * as ipc from '../../lib/ipc';
-import { IconBot, IconBrain, IconChat, IconGlobe, IconArchive, IconLogo, IconChart, IconPlus, IconFileText, IconSparkles } from '../../components/icons';
+import {
+  IconBot,
+  IconBrain,
+  IconChat,
+  IconGlobe,
+  IconArchive,
+  IconLogo,
+  IconChart,
+  IconPlus,
+  IconFileText,
+  IconSparkles,
+} from '../../components/icons';
 
 export const ENGINES = [
   { id: 'bocha', name: '博查 Bocha' },
@@ -69,9 +80,21 @@ export const MEMORY_STRATEGY_OPTIONS: { value: ipc.MemoryStrategy; label: string
 export const THINK_CAP_OPTIONS: { value: string; label: string; cap: ipc.ReasoningCapability | null }[] = [
   { value: 'auto', label: '自动(按规则表推断)', cap: null },
   { value: 'full', label: '支持 · 可关 · 有档位', cap: { enabled: true, can_disable: true, levels: true } },
-  { value: 'toggle', label: '支持 · 可关 · 仅开关', cap: { enabled: true, can_disable: true, levels: false } },
-  { value: 'locked_levels', label: '支持 · 不可关 · 有档位', cap: { enabled: true, can_disable: false, levels: true } },
-  { value: 'locked_toggle', label: '支持 · 不可关 · 仅开关', cap: { enabled: true, can_disable: false, levels: false } },
+  {
+    value: 'toggle',
+    label: '支持 · 可关 · 仅开关',
+    cap: { enabled: true, can_disable: true, levels: false },
+  },
+  {
+    value: 'locked_levels',
+    label: '支持 · 不可关 · 有档位',
+    cap: { enabled: true, can_disable: false, levels: true },
+  },
+  {
+    value: 'locked_toggle',
+    label: '支持 · 不可关 · 仅开关',
+    cap: { enabled: true, can_disable: false, levels: false },
+  },
   { value: 'off', label: '不支持思考', cap: { enabled: false, can_disable: false, levels: false } },
 ];
 
@@ -97,7 +120,24 @@ export const COST_TIER_OPTIONS = Object.entries(ipc.COST_TIER_LABEL).map(([value
   label,
 }));
 
-export const CN_NUM = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五'];
+export const CN_NUM = [
+  '',
+  '一',
+  '二',
+  '三',
+  '四',
+  '五',
+  '六',
+  '七',
+  '八',
+  '九',
+  '十',
+  '十一',
+  '十二',
+  '十三',
+  '十四',
+  '十五',
+];
 
 export type TermItem = { text: string; bullets?: string[] };
 export const TERMS: { no: number; name: string; items: TermItem[] }[] = [
@@ -152,15 +192,15 @@ export const TERMS: { no: number; name: string; items: TermItem[] }[] = [
       {
         text: '4.1 本软件基于开源技术构建,下列组件的著作权归各自权利人所有,其使用受各自随附许可证的约束:',
         bullets: [
-          '应用与界面框架:Tauri、React、React DOM、React Router、Zustand、TypeScript、Vite;',
+          '应用与界面框架:Tauri、React、React DOM、React Router、Zustand、Virtua、TypeScript、Vite;',
           '本地数据:SQLite(经 rusqlite 以 bundled 方式编入,您无需另行安装数据库);',
           '网络与本地调度:reqwest(采用 rustls)、futures、notify、tokio(Tauri 运行时);',
           '加密与编码:操作系统提供的 Windows DPAPI,以及 aes-gcm、sha2、base64;',
-          '文档解析与图像:docx-rs、calamine、pdf-extract、image;',
+          '文档解析与图像:docx-rs、calamine、pdf-extract、image、rust_xlsxwriter、charts-rs;',
           '演示文稿:ppt-rs(Apache-2.0)——随安装包编译分发;',
           '图片文字识别:Windows 系统自带的 OCR 能力,不捆绑额外的识别模型;',
           '内容渲染:react-markdown、remark-gfm、remark-math、rehype-katex、katex、rehype-highlight、highlight.js、mermaid、echarts;',
-          '模型上下文协议(MCP)组件:@modelcontextprotocol/server-filesystem、server-memory、server-sequential-thinking(MIT),以及联网搜索组件 agent-search-mcp(Apache-2.0)——随应用启动经 npx 拉起,不随安装包捆绑,其许可文本见各自项目;',
+          '模型上下文协议(MCP)组件:rmcp(Apache-2.0),@modelcontextprotocol/server-filesystem、server-memory、server-sequential-thinking(MIT),以及联网搜索组件 agent-search-mcp(Apache-2.0)——参考服务器与搜索组件随应用启动经 npx 拉起,不随安装包捆绑,其许可文本见各自项目;',
         ],
       },
       {
@@ -330,4 +370,3 @@ export const TERMS: { no: number; name: string; items: TermItem[] }[] = [
     ],
   },
 ];
-

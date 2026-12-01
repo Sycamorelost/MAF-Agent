@@ -27,7 +27,7 @@ function getMermaid(): Promise<MermaidMod> {
         startOnLoad: false,
         theme: 'default',
         fontFamily: 'system-ui, -apple-system, sans-serif',
-      } as Record<string, unknown>);
+      });
       return mod as MermaidMod;
     });
   }

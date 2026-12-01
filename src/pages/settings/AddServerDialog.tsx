@@ -11,7 +11,7 @@ export function AddServerDialog({ onClose, onAdd }: { onClose: () => void; onAdd
   const [url, setUrl] = useState("");
   const [headersText, setHeadersText] = useState("");
 
-  const onPickDir = async () => {
+  const onPickDir = () => {
     // plugin-dialog 未集成;手动在输入框里填路径即可
     setDir((prompt("请输入允许的目录绝对路径:") || "").trim());
   };

@@ -77,7 +77,8 @@ impl BrandTokens {
         if meta.len() > 64 * 1024 {
             return Err("brand 文件超过 64KB 上限".into());
         }
-        let json = std::fs::read_to_string(source).map_err(|e| format!("读取 brand 文件失败:{e}"))?;
+        let json =
+            std::fs::read_to_string(source).map_err(|e| format!("读取 brand 文件失败:{e}"))?;
         Self::parse(&json)
     }
 
@@ -92,9 +93,7 @@ impl BrandTokens {
 /// 颜色写法:`#RRGGBB`。
 pub fn is_hex_color(value: &str) -> bool {
     let bytes = value.as_bytes();
-    bytes.len() == 7
-        && bytes[0] == b'#'
-        && bytes[1..].iter().all(u8::is_ascii_hexdigit)
+    bytes.len() == 7 && bytes[0] == b'#' && bytes[1..].iter().all(u8::is_ascii_hexdigit)
 }
 
 #[cfg(test)]
@@ -114,7 +113,8 @@ mod tests {
 
     #[test]
     fn parses_and_applies_fonts() {
-        let t = BrandTokens::parse(r#"{"latin_font":"Arial","east_asia_font":"思源宋体"}"#).unwrap();
+        let t =
+            BrandTokens::parse(r#"{"latin_font":"Arial","east_asia_font":"思源宋体"}"#).unwrap();
         let mut style = super::super::DocStyle::for_profile(super::super::Profile::General);
         t.apply_style(&mut style);
         assert_eq!(style.latin, "Arial");

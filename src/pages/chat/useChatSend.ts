@@ -19,6 +19,8 @@ import { useMessageActions } from './useMessageActions';
 import { useToast } from '../../lib/useToast';
 import { describeSendError, toErrorMessage } from './streamErrors';
 import { quoteSourceLabel, type QuoteRef } from '../../lib/quote';
+import { runPlannedSearch } from './searchRun';
+import { buildEvidenceBlock } from './searchEvidence';
 
 /** P2-8:准备阶段(预检索/联网/落库)用户点「停止」的哨兵错误 —— 静默收尾,不当失败提示 */
 class PrepCancelled extends Error {}
@@ -230,14 +232,13 @@ export function useChatSend({
         : '';
       let llmContentBase = base + quoteBlock;
       // P0-3:联网搜索异步化 —— 与预检索/落库/记忆预算并行,搜索期间占位显示「正在联网搜索…」;
-      // 失败降级为普通对话并提示(catch 挂在 Promise 上,后台收尾不产生未处理拒绝)
+      // P0-1:查询规划后按概念检索(不再把题干+选项整段丢给搜索引擎),失败降级为普通对话并提示
       let searchPromise: Promise<ipc.SourceItem[] | null> | null = null;
       if (session?.web_search_enabled && text) {
         setSearching(true);
         setStreamPhase(sessionId, 'search');
-        searchPromise = ipc
-          .searchTest(text)
-          .then((res) => (res.length > 0 ? res : null))
+        searchPromise = runPlannedSearch(text)
+          .then((res) => (res && res.length > 0 ? res : null))
           .catch((e) => {
             setError(`联网搜索失败:${toErrorMessage(e)}(本次按无联网继续)`);
             return null;
@@ -268,8 +269,9 @@ export function useChatSend({
         setSearching(false);
         setStreamPhase(sessionId, null);
         if (sources) {
-          const list = sources.map((s) => `[${s.id}] ${s.title}\n${s.url}\n${s.snippet}`).join('\n\n');
-          llmContent = `${llmContentBase}\n\n【联网搜索结果】\n${list}\n\n请在回答中引用上述来源时用 [n] 标注(如 [1][2]),回答末尾无需列出来源。`;
+          // P0-3:结构化证据块 —— 标题/域名/日期/证据类型 + 片段 + 使用规则;
+          // 答案页(仅结论)由提示词层限定为「待验证线索」,不能作为结论依据。
+          llmContent = `${llmContentBase}\n\n${buildEvidenceBlock(sources)}`;
         }
       }
       if (prepCancelRef.current) throw new PrepCancelled();
@@ -279,7 +281,7 @@ export function useChatSend({
       setSearching(false);
       // P0-1:失败/取消时移除幽灵行 —— 拿到真实 id 时从 DB 回滚,否则只清乐观行
       if (realUserId !== undefined) {
-        rollbackUser(sessionId, optimisticId, realUserId);
+        void rollbackUser(sessionId, optimisticId, realUserId);
       } else {
         removeLocalRow(sessionId, optimisticId);
       }

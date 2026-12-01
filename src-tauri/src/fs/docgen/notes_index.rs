@@ -30,7 +30,9 @@ pub fn transform(body: &str) -> String {
         if let Some(rest) = trimmed.strip_prefix("[^")
             && let Some((label, text)) = rest.split_once("]:")
             && !label.is_empty()
-            && label.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_')
+            && label
+                .chars()
+                .all(|c| c.is_alphanumeric() || c == '-' || c == '_')
         {
             defs.insert(label.trim().to_string(), text.trim().to_string());
             continue;
@@ -123,24 +125,21 @@ pub fn inject(bytes: Vec<u8>) -> Result<Vec<u8>, String> {
 
     let mut types = string_part(&mut zip, CT_PATH).unwrap_or_else(empty_types);
     let mut extra: Vec<(String, Vec<u8>)> = Vec::new();
-    if !notes.is_empty() {
-        if !has_endnotes_part {
-            append_relationship(
-                &mut rels,
-                &format!(
-                    "<Relationship Id=\"rIdEndnotes\" Type=\"{REL_ENDNOTES}\" Target=\"endnotes.xml\"/>"
-                ),
-            )?;
-            if !types.contains(ENDNOTES_PATH) {
-                let entry = format!(
-                    "<Override PartName=\"/{ENDNOTES_PATH}\" ContentType=\"{CT_ENDNOTES}\"/>"
-                );
-                if let Some(p) = types.rfind("</Types>") {
-                    types.insert_str(p, &entry);
-                }
+    if !notes.is_empty() && !has_endnotes_part {
+        append_relationship(
+            &mut rels,
+            &format!(
+                "<Relationship Id=\"rIdEndnotes\" Type=\"{REL_ENDNOTES}\" Target=\"endnotes.xml\"/>"
+            ),
+        )?;
+        if !types.contains(ENDNOTES_PATH) {
+            let entry =
+                format!("<Override PartName=\"/{ENDNOTES_PATH}\" ContentType=\"{CT_ENDNOTES}\"/>");
+            if let Some(p) = types.rfind("</Types>") {
+                types.insert_str(p, &entry);
             }
-            extra.push((ENDNOTES_PATH.to_string(), endnotes_xml(&notes).into_bytes()));
         }
+        extra.push((ENDNOTES_PATH.to_string(), endnotes_xml(&notes).into_bytes()));
     }
 
     write_package(&mut zip, &doc, &rels, &types, &extra)
@@ -196,10 +195,7 @@ fn insert_index(doc: &str) -> String {
 fn rewrite_runs<F: FnMut(&str, &str) -> String>(xml: &str, mut build: F) -> String {
     let mut out = String::with_capacity(xml.len());
     let mut pos = 0usize;
-    loop {
-        let Some((start, prefix)) = find_marker(xml, pos) else {
-            break;
-        };
+    while let Some((start, prefix)) = find_marker(xml, pos) {
         let Some((run_start, run_end)) = run_bounds(xml, start) else {
             pos = start + prefix.len();
             continue;
@@ -319,7 +315,8 @@ fn empty_rels() -> String {
 
 fn empty_types() -> String {
     "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\
-<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>".into()
+<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>"
+        .into()
 }
 
 fn write_package(
@@ -356,7 +353,8 @@ fn write_package(
     for (name, data) in extra {
         zw.start_file(name.clone(), opts)
             .map_err(|e| format!("写入尾注失败:{e}"))?;
-        zw.write_all(data).map_err(|e| format!("写入尾注失败:{e}"))?;
+        zw.write_all(data)
+            .map_err(|e| format!("写入尾注失败:{e}"))?;
     }
     zw.finish().map_err(|e| format!("打包 docx 失败:{e}"))?;
     Ok(out.into_inner())

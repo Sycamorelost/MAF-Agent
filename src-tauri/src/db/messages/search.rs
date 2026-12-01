@@ -76,6 +76,7 @@ pub fn list_page(
 }
 
 /// 分支可见链的最近 N 条消息(用于拼接 LLM 上下文 / 记忆提炼)。
+#[allow(dead_code)]
 pub fn recent_on(
     conn: &Connection,
     session_id: &str,
@@ -133,11 +134,7 @@ pub fn after_id_on(
 }
 
 /// 当前激活分支可见链中水位线之后的最早 N 条消息(全局连接包装)。
-pub fn after_id(
-    session_id: &str,
-    after_id: i64,
-    limit: i64,
-) -> Result<Vec<MessageRow>, String> {
+pub fn after_id(session_id: &str, after_id: i64, limit: i64) -> Result<Vec<MessageRow>, String> {
     let conn = crate::db::conn().lock().map_err(|e| e.to_string())?;
     let branch = crate::db::sessions::active_branch_on(&conn, session_id)?;
     after_id_on(&conn, session_id, &branch, after_id, limit)

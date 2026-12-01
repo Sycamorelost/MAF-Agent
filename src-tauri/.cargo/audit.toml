@@ -1,19 +1,23 @@
 # cargo-audit 配置(SEC-1)
 #
-# 当前被忽略的三条 RUSTSEC 均来自 `docx-rs 0.4.22` 的传递依赖 `zip 8.6.0`,
-# 其漏洞全部位于 `ZipArchive::extract()` / `ZipStreamReader::extract()`
-# (解包落盘时的符号链接 / SUID 权限处理)。
+# 只豁免已核实调用路径的上游传递依赖；项目直接依赖 zip 9.0.5 不在豁免内。
+# docx-rs 0.4.22 传递使用 zip 8.6.0，ppt-rs 0.2.38 传递使用 zip 0.6.6；
+# 截至 2026-12-01 两个上游均无带修复的发布版。
 #
-# 本项目对 docx 只用 `read_docx`(内存中 `by_name` 读取条目),
-# 从不调用 `extract()`;项目自身的 zip 直接依赖已是 9.0.5(不受影响),
-# `zip_extract_in` 也自行实现了 `enclosed_name` + 跳过符号链接 + 体积上限。
-#
-# 因此这些告警在当前调用路径下不可利用。等 docx-rs 升级到 zip 9 后应删除本忽略;
-# 若本仓库将来新增对 `extract()` 的调用,必须重新评估而不是依赖本忽略。
+# 约束：
+# - DOCX 必须先经过 docx_guard.rs：用 zip 9 拒绝加密及 Stored/Deflated 以外编码；
+# - 不得对旧 zip 调用 extract() / ZipStreamReader；
+# - ppt-rs 仅用于生成非加密 PPTX，不读取外部压缩包。
+# 上游改用 zip >=9.0.5、或调用路径变化时，必须删除对应豁免并重新审计。
 [advisories]
 ignore = [
-    "RUSTSEC-2026-0367", # zip: SUID/SGID 位在解包时被保留
-    "RUSTSEC-2026-0368", # zip: extract 创建指向目标目录外的符号链接
-    "RUSTSEC-2026-0369", # zip: extract 通过符号链接应用权限
-    "RUSTSEC-2026-0429", # zip: extract 遇声明体积过大的符号链接条目时中止进程(同属 extract 路径,本项目不调用)
+    "RUSTSEC-2026-0367", # docx-rs/zip: extract 保留 SUID/SGID；本项目不调用 extract
+    "RUSTSEC-2026-0368", # docx-rs/zip: extract 创建越界符号链接；本项目不调用 extract
+    "RUSTSEC-2026-0369", # docx-rs/zip: extract 经符号链接应用权限；本项目不调用 extract
+    "RUSTSEC-2026-0403", # ppt-rs/zip 0.6 的 zstd 旧帧流式解压；仅生成 PPTX，不进入该路径
+    "RUSTSEC-2026-0429", # docx-rs/zip: extract 超大符号链接；本项目不调用 extract
+    "RUSTSEC-2026-0545", # AES 提前结束校验；DOCX 前置闸拒绝加密，PPTX 仅生成非加密包
+    "RUSTSEC-2026-0546", # docx-rs/zip: extract 路径穿越；read_docx 只用内存条目读取
+    "RUSTSEC-2026-0547", # 旧式解码器预分配；docx_guard 在进入 docx-rs 前拒绝这些编码
+    "RUSTSEC-2026-0548", # ZipStreamReader 名称不一致；项目及 read_docx 路径均不使用流式读取
 ]

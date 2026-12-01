@@ -1,7 +1,6 @@
 import { HashRouter, Routes, Route, Navigate, useNavigate, useParams, useLocation } from 'react-router-dom';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import Titlebar from './components/Titlebar';
 import Sidebar from './components/sidebar/Sidebar';
@@ -13,6 +12,7 @@ import { ConfirmHost } from './components/confirmService';
 import TrayMenu from './components/TrayMenu';
 import { getBootstrapState } from './lib/ipc/mcp';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import PopoutApp from './components/popout/PopoutApp';
 import { useSessionsStore } from './stores/sessions';
 import { useProvidersStore } from './stores/providers';
 import { useThemeStore } from './stores/theme';
@@ -25,7 +25,6 @@ import './styles/phase.css';
 import './styles/tools.css';
 import './styles/memory.css';
 import './styles/settings.css';
-import './styles/popout.css';
 import './styles/workbench.css';
 import 'katex/dist/katex.min.css';
 
@@ -84,100 +83,6 @@ function OnboardingGate() {
   return <OnboardingDialog onDone={() => setNeed(false)} />;
 }
 
-/** 小窗会话只建一次:模块级 Promise 同时兜住 StrictMode 的两次 effect。
- *  用 ref + cleanup 取消标志会出问题——第一次 cleanup 会把取消标志永久置真,
- *  后续导航被吞掉,页面一直停在「正在新建会话…」。 */
-let popoutBoot: Promise<string> | null = null;
-function bootPopoutSession(): Promise<string> {
-  if (!popoutBoot) {
-    popoutBoot = (async () => {
-      // 窗口创建时已在 Rust 端锚定右下角;这里再调一次作为防御(幂等,不产生跳位)
-      await invoke('dock_popout').catch(() => {});
-      const { id } = await ipc.createSession('', '');
-      // 让 useSessionsStore 也拿到这个新会话(同 DB,主窗口也能看到)
-      await useSessionsStore.getState().refresh();
-      return id;
-    })();
-  }
-  return popoutBoot;
-}
-
-/** Popout 小窗简化内容:无 Sidebar / Titlebar / Inspector,只留消息区 + Composer。
- *  内部用 CSS 隐藏 ChatPage 的额外面板,复用同一套会话/Send/Stream 逻辑。 */
-function PopoutApp() {
-  const nav = useNavigate();
-  const [err, setErr] = useState<string | null>(null);
-  /** 小窗在启动时就预建并隐藏(在托盘回调里新建 WebView2 会白屏卡死),
-   *  真正展示时后端广播 popout_shown,这里才开始建会话。 */
-  const [opened, setOpened] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    const un = listen('popout_shown', () => {
-      if (alive) setOpened(true);
-    });
-    // 补一次状态查询:展示事件可能早于监听建立(启动后立刻双击托盘)
-    invoke<boolean>('popout_open_state')
-      .then((v) => {
-        if (alive && v) setOpened(true);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-      void un.then((f) => f());
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!opened) return;
-    let alive = true;
-    bootPopoutSession()
-      .then((id) => {
-        if (alive) nav(`/chat/${id}`, { replace: true });
-      })
-      .catch((e) => {
-        if (alive) setErr(String(e ?? '新建会话失败'));
-      });
-    return () => {
-      alive = false;
-    };
-  }, [opened, nav]);
-
-  return (
-    <div className="popout-root">
-      {/* 自定义标题栏:关闭按钮 */}
-      <div className="popout-cap" data-tauri-drag-region>
-        <span className="popout-title">myAgent</span>
-        <button
-          className="popout-x"
-          title="关闭小窗(Esc)"
-          onClick={() => void invoke<boolean>('toggle_popout').catch(() => {})}
-        >×</button>
-      </div>
-      {/* 内容区:复用 ChatPage,但通过 CSS 隐藏 Sidebar/Titlebar/Inspector */}
-      <div className="popout-body">
-        {err ? (
-          <div className="popout-center">{err}</div>
-        ) : (
-          <Suspense fallback={<div className="popout-center">加载中…</div>}>
-            <Routes>
-              <Route path="/chat/:id" element={<PopoutSessionGate />} />
-              <Route path="*" element={<div className="popout-center">正在新建会话…</div>} />
-            </Routes>
-          </Suspense>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** Popout 专用会话门:不 Navigate 回根(会落入白屏),直接渲染 ChatPage;
- *  sessions 未就绪时 ChatPage 内部有自己的空状态处理。 */
-function PopoutSessionGate() {
-  const { id } = useParams<{ id: string }>();
-  if (!id) return <ChatPage compactTools />;
-  return <ChatPage key={id} compactTools />;
-}
-
 /** 主窗口内容:监听「跳转会话」/「打开设置页」事件并导航。 */
 function MainApp() {
   const nav = useNavigate();
@@ -194,16 +99,17 @@ function MainApp() {
         .finally(() => nav(sessionPath(e.payload.sessionId)));
     });
     const unlistenSettings = listen<{ tab?: string }>('navigate-to-settings', (e) => {
-      nav(e.payload.tab ? `/settings?tab=${e.payload.tab}` : '/settings');
+      void nav(e.payload.tab ? `/settings?tab=${e.payload.tab}` : '/settings');
     });
+
     // 外部编辑器改 memory.md frontmatter 的 conversation → 后端同步 sessions.title 后广播此事件
     const unlistenRenamed = listen('session_renamed', () => {
       void useSessionsStore.getState().refresh();
     });
     return () => {
-      unlistenSession.then((f) => f());
-      unlistenSettings.then((f) => f());
-      unlistenRenamed.then((f) => f());
+      void unlistenSession.then((f) => f());
+      void unlistenSettings.then((f) => f());
+      void unlistenRenamed.then((f) => f());
     };
   }, [nav]);
 
@@ -302,29 +208,13 @@ export default function App() {
   useEffect(() => {
     // 托盘菜单窗口只需要主题与样式,不做会话/Provider 初始化
     if (label === 'tray-menu') return;
-    // 每个窗口独立 document.title:避免任务栏/Alt-Tab 显示 dev server 地址(localhost:1420)
-    // 读取用户自定义应用名称(空 = "myAgent")
-    ipc.getSettings()
-      .then((s) => {
-        const name = s.custom_app_name?.trim() || 'myAgent';
-        document.title = name;
-        // document.title 不会同步到原生标题栏,需显式 setTitle(改名后即时生效)
-        void getCurrentWindow().setTitle(name);
-      })
-      .catch(() => {
-        document.title = 'myAgent';
-      });
-    // 监听设置变化,实时更新窗口标题
-    const unTitle = listen('settings_changed', (e) => {
-      const s = e.payload as ipc.AppSettings;
-      const name = s.custom_app_name?.trim() || 'myAgent';
-      document.title = name;
-      void getCurrentWindow().setTitle(name);
-    });
+    // 应用名称固定为 myAgent;显式同步原生标题栏,避免任务栏/Alt-Tab 显示 dev server 地址
+    document.title = 'myAgent';
+    void getCurrentWindow().setTitle('myAgent');
 
     // 主窗口启动时清掉遗留空会话(5 分钟宽限,避免误删刚创建还没发消息的会话)
     if (label === 'main') void useSessionsStore.getState().pruneEmpty(300);
-    refreshSessions();
+    void refreshSessions();
     // 启动即加载 Provider 模板与 Key 状态:漏掉这步会让全部模型选择器显示「未配置」
     void loadProviders();
 
@@ -338,7 +228,6 @@ export default function App() {
       unlisten = un;
     });
     return () => {
-      void unTitle.then((f) => f());
       unlisten?.();
     };
   }, [refreshSessions, loadProviders, label]);

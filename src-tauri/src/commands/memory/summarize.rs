@@ -255,9 +255,16 @@ mod tests {
     /// P0-1 回归:批次必须按 id 升序排列(旧实现反序取最近 N 条)。
     #[test]
     fn pick_batch_keeps_ascending_order() {
-        let rows = vec![msg(1, "user", "一"), msg(2, "assistant", "二"), msg(3, "user", "三")];
+        let rows = vec![
+            msg(1, "user", "一"),
+            msg(2, "assistant", "二"),
+            msg(3, "user", "三"),
+        ];
         let picked = pick_summary_batch(&rows, 1_000, 8_000);
-        assert_eq!(picked.iter().map(|(id, _)| *id).collect::<Vec<_>>(), vec![1, 2, 3]);
+        assert_eq!(
+            picked.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+            vec![1, 2, 3]
+        );
         assert!(picked[0].1.starts_with("user: 一"));
     }
 
@@ -273,16 +280,25 @@ mod tests {
         ];
         // 每条渲染行 ≈ 103 字符,预算 250 只能装 2 条
         let picked = pick_summary_batch(&rows, 1_000, 250);
-        assert_eq!(picked.iter().map(|(id, _)| *id).collect::<Vec<_>>(), vec![10, 11]);
+        assert_eq!(
+            picked.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+            vec![10, 11]
+        );
         // 第二批从 11 之后续上,12/13 不会被跳过
         let rest = pick_summary_batch(&rows[2..], 1_000, 250);
-        assert_eq!(rest.iter().map(|(id, _)| *id).collect::<Vec<_>>(), vec![12, 13]);
+        assert_eq!(
+            rest.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
+            vec![12, 13]
+        );
     }
 
     /// 即使单条就超总预算,也必须至少提炼一条,否则水位线永远推不动。
     #[test]
     fn pick_batch_keeps_at_least_one_oversized_message() {
-        let rows = vec![msg(7, "user", &"长".repeat(5_000)), msg(8, "assistant", "短")];
+        let rows = vec![
+            msg(7, "user", &"长".repeat(5_000)),
+            msg(8, "assistant", "短"),
+        ];
         let picked = pick_summary_batch(&rows, 1_000, 500);
         assert_eq!(picked.len(), 1);
         assert_eq!(picked[0].0, 7);

@@ -53,10 +53,10 @@ impl StreamCancelState {
                         old.fire();
                     }
                     // P0-2d:register 后立即检查 pending —— cancel 早到就 auto-fire
-                    if let Ok(mut pending) = self.pending.lock() {
-                        if pending.remove(id) {
-                            fired_from_pending = true;
-                        }
+                    if let Ok(mut pending) = self.pending.lock()
+                        && pending.remove(id)
+                    {
+                        fired_from_pending = true;
                     }
                 }
                 // N-3:Mutex 中毒不 panic( unwrap 会让后续所有流式命令崩溃);
@@ -83,15 +83,20 @@ impl StreamCancelState {
 /// P0-2d:如果 cancel_id 还没注册(前端 cancel 早于后端 register),先存 pending,
 /// register 成功时会自动补发取消信号。
 #[tauri::command]
-pub fn cancel_stream(state: tauri::State<'_, StreamCancelState>, cancel_id: String) {
+pub fn cancel_stream(
+    state: tauri::State<'_, StreamCancelState>,
+    runs: tauri::State<'_, crate::commands::provider::chat::run::ChatRunRegistry>,
+    cancel_id: String,
+) {
+    // 先标记 run:即使 work 已被 drop,工具层也能看到取消并跳过/杀进程树
+    let _ = runs.cancel(&cancel_id);
     let fired = {
         let guard = state.map.lock();
         guard
             .ok()
             .and_then(|m| m.get(&cancel_id).cloned())
-            .and_then(|t| {
+            .map(|t| {
                 t.fire();
-                Some(())
             })
             .is_some()
     };
@@ -104,7 +109,8 @@ pub fn cancel_stream(state: tauri::State<'_, StreamCancelState>, cancel_id: Stri
 }
 
 /// 跑到完成或收到取消;无论结果如何都注销 cancel_id。返回 None 表示被取消。
-/// 注意:work 整个 future 被 drop 即级联中止其内部的 HTTP 请求(连接关闭)。
+/// 取消后给 600ms 收尾宽限:让工具层杀进程树、回填已产生的工具结果再收口;
+/// 宽限内仍不结束才 drop 整个 future(级联中止内部 HTTP 请求(连接关闭))。
 pub(crate) async fn run_cancellable<T>(
     state: StreamCancelState,
     cancel_id: String,
@@ -112,14 +118,59 @@ pub(crate) async fn run_cancellable<T>(
     work: impl std::future::Future<Output = T>,
 ) -> Option<T> {
     use futures::FutureExt;
-    let work = work.fuse();
-    let cancel = cancel_rx.map(|_| ()).fuse();
-    futures::pin_mut!(work);
-    futures::pin_mut!(cancel);
-    let result = futures::select! {
-        v = work => Some(v),
-        _ = cancel => None,
+    let mut work = Box::pin(work);
+    let mut cancel = Box::pin(cancel_rx.map(|_| ()));
+    let result = match futures::future::select(work.as_mut(), cancel.as_mut()).await {
+        futures::future::Either::Left((v, _)) => Some(v),
+        futures::future::Either::Right(_) => {
+            tokio::time::timeout(std::time::Duration::from_millis(600), work.as_mut())
+                .await
+                .ok()
+        }
     };
     state.remove(&cancel_id);
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    /// 取消后若 work 长时间不结束:600ms 宽限到点即放弃(返回 None)。
+    #[tokio::test]
+    async fn cancel_gives_grace_then_returns_none() {
+        let (tx, rx) = futures::channel::oneshot::channel::<()>();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(30)).await;
+            let _ = tx.send(());
+        });
+        let started = std::time::Instant::now();
+        let r = run_cancellable(StreamCancelState::default(), "c1".into(), rx, async {
+            tokio::time::sleep(Duration::from_secs(5)).await;
+        })
+        .await;
+        assert!(r.is_none(), "宽限到点仍未结束必须返回 None");
+        let elapsed = started.elapsed();
+        assert!(
+            elapsed >= Duration::from_millis(500) && elapsed < Duration::from_millis(2500),
+            "宽限应约 600ms,实际 {elapsed:?}"
+        );
+    }
+
+    /// 取消后 work 在宽限内完成:必须回填结果(Some)。
+    #[tokio::test]
+    async fn cancel_within_grace_returns_value() {
+        let (tx, rx) = futures::channel::oneshot::channel::<()>();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(30)).await;
+            let _ = tx.send(());
+        });
+        let r = run_cancellable(StreamCancelState::default(), "c2".into(), rx, async {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            7u8
+        })
+        .await;
+        assert_eq!(r, Some(7), "宽限内完成必须保留结果");
+    }
 }

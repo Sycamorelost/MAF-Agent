@@ -74,8 +74,14 @@ mod tests {
 
     #[test]
     fn qualifies_with_stable_namespace() {
-        assert_eq!(qualify("filesystem", "read_file"), "mcp__filesystem__read_file");
-        assert_eq!(qualify("filesystem", "read_file"), qualify("filesystem", "read_file"));
+        assert_eq!(
+            qualify("filesystem", "read_file"),
+            "mcp__filesystem__read_file"
+        );
+        assert_eq!(
+            qualify("filesystem", "read_file"),
+            qualify("filesystem", "read_file")
+        );
     }
 
     #[test]

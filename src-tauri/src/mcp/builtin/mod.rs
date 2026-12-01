@@ -15,7 +15,9 @@ use serde_json::Value;
 
 use super::approval::ApprovalRisk;
 use super::capability::Scope;
+use crate::mcp::shell::ExecCtl;
 
+mod code_tools;
 mod delegate;
 mod doc_generate;
 #[cfg(test)]
@@ -29,6 +31,7 @@ mod media;
 mod roundtrip_tests;
 mod shell;
 mod sys_web;
+mod test_run;
 
 /// 工具 → 能力作用域的映射。外部 MCP 工具按风险粗分:只读走 Net,其余走 Exec。
 ///
@@ -38,7 +41,7 @@ mod sys_web;
 pub(crate) fn capability_scope(server: &str, tool: &str, risk: ApprovalRisk) -> Scope {
     if server == "builtin" {
         return match tool {
-            "shell_exec" => Scope::Exec,
+            "shell_exec" | "test_run" | "spawn_agents" => Scope::Exec,
             "delegate" | "web_fetch" => Scope::Net,
             t if t.starts_with("ui_") => Scope::Ui,
             t if crate::mcp::tool_spec::WRITE_TOOL_NAMES.contains(t) => Scope::FsWrite,
@@ -71,8 +74,15 @@ pub(crate) fn builtin_needs_approval(name: &str) -> bool {
 /// 只处理按 path 读取本机文件的工具;`doc_*`、`sys_*`、`get_now`、`web_fetch`
 /// 不触碰本机文件(web_fetch 自带 SSRF 拦截),维持免审批。
 pub(crate) fn reads_outside_workspace(name: &str, args: &Value, session_id: Option<&str>) -> bool {
-    const PATH_READ_TOOLS: [&str; 5] =
-        ["fs_read", "fs_list", "fs_grep", "file_extract", "zip_list"];
+    const PATH_READ_TOOLS: [&str; 7] = [
+        "fs_read",
+        "fs_list",
+        "fs_grep",
+        "file_extract",
+        "zip_list",
+        "code_map",
+        "code_search",
+    ];
     if !PATH_READ_TOOLS.contains(&name) {
         return false;
     }
@@ -102,16 +112,41 @@ pub(crate) fn dangerous_shell_pattern(server: &str, tool: &str, args: &Value) ->
 
 /// 执行内置工具。返回 (给模型的内容, 是否成功)。
 ///
-/// `trust_shell`(完全信任 MCP,审批策略 = 完全访问)为 true 时 shell_exec 跳过白名单校验,
-/// 直接执行任意命令 —— 信任判定由调用方(dispatcher / IPC 层)完成,此函数保持纯执行。
-/// 高危命令的人工确认已在审批层完成(见 `dangerous_shell_pattern`)。
-/// `session_id` 供 todo_*/doc_*/web_fetch 定位会话上下文;`sub_llm` 供 delegate 委派子智能体。
+/// 不带执行控制的便捷入口(既有调用方零改动),内部转调 `execute_builtin_with`。
+#[allow(dead_code)]
 pub(crate) async fn execute_builtin(
     name: &str,
     args: &Value,
     trust_shell: bool,
     session_id: Option<&str>,
     sub_llm: Option<&crate::provider::SubLlm>,
+) -> (String, bool) {
+    execute_builtin_with(
+        name,
+        args,
+        trust_shell,
+        session_id,
+        sub_llm,
+        None,
+        ExecCtl::default(),
+    )
+    .await
+}
+
+/// 执行内置工具,并透传执行控制(进度回调 / 取消 / 超时 / 本轮预算;目前仅 shell_exec 使用)。
+///
+/// `trust_shell`(完全信任 MCP,审批策略 = 完全访问)为 true 时 shell_exec 跳过白名单校验,
+/// 直接执行任意命令 —— 信任判定由调用方(dispatcher / IPC 层)完成,此函数保持纯执行。
+/// 高危命令的人工确认已在审批层完成(见 `dangerous_shell_pattern`)。
+/// `session_id` 供 todo_*/doc_*/web_fetch 定位会话上下文;`sub_llm` 供 delegate 委派子智能体。
+pub(crate) async fn execute_builtin_with(
+    name: &str,
+    args: &Value,
+    trust_shell: bool,
+    session_id: Option<&str>,
+    sub_llm: Option<&crate::provider::SubLlm>,
+    orchestration: Option<&crate::subagent::SubagentContext>,
+    ctl: ExecCtl<'_>,
 ) -> (String, bool) {
     // GUI 自动化:UIA / SendInput 都是阻塞调用,隔离到阻塞线程池,避免卡住 tokio worker
     if crate::gui::tools::is_gui_tool(name) {
@@ -131,11 +166,41 @@ pub(crate) async fn execute_builtin(
     if name == "doc_generate" {
         return doc_generate::exec(args, session_id, sub_llm).await;
     }
+    // 文件与会话文档是同步 IO；移入阻塞线程池后，同轮只读批次才能真正并行。
     if fs_tools::handles(name) {
-        return fs_tools::exec(name, args, session_id);
+        let tool = name.to_string();
+        let a = args.clone();
+        let sid = session_id.map(|s| s.to_string());
+        return match tokio::task::spawn_blocking(move || fs_tools::exec(&tool, &a, sid.as_deref()))
+            .await
+        {
+            Ok(r) => r,
+            Err(e) => (format!("文件工具执行线程异常:{e}"), false),
+        };
+    }
+    if code_tools::handles(name) {
+        let tool = name.to_string();
+        let a = args.clone();
+        let sid = session_id.map(|s| s.to_string());
+        return match tokio::task::spawn_blocking(move || {
+            code_tools::exec(&tool, &a, sid.as_deref())
+        })
+        .await
+        {
+            Ok(r) => r,
+            Err(e) => (format!("代码工具执行线程异常:{e}"), false),
+        };
     }
     if docs::handles(name) {
-        return docs::exec(name, args, session_id);
+        let tool = name.to_string();
+        let a = args.clone();
+        let sid = session_id.map(|s| s.to_string());
+        return match tokio::task::spawn_blocking(move || docs::exec(&tool, &a, sid.as_deref()))
+            .await
+        {
+            Ok(r) => r,
+            Err(e) => (format!("会话工具执行线程异常:{e}"), false),
+        };
     }
     if sys_web::handles(name) {
         return sys_web::exec(name, args, session_id).await;
@@ -155,42 +220,19 @@ pub(crate) async fn execute_builtin(
                 true,
             )
         }
-        "delegate" => delegate::exec(args, sub_llm).await,
+        "delegate" => delegate::exec(args, sub_llm, orchestration).await,
+        "spawn_agents" => delegate::spawn(args, orchestration).await,
+        "agent_status" => delegate::status(args, orchestration),
+        "agent_worktree" => delegate::worktree(args, orchestration).await,
         "present" => crate::deliverables::present(session_id, args),
+        "skill_load" => crate::skills::exec_load(args, session_id),
         "tool_load" => crate::mcp::on_demand::exec_load(args, session_id),
-        "shell_exec" => shell::exec(args, trust_shell, session_id).await,
+        "shell_exec" => shell::exec(args, trust_shell, session_id, ctl).await,
+        "task_output" => shell::output(args),
+        "task_stop" => shell::stop(args).await,
+        "test_run" => test_run::exec(args, session_id, ctl).await,
         _ => ("未知内置工具".into(), false),
     }
-}
-
-/// 审计日志写入助手:从 args 里提取 path/cmd 作为 target_path,截断 args_preview 到 500 字符。
-/// 由 dispatcher 统一调用(内置与外部 MCP 工具共用),返回日志行 id。
-pub(crate) fn record_tool_log(
-    session_id: Option<&str>,
-    tool_name: &str,
-    args: &Value,
-    content: &str,
-) -> Option<i64> {
-    let sid = session_id?; // 无会话上下文时不写
-    let project_id = crate::db::sessions::get(sid)
-        .ok()
-        .flatten()
-        .and_then(|s| s.project_id);
-    let target_path = args
-        .get("path")
-        .and_then(|v| v.as_str())
-        .or_else(|| args.get("dest").and_then(|v| v.as_str()))
-        .or_else(|| args.get("command").and_then(|v| v.as_str()))
-        .map(|s| s.to_string());
-    let args_preview = serde_json::to_string(args).ok();
-    crate::db::tool_log::record(
-        sid,
-        project_id.as_deref(),
-        tool_name,
-        target_path.as_deref(),
-        args_preview.as_deref(),
-        content,
-    )
 }
 
 // 测试见 `matrix_tests`(注册/审批矩阵、D3、P1 高危 shell)与 `roundtrip_tests`(分段写入回环)。

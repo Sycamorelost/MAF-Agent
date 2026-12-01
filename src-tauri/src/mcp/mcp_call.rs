@@ -151,10 +151,7 @@ fn spill_notice(
     let name = format!("{}.{ext}", uuid::Uuid::new_v4());
     let dir = data_dir.join("mcp-results");
     if std::fs::create_dir_all(&dir).is_err() || std::fs::write(dir.join(&name), &bytes).is_err() {
-        return format!(
-            "[{kind}结果 {mime} {} 字节,落盘失败,未内联]",
-            bytes.len()
-        );
+        return format!("[{kind}结果 {mime} {} 字节,落盘失败,未内联]", bytes.len());
     }
     let path = dir.join(&name);
     let src = uri.map(|u| format!(",来源 {u}")).unwrap_or_default();

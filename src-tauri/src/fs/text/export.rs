@@ -105,8 +105,7 @@ pub(crate) fn export_xlsx_in(
         }
     }
     let tmp = super::common::temp_path(&path);
-    wb.save(&tmp)
-        .map_err(|e| format!("保存 xlsx 失败: {e}"))?;
+    wb.save(&tmp).map_err(|e| format!("保存 xlsx 失败: {e}"))?;
     super::common::commit_temp(&tmp, &path)?;
     let bytes = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
     audit("fs_export_xlsx", rel, bytes as usize);

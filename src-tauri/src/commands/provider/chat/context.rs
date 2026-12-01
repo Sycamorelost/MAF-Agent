@@ -85,33 +85,265 @@ pub(crate) fn apply_session_window(messages: &mut Vec<ChatMessage>, max: usize) 
 ///   - 裁剪后若开头是孤立的 tool 消息(其 assistant 已被裁掉),一并丢弃,
 ///     否则 OpenAI function-calling 协议不合法(400)。
 pub(crate) fn prune_context(messages: &mut Vec<ChatMessage>, budget: &ContextBudget) {
-    let total: usize = messages.iter().map(|m| budget.weight(m)).sum();
-    if total <= budget.limit() {
+    let mut weight: usize = messages.iter().map(|m| budget.weight(m)).sum();
+    if weight <= budget.limit() {
         return;
     }
-    let system: Vec<ChatMessage> = messages
-        .iter()
-        .filter(|m| m.role == "system")
-        .cloned()
-        .collect();
-    let mut tail: Vec<ChatMessage> = messages
-        .iter()
-        .filter(|m| m.role != "system")
-        .cloned()
-        .collect();
 
-    let mut weight: usize =
-        system.iter().chain(tail.iter()).map(|m| budget.weight(m)).sum();
-    while weight > budget.limit() && tail.len() > 1 {
-        weight = weight.saturating_sub(budget.weight(&tail[0]));
-        tail.remove(0);
+    // 只移动原消息,不克隆内容;后续用下标定位待丢弃前缀,避免反复 remove(0)。
+    let mut system = Vec::new();
+    let mut tail = Vec::new();
+    for m in messages.drain(..) {
+        if m.role == "system" {
+            system.push(m);
+        } else {
+            tail.push(m);
+        }
+    }
+
+    let mut drop_before = 0;
+    while weight > budget.limit() && tail.len() - drop_before > 1 {
+        weight = weight.saturating_sub(budget.weight(&tail[drop_before]));
+        drop_before += 1;
     }
     // 丢掉开头没有对应 assistant 的 tool 结果
-    while tail.first().map(|m| m.role == "tool").unwrap_or(false) {
-        tail.remove(0);
+    while drop_before < tail.len() && tail[drop_before].role == "tool" {
+        drop_before += 1;
     }
+    tail.drain(..drop_before);
 
-    messages.clear();
     messages.extend(system);
     messages.extend(tail);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::provider::{ToolCall, ToolCallFunction};
+
+    fn msg(role: &str, content: String) -> ChatMessage {
+        ChatMessage {
+            role: role.into(),
+            content,
+            ..Default::default()
+        }
+    }
+
+    fn tool_call_msg(content: String, id: &str) -> ChatMessage {
+        ChatMessage {
+            role: "assistant".into(),
+            content,
+            images: vec!["data:image/png;base64,QQ==".into()],
+            tool_calls: Some(vec![ToolCall {
+                id: id.into(),
+                r#type: "function".into(),
+                function: ToolCallFunction {
+                    name: "fs_read".into(),
+                    arguments: format!("{{\"id\":\"{id}\"}}"),
+                },
+            }]),
+            reasoning_content: Some("思考过程".into()),
+            id: 7,
+            ..Default::default()
+        }
+    }
+
+    // 优化前实现的逐行参考:所有一致性用例都以它为准,而不是重新描述新算法。
+    fn legacy_prune_context(messages: &mut Vec<ChatMessage>, budget: &ContextBudget) {
+        let total: usize = messages.iter().map(|m| budget.weight(m)).sum();
+        if total <= budget.limit() {
+            return;
+        }
+        let system: Vec<ChatMessage> = messages
+            .iter()
+            .filter(|m| m.role == "system")
+            .cloned()
+            .collect();
+        let mut tail: Vec<ChatMessage> = messages
+            .iter()
+            .filter(|m| m.role != "system")
+            .cloned()
+            .collect();
+        let mut weight: usize = system
+            .iter()
+            .chain(tail.iter())
+            .map(|m| budget.weight(m))
+            .sum();
+        while weight > budget.limit() && tail.len() > 1 {
+            weight = weight.saturating_sub(budget.weight(&tail[0]));
+            tail.remove(0);
+        }
+        while tail.first().map(|m| m.role == "tool").unwrap_or(false) {
+            tail.remove(0);
+        }
+        messages.clear();
+        messages.extend(system);
+        messages.extend(tail);
+    }
+
+    fn assert_same_messages(actual: &[ChatMessage], expected: &[ChatMessage]) {
+        assert_eq!(actual.len(), expected.len(), "消息条数不同");
+        for (index, (a, e)) in actual.iter().zip(expected).enumerate() {
+            assert_eq!(a.role, e.role, "消息 {index} role 不同");
+            assert_eq!(a.content, e.content, "消息 {index} content 不同");
+            assert_eq!(a.images, e.images, "消息 {index} images 不同");
+            assert_eq!(
+                a.tool_call_id, e.tool_call_id,
+                "消息 {index} tool_call_id 不同"
+            );
+            assert_eq!(
+                a.reasoning_content, e.reasoning_content,
+                "消息 {index} reasoning_content 不同"
+            );
+            assert_eq!(a.id, e.id, "消息 {index} id 不同");
+            let ac = a.tool_calls.as_deref();
+            let ec = e.tool_calls.as_deref();
+            assert_eq!(
+                ac.map(<[ToolCall]>::len),
+                ec.map(<[ToolCall]>::len),
+                "消息 {index} tool_calls 结构不同"
+            );
+            if let (Some(ac), Some(ec)) = (ac, ec) {
+                for (call_index, (ac, ec)) in ac.iter().zip(ec).enumerate() {
+                    assert_eq!(ac.id, ec.id, "消息 {index} 工具 {call_index} id 不同");
+                    assert_eq!(
+                        ac.r#type, ec.r#type,
+                        "消息 {index} 工具 {call_index} type 不同"
+                    );
+                    assert_eq!(
+                        ac.function.name, ec.function.name,
+                        "消息 {index} 工具 {call_index} name 不同"
+                    );
+                    assert_eq!(
+                        ac.function.arguments, ec.function.arguments,
+                        "消息 {index} 工具 {call_index} arguments 不同"
+                    );
+                }
+            }
+        }
+    }
+
+    fn assert_matches_legacy(name: &str, original: Vec<ChatMessage>, budget: &ContextBudget) {
+        let mut expected = original.clone();
+        legacy_prune_context(&mut expected, budget);
+        let mut actual = original;
+        prune_context(&mut actual, budget);
+        assert_same_messages(&actual, &expected);
+        assert_eq!(
+            format!("{actual:?}"),
+            format!("{expected:?}"),
+            "用例 {name}"
+        );
+    }
+
+    #[test]
+    fn prune_matches_legacy_at_budget_boundaries() {
+        let budget = ContextBudget::unknown();
+        let limit = budget.limit();
+        assert_matches_legacy(
+            "恰好预算",
+            vec![
+                msg("system", "s".into()),
+                msg("user", "中".repeat(limit - 2)),
+                msg("assistant", "z".into()),
+            ],
+            &budget,
+        );
+        assert_matches_legacy(
+            "超出一个字符",
+            vec![
+                msg("system", "s".into()),
+                msg("user", "x".repeat(limit - 1)),
+                msg("assistant", "z".into()),
+            ],
+            &budget,
+        );
+        assert_matches_legacy(
+            "最后一条本身超预算",
+            vec![
+                msg("system", "s".into()),
+                msg("user", "x".repeat(limit)),
+                msg("assistant", "y".repeat(limit + 1)),
+            ],
+            &budget,
+        );
+    }
+
+    #[test]
+    fn prune_matches_legacy_for_systems_long_text_and_tools() {
+        let budget = ContextBudget::unknown();
+        let mut orphan = tool_call_msg("a".repeat(20_000), "drop-me");
+        orphan.id = 9;
+        let cases = vec![
+            (
+                "交错 system 与长文本",
+                vec![
+                    msg("user", "u".repeat(30_000)),
+                    msg("system", "system-1".into()),
+                    msg("assistant", "a".repeat(30_000)),
+                    msg("system", "system-2".into()),
+                    msg("user", "最新问题".into()),
+                ],
+            ),
+            (
+                "预算边界落在 assistant 后并裁掉孤儿 tool 链",
+                vec![
+                    msg("system", "s".into()),
+                    msg("user", "u".repeat(20_000)),
+                    orphan,
+                    ChatMessage {
+                        role: "tool".into(),
+                        content: "r".repeat(20_000),
+                        tool_call_id: Some("drop-me".into()),
+                        id: 10,
+                        ..Default::default()
+                    },
+                    msg("tool", "第二个孤儿".into()),
+                    msg("user", "最新问题".into()),
+                ],
+            ),
+            (
+                "保留带完整字段的 tool_calls",
+                vec![
+                    msg("system", "s".into()),
+                    msg("user", "u".repeat(budget.limit())),
+                    tool_call_msg("调用工具".into(), "keep-me"),
+                    ChatMessage {
+                        role: "tool".into(),
+                        content: "工具结果".into(),
+                        tool_call_id: Some("keep-me".into()),
+                        id: 8,
+                        ..Default::default()
+                    },
+                ],
+            ),
+        ];
+        for (name, messages) in cases {
+            assert_matches_legacy(name, messages, &budget);
+        }
+    }
+
+    #[test]
+    fn prune_under_budget_is_byte_for_byte_untouched() {
+        let budget = ContextBudget::unknown();
+        let original = vec![
+            msg("system", "s".into()),
+            msg("user", "短问题".into()),
+            tool_call_msg("短回答".into(), "c1"),
+        ];
+        let mut actual = original.clone();
+        prune_context(&mut actual, &budget);
+        assert_same_messages(&actual, &original);
+    }
+
+    #[test]
+    fn prune_matches_legacy_for_many_long_messages() {
+        let budget = ContextBudget::unknown();
+        let mut messages = vec![msg("system", "s".repeat(100))];
+        for i in 0..80 {
+            messages.push(msg("user", format!("{i}:{}", "长".repeat(1_500))));
+            messages.push(msg("assistant", "答".repeat(900 + i)));
+        }
+        assert_matches_legacy("多轮长消息", messages, &budget);
+    }
 }

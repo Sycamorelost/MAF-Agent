@@ -74,7 +74,7 @@ export function useAttachmentsData(flash: (text: string) => void) {
       )
       .catch(() => {});
     void refreshRejects();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
 
   useEffect(() => {
@@ -84,7 +84,7 @@ export function useAttachmentsData(flash: (text: string) => void) {
         setEntries([]);
         flashRef.current('加载失败: ' + String(e));
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
 
   // 图片缩略:逐个读 dataURL(已请求过的跳过,失败保持图标)

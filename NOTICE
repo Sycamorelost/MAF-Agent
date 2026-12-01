@@ -42,6 +42,39 @@ This product references the following third-party works.
    Compiled into the application and used by the built-in `slides_export`
    tool to generate .pptx presentations.
 
+5. Core desktop and frontend components (bundled)
+   - Tauri, @tauri-apps/api: Apache-2.0 OR MIT
+     https://github.com/tauri-apps/tauri
+   - React, React DOM, React Router, Zustand, Virtua: MIT
+   - TypeScript: Apache-2.0
+   - Vite, react-markdown, remark-gfm, remark-math, rehype-katex,
+     rehype-highlight, KaTeX, Mermaid, PptxGenJS: MIT
+   - ECharts: Apache-2.0
+   - highlight.js: BSD-3-Clause
+   These components provide the desktop shell, user interface, routing,
+   state management, Markdown and formula rendering, diagrams, charts,
+   syntax highlighting, virtualized lists, and presentation generation.
+
+6. Core Rust components (bundled)
+   - SQLite: Public Domain; rusqlite: MIT
+   - tokio: MIT
+   - reqwest, serde, serde_json, serde_yaml, futures, async-trait, base64,
+     aes-gcm, sha2, rand, regex, image, rust_xlsxwriter, thiserror, uuid,
+     windows: MIT OR Apache-2.0
+   - rmcp, charts-rs: Apache-2.0
+   - docx-rs, calamine, pdf-extract, zip, sysinfo, log: MIT
+   - notify: CC0-1.0
+   - encoding_rs: (Apache-2.0 OR MIT) AND BSD-3-Clause
+   These components provide local persistence, asynchronous execution,
+   HTTP, serialization, encryption, document parsing, image and spreadsheet
+   processing, MCP integration, file watching, and Windows system APIs.
+
+   The exact versions are locked in package.json / pnpm-lock.yaml and
+   src-tauri/Cargo.toml / Cargo.lock. This notice groups the principal direct
+   dependencies; all transitive dependencies retain their own licenses.
+   License texts and copyright notices are available from the respective
+   upstream projects and package metadata.
+
 -------------------------------------------------------------------------------
 Image text recognition (`ocr_extract`) uses the OCR capability provided by
 Windows (Windows.Media.Ocr). No additional OCR model or third-party OCR engine
@@ -52,4 +85,6 @@ Cherry Studio is licensed separately under AGPL-3.0 and is referenced at the
 architecture level only, as described in section 1. The MCP reference servers
 (section 2) and agent-search-mcp (section 3) are launched via npx at
 application startup and are not redistributed with this product. ppt-rs
-(section 4) is compiled into the application under Apache-2.0.
+(section 4) is compiled into the application under Apache-2.0. Sections 5
+and 6 acknowledge the principal bundled dependencies; their inclusion does
+not imply endorsement by the respective authors.

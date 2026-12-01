@@ -12,11 +12,13 @@ mod agents;
 mod agents_prompts;
 mod attachment;
 mod attachment_guard;
+mod cancel;
 mod commands;
 mod db;
 mod deliverables;
 mod diagnostics;
 mod doc;
+mod docx_guard;
 mod export;
 mod fs;
 mod gui;
@@ -30,6 +32,8 @@ mod project_rules;
 mod provider;
 mod retrieval;
 mod settings;
+mod skills;
+mod subagent;
 mod sys;
 mod tasks;
 mod websearch;
@@ -58,12 +62,8 @@ pub(crate) fn show_main_window(app: &AppHandle) {
 /// - 左键单击 → 不做任何动作
 /// - 右键 → 在托盘图标上方弹出同主题自定义菜单(显示主窗 / 小窗 / 退出)
 fn setup_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
-    // 读取用户自定义应用名称(空 = "myAgent")
-    let app_name = crate::settings::load()
-        .custom_app_name
-        .unwrap_or_else(|| "myAgent".to_string());
     let mut builder = TrayIconBuilder::new()
-        .tooltip(&app_name)
+        .tooltip("myAgent")
         .on_tray_icon_event(|tray, event| match event {
             // 双击:打开小窗(唯一保留的单击类手势)
             TrayIconEvent::DoubleClick {
@@ -212,6 +212,12 @@ pub fn run() {
                 log::warn!("小窗预建失败: {e}");
             }
 
+            // 关闭 Windows Aero Snap:主窗拖到屏幕边缘不再自动放大/分屏
+            // (应用内最大化按钮改走 commands::snap_guard::toggle_main_maximize)
+            if let Some(w) = app.get_webview_window("main") {
+                commands::snap_guard::install(&w);
+            }
+
             // DEF-01 首帧白屏自愈:dev 模式下窗口创建与 Vite 首次编译存在竞态,
             // WebView 可能停在空白导航(UIA 树为空、F5 后才恢复)。
             // 延迟 2s 由页面自评:body 无可见文本则自动 reload;正常页面无副作用。
@@ -240,7 +246,9 @@ pub fn run() {
             if window.label() == "popout" {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
-                    let _ = window.hide();
+                    // 走 popout 的隐藏入口,保证「已打开」记账同步复位,否则会残留为
+                    // 「已打开」而再也 show 不出来。
+                    crate::commands::popout::hide_popout(window.app_handle());
                 }
                 return;
             }

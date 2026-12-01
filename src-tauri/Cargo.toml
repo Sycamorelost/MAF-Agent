@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "2.10.1"
+version = "2.12.0"
 description = "myAgent —— 本地优先的桌面智能体框架"
 authors = ["梧桐吾桐 (Sycamorelost)"]
 license = "Apache-2.0"
@@ -14,6 +14,12 @@ rust-version = "1.90"
 name = "app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# 默认开启：lib 测试进程也需要 ComCtl32 v6 清单（tauri 只为 bin 嵌入）。
+# bin 侧由 build.rs 传 /MANIFEST:NO 跳过，避免与资源中的同一清单重复。
+default = ["test-manifest"]
+test-manifest = []
+
 [build-dependencies]
 tauri-build = { version = "2.7.2", features = [] }
 
@@ -24,7 +30,7 @@ log = "0.4"
 tauri = { version = "2.12.3", features = ["tray-icon"] }
 tauri-plugin-log = "2"
 tauri-plugin-dialog = "2"
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 notify = "6"
 rand = "0.8"
 chrono = { version = "0.4", features = ["serde"] }
@@ -90,6 +96,8 @@ windows = { version = "0.62", features = [
 ] }
 
 [dev-dependencies]
+proptest = "1.12.0"
 quick-xml = "0.42.0"
+tauri = { version = "2.12.3", features = ["test"] }
 # 集成级 E2E 测试需要独立 tokio runtime 驱动真实 stdio MCP server(runtime.rs 内 tests)
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net"] }

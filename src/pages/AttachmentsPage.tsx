@@ -144,7 +144,7 @@ export default function AttachmentsPage() {
     try {
       const meta = await importAttachmentFromCenter(target.id, e.message_id, e.meta.path);
       enqueue(target.id, [meta]);
-      nav(sessionPath(target.id));
+      void nav(sessionPath(target.id));
     } catch (err) {
       flash('插入失败: ' + String(err));
     } finally {
@@ -160,7 +160,7 @@ export default function AttachmentsPage() {
     if (sess && sess.active_branch !== e.branch_id) {
       void setActiveBranch(e.session_id, e.branch_id).catch(() => {});
     }
-    nav(`${sessionPath(e.session_id)}?msg=${e.message_id}`);
+    void nav(`${sessionPath(e.session_id)}?msg=${e.message_id}`);
   };
 
   const onDelete = async (e: AttachmentEntry) => {

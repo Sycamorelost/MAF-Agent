@@ -1,11 +1,11 @@
-//! 22 个内置 Agent 模板定义。
+//! 16 个内置 Agent 模板定义(已按「保留有效、合并重叠」收缩)。
 
 use crate::agents_prompts::prompt_for;
 
 use super::template::{AgentTemplate, v2_defaults};
 
-/// 22 个内置模板(R4 决策:正式收缩为 22 个,未注册的提示词分支已删除)。
-/// 分类:chat 3 + doc 4 + dev 2 + create 2 + ops 1 + meta 2 + study 2 + work 2 + academic 4 = 22。
+/// 16 个内置模板:chat 3 + doc 2 + dev 3 + create 1 + ops 1 + meta 1 + study 2 + work 1 + academic 2。
+/// 已删除与报告/中文优化重叠的 weekly-report、lab-report-writer、academic-voice、style-anchor。
 pub fn builtin_templates() -> Vec<AgentTemplate> {
     let t = |agent_id: &str,
              name: &str,
@@ -101,7 +101,20 @@ pub fn builtin_templates() -> Vec<AgentTemplate> {
             true,
             &["文档摘要", "关键事实与结论"],
         ),
-        // 三、Dev 类（2 个核心）
+        // 三、Dev 类（3 个核心）
+        t(
+            "coder",
+            "编码助手",
+            "edit",
+            "dev",
+            "定位现有实现 → 小步编辑 → 测试验证 → 失败回修",
+            "gpt-5.2",
+            "none",
+            prompt_for("coder"),
+            &["实现这个功能", "修复这个测试失败", "重构这段代码并验证"],
+            false,
+            &[],
+        ),
         t(
             "code-reviewer",
             "代码审查员",
@@ -216,20 +229,7 @@ pub fn builtin_templates() -> Vec<AgentTemplate> {
             false,
             &[],
         ),
-        t(
-            "weekly-report",
-            "周报助手",
-            "clipboard-list",
-            "work",
-            "STAR 结构，量化留白「待补充」",
-            "",
-            "summary",
-            prompt_for("weekly-report"),
-            &["把这些流水整理成周报", "补充风险与求助", "下周计划怎么写"],
-            true,
-            &["会话摘要", "待办"],
-        ),
-        // 九、学术类（3 个核心）
+        // 九、学术类（2 个核心）
         t(
             "exp-designer",
             "实验设计",
@@ -256,77 +256,6 @@ pub fn builtin_templates() -> Vec<AgentTemplate> {
             true,
             &["实验记录", "关键事实与结论"],
         ),
-        t(
-            "lab-report-writer",
-            "实验报告撰写",
-            "doc",
-            "academic",
-            "背景-方法-结果-讨论四段成文",
-            "",
-            "full",
-            prompt_for("lab-report-writer"),
-            &["把实验记录整理成报告", "方法节要写多细", "讨论部分怎么写"],
-            true,
-            &["实验记录", "关键事实与结论"],
-        ),
-        // AI味检测 + 去AI味改写已删除 —— 用户要求去掉（detector + rewriter）
-        AgentTemplate {
-            tool_policy: Some(vec!["fs_read".into()]),
-            doc_pipeline: "resident".into(),
-            opening_message:
-                "粘贴论文片段，我帮你提升学术语体，并生成可直接放进 Methods 的 AI 使用披露声明。"
-                    .into(),
-            suggestions: vec![
-                "润色这段方法学描述".into(),
-                "生成 AI 使用披露声明".into(),
-                "这句表述合规吗".into(),
-            ],
-            ..t(
-                "academic-voice",
-                "学术合规润色",
-                "file-text",
-                "academic",
-                "学术语体与术语统一 + AI 使用披露声明（对照 Nature/Science 政策）",
-                "",
-                "none",
-                prompt_for("academic-voice"),
-                &[
-                    "润色这段方法学描述",
-                    "生成 AI 使用披露声明",
-                    "这句表述合规吗",
-                ],
-                false,
-                &[],
-            )
-        },
-        AgentTemplate {
-            tool_policy: Some(vec![]),
-            doc_pipeline: "off".into(),
-            opening_message: "贴上 1-3 段你自己写过的旧文，我会提炼成一张可复用的风格锚点卡。"
-                .into(),
-            suggestions: vec![
-                "分析这段文字的风格特征".into(),
-                "提炼我的写作指纹".into(),
-                "生成风格锚点卡".into(),
-            ],
-            ..t(
-                "style-anchor",
-                "风格档案员",
-                "shield-check",
-                "meta",
-                "从你的旧作提炼个人写作指纹，作为改写锚点",
-                "",
-                "none",
-                prompt_for("style-anchor"),
-                &[
-                    "分析这段文字的风格特征",
-                    "提炼我的写作指纹",
-                    "生成风格锚点卡",
-                ],
-                false,
-                &[],
-            )
-        },
     ];
     list
 }

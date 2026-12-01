@@ -85,7 +85,7 @@ export function ToolTrace({ raw }: { raw: string }) {
       </div>
     );
   }
-  if (t.tool === 'delegate') return <SubagentCard trace={t} />;
+  if (t.tool === 'delegate' || t.tool === 'spawn_agents') return <SubagentCard trace={t} />;
   const Icon = toolIcon(t.tool);
   const elapsed = fmtMs(t.elapsedMs);
   const arg = argSummary(t);

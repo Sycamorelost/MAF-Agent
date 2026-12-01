@@ -297,9 +297,7 @@ pub fn strip_guard(text: &str) -> String {
 }
 
 /// 项目级模型覆盖,格式 `provider_id::model_id`(P1-8:会话未显式选模型时的回退)。
-pub fn model_override_for_session(
-    session_id: &str,
-) -> Result<Option<(String, String)>, String> {
+pub fn model_override_for_session(session_id: &str) -> Result<Option<(String, String)>, String> {
     use rusqlite::OptionalExtension;
     let conn = db::conn().lock().map_err(|e| e.to_string())?;
     let raw: Option<Option<String>> = conn
@@ -374,10 +372,10 @@ mod tests {
             parse_model_override("deepseek::deepseek-chat"),
             Some(("deepseek".into(), "deepseek-chat".into()))
         );
-        assert_eq!(parse_model_override(" deepseek :: v4 "), Some((
-            "deepseek".into(),
-            "v4".into()
-        )));
+        assert_eq!(
+            parse_model_override(" deepseek :: v4 "),
+            Some(("deepseek".into(), "v4".into()))
+        );
         assert_eq!(parse_model_override("deepseek-chat"), None);
         assert_eq!(parse_model_override("::x"), None);
         assert_eq!(parse_model_override("x::"), None);

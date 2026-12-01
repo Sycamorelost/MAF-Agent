@@ -23,14 +23,14 @@ export default function McpApprovalDialog() {
       },
     );
     return () => {
-      unlisten.then((fn) => fn());
+      void unlisten.then((fn) => fn());
     };
   }, []);
 
   if (!req) return null;
 
   const resolve = (result: ApprovalResult) => {
-    mcpResolveApproval(req.approval_id, result).then(() => {
+    void mcpResolveApproval(req.approval_id, result).then(() => {
       setReq(null);
       window.dispatchEvent(new CustomEvent("mcp-approval-pending", { detail: false }));
     });

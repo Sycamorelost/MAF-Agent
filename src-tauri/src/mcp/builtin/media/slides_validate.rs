@@ -1,16 +1,27 @@
-//! 生成后的 .pptx 包校验:解包 + 结构自检,失败只报告不删产物。
+//! 生成后的 .pptx 包校验:解包、结构、可见内容与画布边界自检。
 //!
 //! 校验项:`[Content_Types].xml` 存在、所有 XML 良构、presentation.xml 的
-//! slide 引用数与文件数一致、各 relationship 目标存在。
+//! slide 引用数与文件数一致、各 relationship 目标存在,以及 slide 尺寸和可见元素边界。
 
 use std::collections::HashMap;
 use std::io::{Cursor, Read};
 
-use roxmltree::Document;
+use roxmltree::{Document, Node};
 use zip::ZipArchive;
 
-/// 校验 .pptx 字节;成功返回 Ok,失败返回可定位错误列表。
-pub(super) fn validate_pptx(bytes: &[u8]) -> Result<(), Vec<String>> {
+const NS_P: &str = "http://schemas.openxmlformats.org/presentationml/2006/main";
+const NS_A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+const NS_R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const NS_C: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+const NS_M: &str = "http://schemas.openxmlformats.org/officeDocument/2006/math";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct PptxValidation {
+    pub slide_count: usize,
+}
+
+/// 校验 .pptx 字节;成功返回实际页数,失败返回可定位错误列表。
+pub(super) fn validate_pptx(bytes: &[u8]) -> Result<PptxValidation, Vec<String>> {
     let mut errors = Vec::new();
     let mut archive = match ZipArchive::new(Cursor::new(bytes)) {
         Ok(a) => a,
@@ -23,9 +34,8 @@ pub(super) fn validate_pptx(bytes: &[u8]) -> Result<(), Vec<String>> {
         }
     }
 
-    // 逐个 XML 部件做良构检查,并缓存内容供后续结构校验
     let mut docs: HashMap<String, String> = HashMap::new();
-    for name in names.iter() {
+    for name in &names {
         if !(name.ends_with(".xml") || name.ends_with(".rels")) {
             continue;
         }
@@ -43,11 +53,24 @@ pub(super) fn validate_pptx(bytes: &[u8]) -> Result<(), Vec<String>> {
     }
 
     let slide_files: Vec<&String> = names.iter().filter(|n| is_slide_part(n)).collect();
-    check_presentation(&docs, &slide_files, &mut errors);
+    let size = check_presentation(&docs, &slide_files, &mut errors);
     check_relationships(&docs, &names, &mut errors);
+    check_slides(&docs, &slide_files, size, &mut errors);
+    for (name, xml) in docs
+        .iter()
+        .filter(|(n, _)| n.starts_with("ppt/charts/chart") && n.ends_with(".xml"))
+    {
+        errors.extend(
+            super::slides::chart_xml::validate(xml)
+                .into_iter()
+                .map(|e| format!("{name}:{e}")),
+        );
+    }
 
     if errors.is_empty() {
-        Ok(())
+        Ok(PptxValidation {
+            slide_count: slide_files.len(),
+        })
     } else {
         Err(errors)
     }
@@ -91,28 +114,21 @@ fn is_slide_part(name: &str) -> bool {
     name.starts_with("ppt/slides/slide") && name.ends_with(".xml") && !name.contains("/_rels/")
 }
 
-/// presentation.xml 的 sldId 数量必须与 slide 文件数一致,rId 必须可解析。
+/// 返回有效画布尺寸;结构或尺寸错误均进入统一错误列表。
 fn check_presentation(
     docs: &HashMap<String, String>,
     slide_files: &[&String],
     errors: &mut Vec<String>,
-) {
-    let Some(xml) = docs.get("ppt/presentation.xml") else {
-        return;
-    };
+) -> Option<(i64, i64)> {
+    let xml = docs.get("ppt/presentation.xml")?;
     let doc = match Document::parse(xml) {
         Ok(d) => d,
-        Err(_) => return, // 良构错误已记录
+        Err(_) => return None,
     };
     let ids: Vec<String> = doc
         .descendants()
-        .filter(|n| n.tag_name().name() == "sldId")
-        .map(|n| {
-            n.attributes()
-                .find(|a| a.name() == "id" && a.namespace().is_some())
-                .map(|a| a.value().to_string())
-                .unwrap_or_default()
-        })
+        .filter(|n| n.has_tag_name((NS_P, "sldId")))
+        .filter_map(|n| n.attribute((NS_R, "id")).map(str::to_string))
         .collect();
     if ids.len() != slide_files.len() {
         errors.push(format!(
@@ -123,11 +139,27 @@ fn check_presentation(
     }
     let rel_ids = relationship_ids(docs.get("ppt/_rels/presentation.xml.rels"));
     for (i, rid) in ids.iter().enumerate() {
-        if !rid.is_empty() && !rel_ids.contains(rid) {
+        if !rel_ids.contains(rid) {
             errors.push(format!(
                 "ppt/presentation.xml 第 {} 个 sldId 的 r:id={rid} 在 relationships 中不存在",
                 i + 1
             ));
+        }
+    }
+    let Some(size) = doc.descendants().find(|n| n.has_tag_name((NS_P, "sldSz"))) else {
+        errors.push("ppt/presentation.xml 缺少 p:sldSz 幻灯片尺寸".into());
+        return None;
+    };
+    let parse = |key: &str| {
+        size.attribute(key)
+            .and_then(|v| v.parse::<i64>().ok())
+            .filter(|v| *v > 0)
+    };
+    match (parse("cx"), parse("cy")) {
+        (Some(cx), Some(cy)) => Some((cx, cy)),
+        _ => {
+            errors.push("ppt/presentation.xml 的幻灯片 cx/cy 必须是正整数".into());
+            None
         }
     }
 }
@@ -179,8 +211,129 @@ fn check_relationships(docs: &HashMap<String, String>, names: &[String], errors:
     }
 }
 
+fn check_slides(
+    docs: &HashMap<String, String>,
+    slide_files: &[&String],
+    size: Option<(i64, i64)>,
+    errors: &mut Vec<String>,
+) {
+    for name in slide_files {
+        let Some(xml) = docs.get(*name) else {
+            continue;
+        };
+        let Ok(doc) = Document::parse(xml) else {
+            continue;
+        };
+        let Some(tree) = doc.descendants().find(|n| n.has_tag_name((NS_P, "spTree"))) else {
+            errors.push(format!("{name} 缺少 p:spTree"));
+            continue;
+        };
+        let mut visible = false;
+        for node in tree.descendants().filter(|n| {
+            n.is_element()
+                && n.tag_name().namespace() == Some(NS_P)
+                && matches!(n.tag_name().name(), "sp" | "pic" | "graphicFrame" | "cxnSp")
+        }) {
+            let kind = node.tag_name().name();
+            let hidden = node
+                .descendants()
+                .find(|n| n.has_tag_name((NS_P, "cNvPr")))
+                .and_then(|n| n.attribute("hidden"))
+                .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+            let bounds = explicit_bounds(node);
+            match (size, bounds) {
+                (_, None) => errors.push(format!("{name} 的 {kind} 缺少显式 xfrm 边界")),
+                (Some((w, h)), Some(b)) => check_bounds(name, kind, b, w, h, errors),
+                (None, Some(_)) => {}
+            }
+            if !hidden && bounds.is_some_and(|b| b.2 > 0 && b.3 > 0) && visible_node(node) {
+                visible = true;
+            }
+        }
+        if !visible {
+            errors.push(format!("{name} 没有可见文本、图片、图表或非空形状"));
+        }
+    }
+}
+
+/// (x, y, cx, cy);只读本元素直接持有的 transform,避免误取子元素。
+fn explicit_bounds(node: Node<'_, '_>) -> Option<(i64, i64, i64, i64)> {
+    let xfrm = node.children().find_map(|child| {
+        if child.has_tag_name((NS_P, "xfrm")) {
+            return Some(child);
+        }
+        if child.has_tag_name((NS_P, "spPr")) {
+            return child.children().find(|n| n.has_tag_name((NS_A, "xfrm")));
+        }
+        None
+    })?;
+    let off = xfrm.children().find(|n| n.has_tag_name((NS_A, "off")))?;
+    let ext = xfrm.children().find(|n| n.has_tag_name((NS_A, "ext")))?;
+    Some((
+        off.attribute("x")?.parse().ok()?,
+        off.attribute("y")?.parse().ok()?,
+        ext.attribute("cx")?.parse().ok()?,
+        ext.attribute("cy")?.parse().ok()?,
+    ))
+}
+
+fn check_bounds(
+    name: &str,
+    kind: &str,
+    b: (i64, i64, i64, i64),
+    width: i64,
+    height: i64,
+    errors: &mut Vec<String>,
+) {
+    let (x, y, cx, cy) = b;
+    if x < 0 || y < 0 || cx < 0 || cy < 0 {
+        errors.push(format!(
+            "{name} 的 {kind} 含负数坐标或尺寸:({x},{y},{cx},{cy})"
+        ));
+        return;
+    }
+    let right = x.checked_add(cx);
+    let bottom = y.checked_add(cy);
+    if right.is_none_or(|v| v > width) || bottom.is_none_or(|v| v > height) {
+        errors.push(format!(
+            "{name} 的 {kind} 越出幻灯片边界:[{x},{y},{cx},{cy}] > [{width},{height}]"
+        ));
+    }
+}
+
+fn visible_node(node: Node<'_, '_>) -> bool {
+    let has_text = node
+        .descendants()
+        .filter(|n| n.has_tag_name((NS_A, "t")) || n.has_tag_name((NS_M, "t")))
+        .filter_map(|n| n.text())
+        .any(|t| !t.trim().is_empty());
+    if has_text {
+        return true;
+    }
+    match node.tag_name().name() {
+        "pic" => node.descendants().any(|n| {
+            n.has_tag_name((NS_A, "blip"))
+                && (n.attribute((NS_R, "embed")).is_some() || n.attribute((NS_R, "link")).is_some())
+        }),
+        "graphicFrame" => node
+            .descendants()
+            .any(|n| n.has_tag_name((NS_C, "chart")) || n.has_tag_name((NS_A, "tbl"))),
+        "sp" | "cxnSp" => node.children().any(|n| {
+            n.has_tag_name((NS_P, "spPr"))
+                && n.children().any(|p| {
+                    p.has_tag_name((NS_A, "solidFill"))
+                        || p.has_tag_name((NS_A, "gradFill"))
+                        || p.has_tag_name((NS_A, "pattFill"))
+                        || p.has_tag_name((NS_A, "blipFill"))
+                        || (p.has_tag_name((NS_A, "ln"))
+                            && p.children().any(|c| !c.has_tag_name((NS_A, "noFill"))))
+                })
+        }),
+        _ => false,
+    }
+}
+
 fn rels_base_dir(rels_name: &str) -> String {
-    // ppt/_rels/presentation.xml.rels -> ppt;ppt/slides/_rels/slide1.xml.rels -> ppt/slides
     match rels_name.rfind("/_rels/") {
         Some(pos) => rels_name[..pos].to_string(),
         None => String::new(),
@@ -205,48 +358,5 @@ fn resolve_target(base: &str, target: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rejects_corrupted_zip() {
-        let errs = validate_pptx(b"PK\x03\x04not-a-real-zip").unwrap_err();
-        assert!(!errs.is_empty());
-        assert!(errs[0].contains("zip") || errs[0].contains("解包"));
-    }
-
-    #[test]
-    fn resolves_relationship_targets() {
-        assert_eq!(
-            resolve_target("ppt", "slides/slide1.xml"),
-            "ppt/slides/slide1.xml"
-        );
-        assert_eq!(
-            resolve_target("ppt/slides", "../media/x.png"),
-            "ppt/media/x.png"
-        );
-        assert_eq!(
-            resolve_target("ppt", "/ppt/slideMasters/a.xml"),
-            "ppt/slideMasters/a.xml"
-        );
-        assert_eq!(
-            rels_base_dir("ppt/slides/_rels/slide1.xml.rels"),
-            "ppt/slides"
-        );
-    }
-
-    #[test]
-    fn flags_missing_parts_in_empty_zip() {
-        let mut buf = Vec::new();
-        {
-            let mut w = zip::ZipWriter::new(Cursor::new(&mut buf));
-            let opts = zip::write::SimpleFileOptions::default();
-            w.start_file("ppt/slides/slide1.xml", opts).unwrap();
-            std::io::Write::write_all(&mut w, b"<p:sld xmlns:p=\"x\"/>").unwrap();
-            w.finish().unwrap();
-        }
-        let errs = validate_pptx(&buf).unwrap_err();
-        assert!(errs.iter().any(|e| e.contains("[Content_Types].xml")));
-        assert!(errs.iter().any(|e| e.contains("presentation.xml")));
-    }
-}
+#[path = "slides_validate_tests.rs"]
+mod tests;

@@ -1,0 +1,16 @@
+# cargo-mutants 配置(P1-1)
+#
+# 只对纯逻辑核心模块做变异测试:Rust 全量变异极慢,收益集中在「输入→判定」的纯函数区。
+# 运行:cd src-tauri; cargo mutants --file src/websearch/filter.rs --timeout 60
+# 目标:核心模块变异得分 ≥60%;新增未被杀死的变异体需在 PR 中说明理由。
+
+# 测试模块本身不参与变异(改测试不会改变行为)
+exclude_globs = [
+  "src/**/tests.rs",
+  "src/**/*_tests.rs",
+  "src/**/filter_props.rs",
+  "src/**/tests/**",
+]
+
+# 单个变异体超时倍率:基准测试时长的 3 倍仍未结束即视为超时(计为被杀死)
+timeout_multiplier = 3.0

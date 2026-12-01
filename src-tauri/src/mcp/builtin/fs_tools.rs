@@ -103,6 +103,26 @@ pub(super) fn exec(name: &str, args: &Value, session_id: Option<&str>) -> (Strin
                 Err(e) => (format!("编辑失败:{e}"), false),
             }
         }
+        "fs_edit_many" => {
+            let path = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
+            if path.is_empty() {
+                return ("缺少 path 参数".into(), false);
+            }
+            let edits: Vec<crate::fs::text::EditManyItem> = match args.get("edits") {
+                Some(value) => match serde_json::from_value(value.clone()) {
+                    Ok(edits) => edits,
+                    Err(e) => return (format!("edits 参数格式错误:{e}"), false),
+                },
+                None => return ("缺少 edits 参数".into(), false),
+            };
+            match crate::fs::text::edit_many_text(path, &edits, session_id) {
+                Ok(r) => {
+                    crate::deliverables::auto_register(session_id, path);
+                    (serde_json::to_string(&r).unwrap_or_default(), true)
+                }
+                Err(e) => (format!("批量编辑失败:{e}"), false),
+            }
+        }
         "fs_write_begin" => {
             let path = args.get("path").and_then(|v| v.as_str()).unwrap_or("");
             if path.is_empty() {
@@ -331,5 +351,34 @@ mod tests {
         let (content, ok) = exec("fs_list", &json!({ "path": ".." }), None);
         assert!(!ok, "`..` 应被沙箱拦截,实际内容:{content}");
         std::fs::remove_file(&outside).ok();
+    }
+
+    #[test]
+    fn fs_edit_many_route_and_schema_are_registered() {
+        let (content, ok) = exec("fs_edit_many", &json!({}), None);
+        assert!(!ok);
+        assert_eq!(content, "缺少 path 参数");
+
+        let definition = crate::mcp::tool_spec::write_tool_defs()
+            .into_iter()
+            .find(|tool| tool.function.name == "fs_edit_many")
+            .expect("fs_edit_many 必须注册 schema");
+        let description = definition.function.description.as_deref().unwrap();
+        for expected in [
+            "全部不落盘",
+            "带行号原文",
+            "fs_read",
+            "fs_write",
+            "不会自动整文件覆盖",
+        ] {
+            assert!(description.contains(expected), "描述缺少 {expected}");
+        }
+        let parameters = definition.function.parameters.as_ref().unwrap();
+        assert_eq!(parameters["required"], json!(["path", "edits"]));
+        assert_eq!(parameters["properties"]["edits"]["minItems"], json!(1));
+        assert_eq!(
+            parameters["properties"]["edits"]["items"]["required"],
+            json!(["old", "new"])
+        );
     }
 }

@@ -129,7 +129,12 @@ function extractCode(children: React.ReactNode): { lang: string; text: string } 
   if (!el || typeof el !== 'object' || !el.props) return null;
   // 语言名允许连字符(maf-tool 等自定义围栏类型)
   const lang = /language-([\w-]+)/.exec(el.props.className ?? '')?.[1] ?? '';
-  const text = String(el.props.children ?? '').replace(/\n$/, '');
+  // children 在 code 节点里应是纯文本;数组形态拼接,非文本节点忽略(避免落到 [object Object])
+  const raw = el.props.children ?? '';
+  const text = (Array.isArray(raw) ? raw : [raw])
+    .filter((c): c is string | number => typeof c === 'string' || typeof c === 'number')
+    .join('')
+    .replace(/\n$/, '');
   return { lang, text };
 }
 
@@ -177,6 +182,7 @@ function normalizeMathDelimiters(src: string): string {
       .replace(/\\\(([\s\S]*?)\\\)/g, (_m, body: string) => toInline(body));
   }
 
+  // eslint-disable-next-line no-control-regex -- 占位符用 \u0000 包裹,需要匹配控制字符还原
   return s.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => stashed[Number(i)] ?? '');
 }
 

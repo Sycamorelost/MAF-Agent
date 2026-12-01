@@ -11,8 +11,7 @@ use std::io::{Cursor, Read, Write};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 
 const TOKEN: &str = "@@SVG:";
-const REL_IMAGE: &str =
-    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
+const REL_IMAGE: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image";
 const RELS_PATH: &str = "word/_rels/document.xml.rels";
 const CT_PATH: &str = "[Content_Types].xml";
 
@@ -34,8 +33,8 @@ fn decode(token: &str) -> Result<String, String> {
 
 /// 把包内 SVG 公式占位符替换成矢量图片(含 PNG 回退)。
 pub fn inject_svg_formulas(bytes: Vec<u8>) -> Result<Vec<u8>, String> {
-    let mut archive =
-        zip::ZipArchive::new(Cursor::new(bytes.clone())).map_err(|e| format!("解析 docx 失败:{e}"))?;
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes.clone()))
+        .map_err(|e| format!("解析 docx 失败:{e}"))?;
     let mut doc = String::new();
     archive
         .by_name("word/document.xml")
@@ -82,8 +81,14 @@ pub fn inject_svg_formulas(bytes: Vec<u8>) -> Result<Vec<u8>, String> {
         out.push_str(&drawing(docpr, cx, cy, &r_png, &r_svg));
         pos = run_end;
 
-        append_relationship(&mut rels, &relationship(&r_png, &format!("media/{name}.png")))?;
-        append_relationship(&mut rels, &relationship(&r_svg, &format!("media/{name}.svg")))?;
+        append_relationship(
+            &mut rels,
+            &relationship(&r_png, &format!("media/{name}.png")),
+        )?;
+        append_relationship(
+            &mut rels,
+            &relationship(&r_svg, &format!("media/{name}.svg")),
+        )?;
         media.push((format!("word/media/{name}.png"), png));
         media.push((format!("word/media/{name}.svg"), svg.svg.into_bytes()));
         let _ = (pw, ph);
@@ -120,7 +125,8 @@ fn empty_rels() -> String {
 
 fn empty_types() -> String {
     "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\
-<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>".into()
+<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"></Types>"
+        .into()
 }
 
 fn count_media<R: Read + std::io::Seek>(a: &mut zip::ZipArchive<R>) -> usize {
@@ -149,9 +155,7 @@ fn max_rid(rels: &str) -> u32 {
 }
 
 fn relationship(rid: &str, target: &str) -> String {
-    format!(
-        "<Relationship Id=\"{rid}\" Type=\"{REL_IMAGE}\" Target=\"{target}\"/>"
-    )
+    format!("<Relationship Id=\"{rid}\" Type=\"{REL_IMAGE}\" Target=\"{target}\"/>")
 }
 
 fn ensure_default(types: &mut String, ext: &str, mime: &str) {
@@ -251,7 +255,8 @@ fn write_package(
     for (name, data) in media {
         zw.start_file(name.clone(), opts)
             .map_err(|e| format!("写入媒体失败:{e}"))?;
-        zw.write_all(data).map_err(|e| format!("写入媒体失败:{e}"))?;
+        zw.write_all(data)
+            .map_err(|e| format!("写入媒体失败:{e}"))?;
     }
     zw.finish().map_err(|e| format!("打包 docx 失败:{e}"))?;
     Ok(out.into_inner())

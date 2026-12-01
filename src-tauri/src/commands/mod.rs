@@ -23,6 +23,7 @@ pub mod provider;
 pub mod search;
 pub mod search_attachments;
 pub mod settings;
+pub mod snap_guard;
 pub mod tasks;
 pub mod tray;
 pub mod tutorial;
@@ -123,7 +124,9 @@ macro_rules! all_commands {
             crate::commands::provider::templates::delete_provider_template,
             crate::commands::provider::templates::restore_builtin_templates,
             crate::commands::provider::chat::command::chat_start_run,
-            crate::commands::provider::chat::run::chat_run_state,
+            crate::commands::provider::chat::run::state::chat_run_state,
+            crate::commands::provider::run_metrics::list_run_metrics,
+            crate::commands::provider::run_metrics::export_run_metrics,
             crate::commands::provider::stream::cancel_stream,
             crate::commands::provider::models::fetch_provider_models,
             crate::commands::provider::models::list_model_cards,
@@ -145,7 +148,10 @@ macro_rules! all_commands {
             crate::commands::provider::usage::usage_entries,
             crate::commands::provider::usage::usage_key_health,
             crate::commands::provider::usage::usage_hourly,
+            crate::commands::provider::usage::session_usage_stats,
             crate::commands::provider::usage::usage_recalc,
+            // 用量明细导出为格式化 Excel(全量,不截断)
+            crate::commands::provider::usage_export::export_usage_entries_xlsx,
             // 项目(P8.1 项目化升级)
             crate::commands::projects::project_list,
             crate::commands::projects::project_list_archived,
@@ -180,6 +186,9 @@ macro_rules! all_commands {
             crate::commands::popout::popout_open_state,
             crate::commands::popout::move_popout,
             crate::commands::popout::dock_popout,
+            crate::commands::popout::set_popout_alpha,
+            // 窗口行为:最大化 / 还原(关闭 Aero Snap 后仍需保留按钮能力)
+            crate::commands::snap_guard::toggle_main_maximize,
             // 托盘自定义菜单动作(显示主窗 / 小窗 / 收起 / 退出)
             crate::commands::tray::tray_menu_action,
             crate::commands::tray::tray_menu_fit,

@@ -1,0 +1,15 @@
+{
+  "config": {
+    "MD013": false,
+    "MD024": { "siblings_only": true },
+    "MD029": { "style": "ordered" },
+    "MD034": false,
+    "MD036": false,
+    "MD040": false,
+    "MD033": false,
+    "MD060": false,
+    // MD052：调研报告用 GB/T 7714 的 [1][2] 角标引用,不是 Markdown 引用式链接
+    "MD052": false
+  },
+  "ignores": ["node_modules/**", "dist/**", "outputs/**", "src-tauri/**"]
+}

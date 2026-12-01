@@ -442,7 +442,7 @@ export function AgentEditorForm({
                         if (!file) return;
                         const reader = new FileReader();
                         reader.onload = () => {
-                          const text = String(reader.result ?? '');
+                          const text = typeof reader.result === 'string' ? reader.result : '';
                           onChange({ ...editor, system_prompt: text });
                         };
                         reader.readAsText(file);

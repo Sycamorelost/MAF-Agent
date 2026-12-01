@@ -46,9 +46,10 @@ pub const CUSTOM_LIST_TOOLS_TIMEOUT_SECS: u64 = 10;
 pub const PRESET_PEEK_ALIVE_TIMEOUT_SECS: u64 = 2;
 pub const CUSTOM_PEEK_ALIVE_TIMEOUT_SECS: u64 = 5;
 
-/// 工具调用上限统一 60s(C4):directory_tree 扫大目录、memory 重建图谱正常远小于此;
-/// 再长就是 server 死锁,硬上限防永久占住会话。
-pub const CALL_TOOL_TIMEOUT_SECS: u64 = 60;
+/// 工具调用默认上限 120s:directory_tree 扫大目录、memory 重建图谱正常远小于此;
+/// 再长就是 server 死锁,硬上限防永久占住会话。单个 server 可在配置里用
+/// `timeout_secs` 覆盖(0/缺省按 120,上限 900)。
+pub const DEFAULT_CALL_TOOL_TIMEOUT_SECS: u64 = 120;
 
 /// 全局 MCP Runtime —— tauri::State 注入。
 #[derive(Default, Clone)]
@@ -136,6 +137,7 @@ impl McpRuntime {
 
     /// 按工具名反查所属 server —— ChatStream 只拿到工具名,需要路由到已启动的 server。
     /// 先收集名字列表再并行查询,避免持锁 await,也避免逐个串行把超时累加。
+    #[allow(dead_code)]
     pub async fn find_server_for_tool(&self, tool: &str) -> Option<String> {
         self.resolve_tool(tool).await.map(|(server, _)| server)
     }
@@ -175,7 +177,7 @@ impl McpRuntime {
         None
     }
 
-    /// 调用工具,上限 120s + 审计日志。
+    /// 调用工具,上限按 server 配置(缺省 120s)+ 审计日志。
     /// 同样只持锁取 Arc 快照后立即释放:长调用(以及超时)期间不能让其他 MCP 操作排队。
     pub async fn call_tool(&self, call: McpToolCall, data_dir: PathBuf) -> McpToolResult {
         let service = {
@@ -198,11 +200,13 @@ impl McpRuntime {
         let params = CallToolRequestParams::new(tool_name).with_arguments(args_obj);
 
         let before = std::time::Instant::now();
-        let result = timeout(
-            Duration::from_secs(CALL_TOOL_TIMEOUT_SECS),
-            service.call_tool_once(params),
-        )
-        .await;
+        let timeout_secs = crate::mcp::load_or_init(&data_dir)
+            .servers
+            .iter()
+            .find(|s| s.name == call.server_name)
+            .map(|s| s.tool_timeout())
+            .unwrap_or(Duration::from_secs(DEFAULT_CALL_TOOL_TIMEOUT_SECS));
+        let result = timeout(timeout_secs, service.call_tool_once(params)).await;
 
         let elapsed = before.elapsed();
         crate::mcp::audit(
@@ -223,7 +227,7 @@ impl McpRuntime {
             Err(_) => McpToolResult {
                 ok: false,
                 content: String::new(),
-                error: Some(format!("调用超时({CALL_TOOL_TIMEOUT_SECS}s)")),
+                error: Some(format!("调用超时({}s)", timeout_secs.as_secs())),
             },
         }
     }

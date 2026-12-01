@@ -88,15 +88,88 @@ impl DiagramSpec {
         DiagramSpec::new(kind, source)
     }
 
-    /// 渲染为 PNG(1200 宽,等比高度)。
-    pub(super) fn render_png(&self) -> Result<Vec<u8>, String> {
+    fn render_svg(&self) -> Result<String, String> {
         let mut chart = charts_rs::MermaidChart::new(self.source.clone());
         // 不输出 <a> 链接,避免把外部 URL 写进演示文稿
         chart.allow_links = false;
-        let svg = chart.svg().map_err(|e| format!("结构图渲染失败:{e}"))?;
+        configure_cjk_font(&mut chart, &self.source)?;
+        chart.svg().map_err(|e| format!("结构图渲染失败:{e}"))
+    }
+
+    /// 渲染为 PNG(1200 宽,等比高度)。
+    pub(super) fn render_png(&self) -> Result<Vec<u8>, String> {
+        let svg = self.render_svg()?;
         charts_rs::svg_to_png_with_size(&svg, Some(1200), None)
             .map_err(|e| format!("结构图光栅化失败:{e}"))
     }
+}
+
+/// charts-rs 默认仅注册内嵌 Roboto;含中文的 Mermaid 必须显式注册并选用系统中文字体,
+/// 否则 SVG 虽能转成 PNG,文字却会被光栅化为缺字方框。
+fn configure_cjk_font(chart: &mut charts_rs::MermaidChart, source: &str) -> Result<(), String> {
+    if source.is_ascii() {
+        return Ok(());
+    }
+    static FONT_FAMILY: std::sync::OnceLock<Result<String, String>> = std::sync::OnceLock::new();
+    let family = FONT_FAMILY.get_or_init(load_cjk_font_family);
+    chart.font_family = family.as_ref().map_err(Clone::clone)?.clone();
+    Ok(())
+}
+
+fn load_cjk_font_family() -> Result<String, String> {
+    const FAMILIES: &[&str] = &[
+        "Microsoft YaHei",
+        "微软雅黑",
+        "PingFang SC",
+        "Noto Sans CJK SC",
+        "WenQuanYi Micro Hei",
+    ];
+    let families =
+        charts_rs::get_font_families().map_err(|e| format!("读取结构图字体清单失败:{e}"))?;
+    if let Some(family) = families
+        .iter()
+        .find(|name| FAMILIES.contains(&name.as_str()))
+    {
+        return Ok(family.clone());
+    }
+    for path in cjk_font_paths() {
+        let Ok(data) = std::fs::read(&path) else {
+            continue;
+        };
+        charts_rs::add_fonts(&[&data])
+            .map_err(|e| format!("注册结构图中文字体 {} 失败:{e}", path.display()))?;
+        let families =
+            charts_rs::get_font_families().map_err(|e| format!("读取结构图字体清单失败:{e}"))?;
+        if let Some(family) = families
+            .into_iter()
+            .find(|name| FAMILIES.contains(&name.as_str()))
+        {
+            return Ok(family);
+        }
+    }
+    Err("结构图包含非 ASCII 文本,但系统未找到微软雅黑、苹方或 Noto Sans CJK 字体".into())
+}
+
+fn cjk_font_paths() -> Vec<std::path::PathBuf> {
+    let mut paths = Vec::new();
+    #[cfg(windows)]
+    {
+        let windows = std::env::var_os("WINDIR").unwrap_or_else(|| r"C:\Windows".into());
+        paths.push(
+            std::path::PathBuf::from(windows)
+                .join("Fonts")
+                .join("msyh.ttc"),
+        );
+    }
+    #[cfg(target_os = "macos")]
+    paths.push("/System/Library/Fonts/PingFang.ttc".into());
+    #[cfg(all(unix, not(target_os = "macos")))]
+    paths.extend([
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc".into(),
+        "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc".into(),
+        "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc".into(),
+    ]);
+    paths
 }
 
 /// 脑图结构校验:单一根节点、缩进不倒退、层级不超过 4。
@@ -137,10 +210,7 @@ fn validate_mindmap(source: &str) -> Result<(), String> {
                     stack.push(indent);
                 }
                 if stack.len() > 4 {
-                    return Err(format!(
-                        "第 {} 行:脑图层级超过 4 级,请收敛分支结构",
-                        i + 1
-                    ));
+                    return Err(format!("第 {} 行:脑图层级超过 4 级,请收敛分支结构", i + 1));
                 }
             }
         }
@@ -183,6 +253,19 @@ mod tests {
             let png = spec.render_png().unwrap();
             assert!(png.starts_with(&[0x89, b'P', b'N', b'G']));
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn cjk_mermaid_svg_uses_registered_system_font() {
+        let spec =
+            DiagramSpec::new("flowchart", "flowchart LR\n  A[事件落盘] --> B[结果验证]").unwrap();
+        let svg = spec.render_svg().unwrap();
+        assert!(
+            svg.contains("font-family=\"Microsoft YaHei\""),
+            "结构图未选用微软雅黑:{svg}"
+        );
+        assert!(!svg.contains("font-family=\"Roboto\""));
     }
 
     #[test]

@@ -1,10 +1,17 @@
 //! 带多 Key 轮换与故障转移的流式对话主循环。
 
+mod budget;
+mod failure;
+mod followup;
 mod guards;
+mod heartbeat;
+mod hints;
+mod prepare;
 mod runner;
 mod stream;
 mod types;
 mod usage;
+mod verification;
 
 use std::time::{Duration, Instant};
 
@@ -17,23 +24,15 @@ use crate::provider::{
 };
 
 use super::super::context_budget::ContextBudget;
-use super::super::failover::{
-    cooldown_for, error_kind, is_reasoning_rejected, is_retryable, is_stream_options_rejected,
-    next_request_id,
-};
-use super::super::keys::{ChatSpec, build_openai, key_candidates, rotation_group, slot_label};
+use super::super::failover::next_request_id;
+use super::super::keys::{ChatSpec, build_openai, rotation_group, slot_label};
 use super::super::stream::StreamCancelState;
-use super::context::{context_over_budget, prune_context};
 use super::run::RunSink;
-use guards::{remaining_budget, todos_sync_needed};
+use guards::{remaining_budget, timeout_message};
 use stream::{StreamOutcome, consume_stream};
-use usage::{record_failure, record_success};
-
 pub(crate) use types::Attribution;
-
-/// 带轮换的流式对话:按候选 Key 逐个尝试,遇限流/5xx/网络错误则冷却并换下一把。
-/// 候选池可能包含同 base_url 编组内其他 Provider 的 Key(Phase 3);全部耗尽时只推一次 Error。
-// 参数为流式链路必需的独立上下文(请求/通道/取消/轮换/运行时等),收敛为结构体只会改名不换药
+use usage::record_success;
+/// 按候选 Key 逐个尝试；全部耗尽时只推一次 Error。
 #[allow(clippy::too_many_arguments)]
 pub(super) fn spawn_chat_with_failover(
     spec: ChatSpec,
@@ -58,6 +57,9 @@ pub(super) fn spawn_chat_with_failover(
         // 每次请求开始时读一次设置(默认 10 分钟,已夹到 1..=1440):改完设置对下一次请求生效
         let total_minutes = crate::settings::chat_timeout_minutes();
         let total_timeout = Duration::from_secs(u64::from(total_minutes) * 60);
+        let run_budget = budget::RunBudget::load();
+        let defer_done = run_budget.is_enabled();
+        let mut run_usage = budget::RunUsage::default();
         // D5:按模型上下文窗口算预算(未知窗口回落 48k 字符),整轮对话只算一次
         let budget = ContextBudget::for_model(&spec.provider_id, &spec.model);
         let mut stream_options = cfg.supports_stream_options;
@@ -70,45 +72,38 @@ pub(super) fn spawn_chat_with_failover(
         // 收尾同步:nudged=已补过一轮(至多一轮,防死循环);
         // pending=最终 Done 已就绪、待注入提醒(注入后立即复位,绝不二次触发)
         let mut todo_nudged = false;
+        let mut todo_hint_sent = false; // 复杂度兜底:多步但无清单时只提醒一次
+        let mut verification = verification::VerificationState::default();
         let data_dir = crate::paths::data_dir();
         // harness 子调用通道(上下文压缩 / delegate 委派):取最小槽位 Key 构造一次,全程复用;
         // 无 Key 时为 None,子功能自动降级,主对话不受影响
         let sub_llm = super::super::keys::build_sub_llm(&spec);
+        // P0-B:工具执行共用同一个取消令牌与本轮总预算截止
+        let cancel = sink.cancel_flag();
+        let deadline = started + total_timeout;
 
         'rounds: loop {
-            // P2:总时长到点即收口(工具执行同样计入预算),避免单轮工具卡死绕过上限。
-            if remaining_budget(&started, total_timeout).is_zero() {
-                let _ = sink.send(StreamChunk::Error {
-                    message: format!(
-                        "生成超时(总时长超过 {} 分钟),已中断;已生成内容会保留。",
-                        total_minutes
-                    ),
-                });
-                return;
-            }
-            // 200 轮工具调用的前提:每轮都会往 req.messages 追加 assistant + tool 结果。
-            // 超预算时先用 LLM 摘要压缩早期轮次(保住需求与结论);压缩失败/不可用回落硬裁剪。
-            if context_over_budget(&req.messages, &budget)
-                && let Some(llm) = sub_llm.as_ref()
+            let mut cands = match prepare::round(
+                &app,
+                &sink,
+                &mut req,
+                sub_llm.as_ref(),
+                attr.session_id.as_deref(),
+                &budget,
+                &spec,
+                &cfg,
+                &started,
+                total_timeout,
+                total_minutes,
+            )
+            .await
             {
-                // P0:压缩 + 摘要/水位线落库(下一轮直接带摘要,不再重复计费)
-                let _ = super::super::compress::compress_and_persist(
-                    &app,
-                    attr.session_id.as_deref(),
-                    &mut req.messages,
-                    llm,
-                    &budget,
-                )
-                .await;
-            }
-            prune_context(&mut req.messages, &budget);
-            let mut cands = key_candidates(&spec.provider_id, &spec.base_url, &spec.model, &cfg);
-            if cands.is_empty() {
-                let _ = sink.send(StreamChunk::Error {
-                    message: format!("provider {} 未配置 API Key", spec.provider_id),
-                });
-                return;
-            }
+                Ok(cands) => cands,
+                Err(message) => {
+                    let _ = sink.send(StreamChunk::Error { message });
+                    return;
+                }
+            };
 
             // 每候选至多一次 + 1 次 stream_options 回退重试 + 1 次 reasoning 回退重试
             let max_attempts = cands.len() + 2;
@@ -180,19 +175,20 @@ pub(super) fn spawn_chat_with_failover(
                             timed_out,
                             first_token_ms,
                             todo_sync_pending,
-                        } = consume_stream(&mut stream, &sink, &started, total_timeout, &attr, todo_nudged)
-                            .await;
-                        // P2:超时收口 —— 补一个明确的 Error,前端据此保留已生成内容(P1)。
-                        // 不执行已请求的工具:结果不完整时执行写入类工具风险更高。
-                        if timed_out {
-                            let msg = format!(
-                                "生成超时(总时长超过 {} 分钟),已中断;已生成内容会保留。",
-                                total_minutes
-                            );
-                            let _ = sink.send(StreamChunk::Error { message: msg });
-                            return;
-                        }
-                        record_success(
+                            verification_sync_pending,
+                        } = consume_stream(
+                            &mut stream,
+                            &sink,
+                            &started,
+                            total_timeout,
+                            &attr,
+                            todo_nudged,
+                            verification.needs_nudge(),
+                            defer_done,
+                        )
+                        .await;
+                        let timeout_error = timed_out.then(|| timeout_message(total_minutes));
+                        let actual_cost = record_success(
                             &request_id,
                             &started,
                             &spec,
@@ -205,34 +201,54 @@ pub(super) fn spawn_chat_with_failover(
                             reasoning_toks,
                             cached_toks,
                             first_token_ms,
-                            stream_err.as_ref(),
+                            stream_err.as_ref().or(timeout_error.as_ref()),
+                        )
+                        .await;
+                        let delta = budget::usage_delta(
+                            &req,
+                            &assistant_text,
+                            &reasoning_text,
+                            pending_calls.as_deref(),
+                            toks,
+                            cached_toks,
+                            actual_cost,
+                            attr.pricing.as_ref(),
                         );
+                        let budget_error =
+                            budget::account(&sink, &mut run_usage, run_budget, delta);
+                        if stream_err.is_none()
+                            && let Some(message) = budget_error
+                        {
+                            let _ = sink.send(StreamChunk::Error { message });
+                            return;
+                        }
+                        if let Some(message) = timeout_error {
+                            let _ = sink.send(StreamChunk::Error { message });
+                            return;
+                        }
 
-                        // 任务清单收尾同步:正文已就绪 → 回填 assistant 正文与同步提醒,
-                        // 补一轮让模型先调用 todo_write 对齐面板进度,再真正结束
-                        if todo_sync_pending && pending_calls.is_none() {
+                        // 收尾补轮:先同步 todo / 验证代码,再真正结束;两者每轮至多各触发一次。
+                        if (todo_sync_pending || verification_sync_pending)
+                            && pending_calls.is_none()
+                        {
                             if stream_err.is_none() && round < MAX_TOOL_ROUNDS {
-                                todo_nudged = true;
+                                let instruction = if todo_sync_pending {
+                                    todo_nudged = true;
+                                    "结束前必须先用 todo_write 同步任务清单:完成项置为 completed,未完成项如实保留 pending/in_progress;若全部完成则全部置为 completed。只调用工具同步,不要重复正文。".into()
+                                } else {
+                                    verification.mark_nudged();
+                                    verification::VerificationState::nudge_message()
+                                };
                                 round += 1;
-                                req.messages.push(ChatMessage {
-                                    role: "assistant".into(),
-                                    content: std::mem::take(&mut assistant_text),
-                                    reasoning_content: if reasoning_text.is_empty() {
-                                        None
-                                    } else {
-                                        Some(std::mem::take(&mut reasoning_text))
-                                    },
-                                    ..Default::default()
-                                });
-                                req.messages.push(ChatMessage {
-                                    role: "system".into(),
-                                    content: "结束前必须先用 todo_write 同步任务清单:完成项置为 completed,未完成项如实保留 pending/in_progress;若全部完成则全部置为 completed。只调用工具同步,不要重复正文。"
-                                        .into(),
-                                    ..Default::default()
-                                });
+                                followup::inject(
+                                    &mut req,
+                                    &mut assistant_text,
+                                    &mut reasoning_text,
+                                    instruction,
+                                );
                                 continue 'rounds;
                             }
-                            // 无法补轮(已达工具轮次上限):补发被吞掉的 Done,保证前端正常收流
+                            // 已达轮次上限:补发被吞掉的 Done,保证前端正常收流。
                             let _ = sink.send(StreamChunk::Done {
                                 finish_reason: Some("stop".into()),
                                 prompt_tokens: toks.0,
@@ -261,6 +277,7 @@ pub(super) fn spawn_chat_with_failover(
                                 return;
                             }
                             round += 1;
+                            sink.note_tool_round();
                             // 任务清单多轮未同步检测:本轮是否回写了 todo(用于下方顺带提醒)
                             let wrote_todos = calls.iter().any(|c| c.function.name == "todo_write");
                             let outcome = crate::mcp::dispatcher::dispatch_tool_calls(
@@ -271,46 +288,48 @@ pub(super) fn spawn_chat_with_failover(
                                 &approval_store,
                                 data_dir.clone(),
                                 &sink,
+                                &cancel,
+                                deadline,
                                 attr.session_id.as_deref(),
                                 sub_llm.as_ref(),
                             )
                             .await;
+                            let observations = verification::observations(&outcome.executions);
+                            verification.observe(&observations);
+                            let verification_stop = verification.take_stop_notice();
                             req.messages.extend(outcome.new_messages);
+                            // 用户已停止生成:调度层已把 run 标记为 Cancelled,不再发起下一轮
+                            if outcome.cancelled {
+                                return;
+                            }
                             // tool_load 新加载的工具本轮立即补充进请求
                             on_demand::sync_tools(&mut req.tools, attr.session_id.as_deref());
                             // 回填本轮思考内容(DeepSeek 思考模式 + 工具调用要求原样回传)
-                            if !reasoning_text.is_empty() {
-                                if let Some(first) = req.messages.iter_mut().rev().find(|m| {
+                            if !reasoning_text.is_empty()
+                                && let Some(first) = req.messages.iter_mut().rev().find(|m| {
                                     m.role == "assistant" && m.reasoning_content.is_none()
-                                }) {
-                                    first.reasoning_content =
-                                        Some(std::mem::take(&mut reasoning_text));
-                                }
+                                })
+                            {
+                                first.reasoning_content = Some(std::mem::take(&mut reasoning_text));
                             }
-                            // 工具全部失败且非用户拒绝(如 server 未启用/执行报错)→ 提醒模型别再重试同一工具
-                            if !outcome.all_ok && !outcome.denied {
-                                req.messages.push(ChatMessage {
-                                    role: "system".into(),
-                                    content: "上一轮工具调用未成功。请勿重复调用同一工具,直接基于现有信息回答用户。"
-                                        .into(),
-                                    ..Default::default()
-                                });
-                            }
-                            // 任务清单多轮未同步:随下一轮请求顺带提醒(不额外消耗轮次)
-                            todo_idle_rounds = if wrote_todos { 0 } else { todo_idle_rounds + 1 };
-                            if todo_idle_rounds >= 3 && todos_sync_needed(&attr.session_id) {
-                                todo_idle_rounds = 0;
-                                req.messages.push(ChatMessage {
-                                    role: "system".into(),
-                                    content: "提醒:任务清单已多轮未更新。每完成一步须立即调用 todo_write(完成项→completed、下一项→in_progress),保持面板进度实时同步。"
-                                        .into(),
-                                    ..Default::default()
-                                });
-                            }
+                            req.messages.extend(
+                                hints::after_tool_hints(
+                                    round,
+                                    outcome.write_calls,
+                                    wrote_todos,
+                                    outcome.all_ok,
+                                    outcome.denied,
+                                    &attr.session_id,
+                                    &mut todo_hint_sent,
+                                    &mut todo_idle_rounds,
+                                    verification_stop,
+                                )
+                                .await,
+                            );
                             continue 'rounds;
                         }
-                        // 兜底:本轮从未收到过 done(个别中转站流末尾不发)时补发一个,否则前端等不到收流。
-                        if !saw_done && stream_err.is_none() {
+                        // 未收到 Done，或预算检查期间暂缓了 Done：在这里最终收流。
+                        if (!saw_done || defer_done) && stream_err.is_none() {
                             let _ = sink.send(StreamChunk::Done {
                                 finish_reason: Some("stop".into()),
                                 prompt_tokens: toks.0,
@@ -322,26 +341,10 @@ pub(super) fn spawn_chat_with_failover(
                         return;
                     }
                     Ok(Err(e)) => {
-                        // 兼容回退 1(优先判断):中转站不认思考扩展字段 → 剥离 reasoning,
-                        // 同一候选重试一次(与 stream_options 回退同构;剥离后 temperature/top_p
-                        // 由 openai.rs 在重建 body 时自动恢复,无需额外处理)
-                        if req.reasoning.is_some() && is_reasoning_rejected(&e) {
-                            req.reasoning = None;
-                            fallback_cand = Some(cand.clone());
-                            last_error = Some(e.to_string());
-                            continue;
-                        }
-                        // 兼容回退 2:中转站不认 stream_options → 关掉该字段,同一候选重试一次
-                        if stream_options && is_stream_options_rejected(&e) {
-                            stream_options = false;
-                            fallback_cand = Some(cand.clone());
-                            last_error = Some(e.to_string());
-                            continue;
-                        }
-
-                        let retryable = is_retryable(&e);
-                        let kind = error_kind(&e);
-                        record_failure(
+                        let decision = failure::decide(
+                            e,
+                            &mut req,
+                            &mut stream_options,
                             &request_id,
                             &started,
                             &spec,
@@ -350,25 +353,25 @@ pub(super) fn spawn_chat_with_failover(
                             label,
                             masked,
                             &attr,
-                            kind,
-                        );
-                        last_error = Some(e.to_string());
-                        if !retryable {
-                            break; // 鉴权/参数等致命错误:不再换 Key
+                            cand_cfg.cooldown_secs,
+                        )
+                        .await;
+                        last_error = Some(decision.error.clone());
+                        if failure::apply(
+                            &decision,
+                            &state,
+                            &group,
+                            &cand,
+                            &mut cands,
+                            &mut fallback_cand,
+                        ) {
+                            break;
                         }
-                        // 429 优先采用响应头 Retry-After 给出的建议时长
-                        let cool = cooldown_for(&e, cand_cfg.cooldown_secs);
-                        state.mark_cooldown_secs(&group, &cand.provider_id, cand.slot, cool);
-                        cands.retain(|c| c.cooldown_key() != cand.cooldown_key());
-                        continue;
                     }
                     // P2:连接阶段耗尽总预算 —— 换 Key 也救不了「网络/中转站不响应」,
                     // 直接收口并提示用户,避免无限挂起。
                     Err(_elapsed) => {
-                        last_error = Some(format!(
-                            "生成超时(总时长超过 {} 分钟),已中断;已生成内容会保留。",
-                            total_minutes
-                        ));
+                        last_error = Some(timeout_message(total_minutes));
                         break;
                     }
                 }

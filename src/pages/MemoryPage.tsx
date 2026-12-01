@@ -21,7 +21,7 @@ export default function MemoryPage() {
   const tab: Tab = params.get('tab') === 'longterm' ? 'longterm' : 'native';
 
   useEffect(() => {
-    refresh();
+    void refresh();
   }, [refresh]);
 
   // 旧深链:?tab=notes 或 ?id=xx → 知识库(保留 id 定位)
@@ -29,7 +29,7 @@ export default function MemoryPage() {
     const t = params.get('tab');
     const id = params.get('id');
     if (t === 'notes' || id) {
-      nav(id ? `/knowledge?id=${id}` : '/knowledge', { replace: true });
+      void nav(id ? `/knowledge?id=${id}` : '/knowledge', { replace: true });
     }
   }, [params, nav]);
 
@@ -47,7 +47,7 @@ export default function MemoryPage() {
 
   /** 切换分区时同步地址,保证侧栏「记忆库」高亮与当前分区一致。 */
   const selectTab = (next: Tab) => {
-    nav(`/memory?tab=${next}`, { replace: true });
+    void nav(`/memory?tab=${next}`, { replace: true });
   };
 
   return (

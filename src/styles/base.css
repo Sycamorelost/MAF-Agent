@@ -15,3 +15,25 @@
 *::-webkit-scrollbar-track { background: transparent; }
 *::-webkit-scrollbar-thumb { background: transparent; border: none; }
 * { scrollbar-width: none; scrollbar-color: transparent transparent; }
+
+/* ============ 可访问性基线:键盘焦点 ============
+   所有可交互元素在键盘聚焦时必须有可见焦点环(WCAG 2.4.7 / 2.4.11)。
+   组件若用 :focus 只改边框色(输入类控件),其类选择器优先级更高,会自然覆盖本规则;
+   这里兜底的是「完全没有焦点样式」的控件。 */
+:where(a, button, summary, [role='button'], [role='tab'], [role='menuitem'], [role='option'], [tabindex]:not([tabindex='-1'])):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* ============ 可访问性基线:减少动态效果 ============
+   尊重系统「减少动态效果」设置,把动画与过渡压到近似瞬时,并关闭平滑滚动。 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

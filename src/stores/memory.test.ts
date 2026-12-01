@@ -41,7 +41,7 @@ describe('memory store', () => {
   });
 
   it('write 落盘后重新加载该会话', async () => {
-    vi.mocked(ipc.writeMemory).mockResolvedValueOnce(undefined as never);
+    vi.mocked(ipc.writeMemory).mockResolvedValueOnce(undefined);
     vi.mocked(ipc.readMemory).mockResolvedValueOnce(DTO);
     await useMemoryStore.getState().write('s1', '新内容', '备注');
     expect(ipc.writeMemory).toHaveBeenCalledWith('s1', '新内容', '备注');
@@ -49,7 +49,7 @@ describe('memory store', () => {
   });
 
   it('rollback 重新加载内容与版本列表', async () => {
-    vi.mocked(ipc.rollbackMemory).mockResolvedValueOnce(undefined as never);
+    vi.mocked(ipc.rollbackMemory).mockResolvedValueOnce(undefined);
     vi.mocked(ipc.readMemory).mockResolvedValueOnce(DTO);
     vi.mocked(ipc.listMemoryVersions).mockResolvedValueOnce([{ id: 2, created: 't', note: '' }]);
     await useMemoryStore.getState().rollback('s1', 2);
@@ -58,7 +58,7 @@ describe('memory store', () => {
   });
 
   it('startWatch 幂等:同一会话只 watch 一次', async () => {
-    vi.mocked(ipc.watchMemory).mockResolvedValue(undefined as never);
+    vi.mocked(ipc.watchMemory).mockResolvedValue(undefined);
     await useMemoryStore.getState().startWatch('s1');
     await useMemoryStore.getState().startWatch('s1');
     expect(ipc.watchMemory).toHaveBeenCalledTimes(1);
@@ -66,8 +66,8 @@ describe('memory store', () => {
   });
 
   it('stopWatch 仅在监听中才调用 ipc,并移出集合', async () => {
-    vi.mocked(ipc.watchMemory).mockResolvedValue(undefined as never);
-    vi.mocked(ipc.unwatchMemory).mockResolvedValue(undefined as never);
+    vi.mocked(ipc.watchMemory).mockResolvedValue(undefined);
+    vi.mocked(ipc.unwatchMemory).mockResolvedValue(undefined);
     // 未监听时 stopWatch 不发 ipc
     await useMemoryStore.getState().stopWatch('s1');
     expect(ipc.unwatchMemory).not.toHaveBeenCalled();

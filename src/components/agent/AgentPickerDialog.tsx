@@ -29,7 +29,7 @@ const USAGE_ORDER = [
   'ai-flavor-detector', 'ai-flavor-rewriter', 'academic-voice', 'style-anchor',
   'product-assistant', 'chinese-assistant', 'translator', 'doc-analyst', 'report-writer',
   'paper-reader', 'lab-report-writer', 'exp-designer', 'data-analyst',
-  'email-drafter', 'weekly-report', 'code-reviewer', 'bug-hunter', 'meeting-minutes',
+  'email-drafter', 'weekly-report', 'coder', 'code-reviewer', 'bug-hunter', 'meeting-minutes',
 ];
 const USAGE_RANK = new Map(USAGE_ORDER.map((id, i) => [id, i]));
 const usageRank = (t: ipc.AgentTemplate) => USAGE_RANK.get(t.agent_id) ?? USAGE_ORDER.length;
@@ -48,7 +48,7 @@ export default function AgentPickerDialog({ currentAgentId, onSelect, onClose, s
   const [editor, setEditor] = useState<EditorState | null>(null);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
-    if (!loaded) load();
+    if (!loaded) void load();
   }, [loaded, load]);
   /** Esc 关闭(与全局搜索一致,避免只能点遮罩) */
   useEffect(() => {

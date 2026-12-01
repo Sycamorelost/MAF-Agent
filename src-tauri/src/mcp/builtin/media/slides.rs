@@ -8,6 +8,9 @@ use serde_json::{Value, json};
 
 use super::chart::ChartStyle;
 use super::diagram::DiagramSpec;
+#[path = "slides_chart_xml.rs"]
+pub(super) mod chart_xml;
+
 use super::slides_parse::parse_args;
 use super::slides_render::build_and_write;
 use super::slides_templates::SlideTemplate;
@@ -127,7 +130,7 @@ pub(super) struct Deck {
     pub(super) template: Option<&'static SlideTemplate>,
     /// 结构/数据缺口提示(非阻断)
     pub(super) warnings: Vec<String>,
-    /// 预检诊断(阻断级,但产物仍保留)
+    /// 预检诊断(阻断级,不生成 pptx,回退 Markdown)
     pub(super) diagnostics: Vec<String>,
     /// 自动分页记录:(原页 1-based, 续页数)
     pub(super) page_split: Vec<(usize, usize)>,
@@ -144,6 +147,13 @@ pub(crate) async fn exec(args: &Value, session_id: Option<&str>) -> (String, boo
     deck.warnings.extend(report.warnings);
     deck.diagnostics = report.diagnostics;
     deck.page_split = report.page_split;
+    if !deck.diagnostics.is_empty() {
+        return fail_with_outline(
+            &deck,
+            session_id,
+            format!("预检未通过:{}", deck.diagnostics.join(";")),
+        );
+    }
     match build_and_write(&deck, session_id) {
         Ok(msg) => {
             let mut msg = msg;
@@ -173,22 +183,29 @@ pub(crate) async fn exec(args: &Value, session_id: Option<&str>) -> (String, boo
             }
             (msg, true)
         }
-        Err(e) => match write_outline(&deck) {
-            Ok(path) => {
-                let (_, registered) = crate::deliverables::present(
-                    session_id,
-                    &json!({ "path": path, "kind": "text", "name": file_name(&deck.target, "md") }),
-                );
-                (
-                    format!(
-                        "演示文稿生成失败:{e}。已回退导出 Markdown 大纲:{path}{}",
-                        if registered { "(已登记产物)" } else { "" }
-                    ),
-                    false,
-                )
-            }
-            Err(e2) => (format!("演示文稿生成失败:{e};大纲回退也失败:{e2}"), false),
-        },
+        Err(e) => fail_with_outline(&deck, session_id, e),
+    }
+}
+
+fn fail_with_outline(deck: &Deck, session_id: Option<&str>, error: String) -> (String, bool) {
+    match write_outline(deck) {
+        Ok(path) => {
+            let (_, registered) = crate::deliverables::present(
+                session_id,
+                &json!({ "path": path, "kind": "text", "name": file_name(&deck.target, "md") }),
+            );
+            (
+                format!(
+                    "演示文稿生成失败:{error}。已回退导出 Markdown 大纲:{path}{}",
+                    if registered { "(已登记产物)" } else { "" }
+                ),
+                false,
+            )
+        }
+        Err(e2) => (
+            format!("演示文稿生成失败:{error};大纲回退也失败:{e2}"),
+            false,
+        ),
     }
 }
 

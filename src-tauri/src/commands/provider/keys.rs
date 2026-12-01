@@ -240,8 +240,8 @@ pub fn set_provider_rotation(
     rotation::save_configs(&map)
 }
 
-/// Provider 规格:构造 Provider 所需的全部非密钥参数。
-/// 与 API Key 解耦,便于按槽位反复组装不同 Key 的实例。
+/// Provider 非密钥规格；与 API Key 解耦，便于按槽位组装不同 Key 的实例。
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct ChatSpec {
     pub provider_id: String,
     pub model: String,
@@ -303,7 +303,7 @@ pub(crate) fn build_sub_llm(spec: &ChatSpec) -> Option<crate::provider::SubLlm> 
         .min()?;
     let key = keychain::load_slot(&spec.provider_id, slot).ok()??;
     Some(crate::provider::SubLlm {
-        provider: build_openai(spec, &key, false),
+        provider: std::sync::Arc::from(build_openai(spec, &key, false)),
         model: spec.model.clone(),
     })
 }

@@ -8,9 +8,13 @@
 //! 窗口在创建时就由 Rust 端算好目标显示器工作区右下角坐标,首帧即落在正确位置,
 //! 不存在「先居中、再由前端调整」的跳位。
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow, WebviewWindowBuilder};
 
 const POPOUT_LABEL: &str = "popout";
+/// 小窗窗口标题(唯一,供 set_popout_alpha 的 EnumWindows 精确匹配 HWND 用)。
+const POPOUT_TITLE: &str = "myAgent · 小窗";
 /// 小窗首次展示时广播给前端:预建时页面一直挂着等待,收到后开始建会话。
 const OPENED_EVENT: &str = "popout_shown";
 /// 小窗默认逻辑尺寸(与 inner_size 保持一致)
@@ -19,8 +23,17 @@ const POPOUT_H: f64 = 420.0;
 /// 距工作区右/下边缘的留白
 const POPOUT_PAD: f64 = 12.0;
 
+/// 小窗是否处于「已打开」状态(以本标记为准,不再依赖 `is_visible()`)。
+///
+/// 双击 / 最小化 / 系统级隐藏后 `is_visible()` 可能残留为 true,导致
+/// `ensure_popout` 认为「已经可见」只做 show,而用户眼前什么都没有——
+/// 表现为「小窗关掉后再也打不开」。显隐都由这里显式记账,状态永远自洽。
+static POPOUT_OPEN: AtomicBool = AtomicBool::new(false);
+
 /// 纯函数:把物理工作区换算成「窗口右下角落位」的逻辑坐标。
 /// work_area 为物理像素且已排除任务栏,统一除以显示器 scale_factor 转为逻辑像素。
+// 纯几何换算,入参取自 work_area/窗口尺寸的独立字段,拆结构体反而增加调用噪音
+#[allow(clippy::too_many_arguments)]
 fn bottom_right_in(
     work_x: i32,
     work_y: i32,
@@ -59,12 +72,16 @@ fn anchor_bottom_right(app: &AppHandle, win_w: f64, win_h: f64) -> Option<(f64, 
 /// 构建小窗窗口(默认隐藏,由 `preload` 在启动阶段调用)。
 fn build_popout(app: &AppHandle, visible: bool) -> Result<WebviewWindow, String> {
     let mut builder = WebviewWindowBuilder::new(app, POPOUT_LABEL, tauri::WebviewUrl::default())
-        .title("myAgent")
+        .title(POPOUT_TITLE)
         // 默认最窄尺寸（右下角贴任务栏出现时看起来像个迷你气泡）
         .inner_size(POPOUT_W, POPOUT_H)
         .min_inner_size(320.0, 360.0)
         .max_inner_size(520.0, 720.0)
+        // 手动拖边缩放:无边框 + resizable 时,tao 自己在 WM_NCHITTEST 里
+        // 算四边/四角的缩放热区,所以边框不可见但四个边都能拖。
         .resizable(true)
+        // 但禁止最大化:双击标题栏 / Win+↑ 都不会把迷你小窗变成整屏。
+        .maximizable(false)
         .decorations(false)
         .transparent(false)
         .always_on_top(true)
@@ -79,6 +96,11 @@ fn build_popout(app: &AppHandle, visible: bool) -> Result<WebviewWindow, String>
     builder
         .build()
         .map_err(|e| format!("创建 popout 窗口失败:{e}"))
+        .inspect(|w| {
+            // 兜底:标题栏用系统原生拖动(零延迟),万一 Windows 仍把拖到边缘当成 Snap,
+            // 钩子会在「拖动中」把尺寸变化丢掉;拖边缩放走 HTLEFT/HTRIGHT,不受影响。
+            super::snap_guard::install(w);
+        })
 }
 
 /// 启动时预建隐藏的小窗。
@@ -93,22 +115,26 @@ pub fn preload(app: &AppHandle) -> Result<(), String> {
     build_popout(app, false).map(|_| ())
 }
 
-/// 确保 popout 窗口存在并 visible。已存在则 show+focus,不存在则创建(兜底)。
+/// 确保 popout 窗口存在且 visible。已存在则复位尺寸状态 → show → focus。
+///
+/// 小窗可能被最小化 / 最大化 / 由系统隐藏过,重开时统一复位,
+/// 保证「关了还能再打开」,且打开后一定是那个小小的浮动窗。
 pub fn ensure_popout(app: &AppHandle) -> Result<WebviewWindow, String> {
     let w = match app.get_webview_window(POPOUT_LABEL) {
         Some(w) => w,
-        // 兜底:预建失败时仍按旧路径现场创建(可能白屏,但至少给用户一个窗口)
+        // 兜底:窗口被销毁(WebView2 崩溃等)时按同一套参数重建
         None => build_popout(app, false)?,
     };
-    let was_visible = w.is_visible().unwrap_or(false);
+    if w.is_maximized().unwrap_or(false) {
+        let _ = w.unmaximize();
+    }
     let _ = w.set_skip_taskbar(true);
     let _ = w.show();
     let _ = w.unminimize();
     let _ = w.set_focus();
-    if !was_visible {
-        // 预建的页面一直挂着等这个信号;事件早于前端监听建立时由 `popout_open_state` 兜底
-        let _ = w.emit(OPENED_EVENT, ());
-    }
+    POPOUT_OPEN.store(true, Ordering::Release);
+    // 页面可能刚重建、或监听建立晚于本次 show,这里无条件下发一次(前端幂等)。
+    let _ = w.emit(OPENED_EVENT, ());
     Ok(w)
 }
 
@@ -117,13 +143,12 @@ pub fn hide_popout(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(POPOUT_LABEL) {
         let _ = w.hide();
     }
+    POPOUT_OPEN.store(false, Ordering::Release);
 }
 
-/// 状态查询:popout 当前是否 visible。
+/// 状态查询:popout 当前是否打开(以显隐记账为准,窗口不存在即为关)。
 pub fn popout_visible(app: &AppHandle) -> bool {
-    app.get_webview_window(POPOUT_LABEL)
-        .and_then(|w| w.is_visible().ok())
-        .unwrap_or(false)
+    app.get_webview_window(POPOUT_LABEL).is_some() && POPOUT_OPEN.load(Ordering::Acquire)
 }
 
 // ---------- IPC 命令 ----------
@@ -206,6 +231,42 @@ pub fn toggle_popout_from_tray(app: &AppHandle) {
 /// 托盘双击:只打开(显示并聚焦)小窗,不做隐藏切换。
 pub fn show_popout_from_tray(app: &AppHandle) {
     let _ = ensure_popout(app);
+}
+
+// ---------- 窗口透明度(Windows 分层窗口 API) ----------
+
+/// 设置小窗整体透明度:0 = 全透明,100 = 完全不透明。
+///
+/// Windows 不支持 Webview 原生 alpha 通道(Tauri 的 transparent / setBackgroundColor alpha
+/// 都被忽略),所以走分层窗口 API:给 EXSTYLE 加 WS_EX_LAYERED,再 SetLayeredWindowAttributes
+/// 按 byte(0..=255)做 alpha blend。
+///
+/// HWND 直接取 `app.get_webview_window(POPOUT_LABEL).hwnd()`,不再枚举 title 匹配。
+#[cfg(windows)]
+#[tauri::command]
+pub fn set_popout_alpha(app: AppHandle, alpha_pct: u8) -> Result<(), String> {
+    use windows::Win32::Foundation::{COLORREF, HWND};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GWL_EXSTYLE, GetWindowLongW, LWA_ALPHA, SetLayeredWindowAttributes, SetWindowLongW,
+        WS_EX_LAYERED,
+    };
+    let w = app
+        .get_webview_window(POPOUT_LABEL)
+        .ok_or_else(|| "popout 窗口未创建".to_string())?;
+    let hwnd: HWND = w.hwnd().map_err(|e| format!("取 HWND 失败: {e}"))?;
+    let alpha = (alpha_pct as u32).clamp(0, 100) * 255 / 100;
+    unsafe {
+        let ex = GetWindowLongW(hwnd, GWL_EXSTYLE);
+        let _ = SetWindowLongW(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED.0 as i32);
+        let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha as u8, LWA_ALPHA);
+    }
+    Ok(())
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+pub fn set_popout_alpha(_app: AppHandle, _alpha_pct: u8) -> Result<(), String> {
+    Ok(()) // macOS / Linux 暂无,静默忽略
 }
 
 #[cfg(test)]

@@ -146,6 +146,7 @@ impl SearchEngine for SearXng {
                         .and_then(|c| c.as_str())
                         .unwrap_or("")
                         .to_string(),
+                    summary: None,
                     published: item
                         .get("publishedDate")
                         .and_then(|d| d.as_str())
@@ -219,6 +220,7 @@ impl SearchEngine for Tavily {
                         .and_then(|c| c.as_str())
                         .unwrap_or("")
                         .to_string(),
+                    summary: None,
                     published: item
                         .get("published_date")
                         .and_then(|d| d.as_str())
@@ -304,6 +306,7 @@ impl SearchEngine for Bocha {
                         .and_then(|c| c.as_str())
                         .unwrap_or("")
                         .to_string(),
+                    summary: None,
                     published: item
                         .get("datePublished")
                         .and_then(|d| d.as_str())

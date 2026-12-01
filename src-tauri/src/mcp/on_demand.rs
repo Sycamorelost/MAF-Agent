@@ -18,6 +18,7 @@ use crate::provider::ToolDef;
 /// 每轮常驻的核心工具。
 const CORE: &[&str] = &[
     "get_now",
+    "skill_load",
     "present",
     "todo_write",
     "todo_read",
@@ -26,6 +27,7 @@ const CORE: &[&str] = &[
     "fs_grep",
     "fs_write",
     "fs_edit",
+    "fs_edit_many",
     "shell_exec",
 ];
 
@@ -38,21 +40,34 @@ const GROUPS: &[(&str, &[&str])] = &[
     ("docx", &["doc_generate", "fs_export_docx"]),
     ("sheet", &["fs_export_xlsx"]),
     ("slides", &["slides_export"]),
+    ("code", &["code_map", "code_search"]),
     (
         "media",
-        &["image_generate", "image_compose", "diagram_export", "ocr_extract"],
+        &[
+            "image_generate",
+            "image_compose",
+            "diagram_export",
+            "ocr_extract",
+        ],
     ),
     (
         "batch",
         &["fs_write_begin", "fs_write_chunk", "fs_write_finish"],
     ),
-    ("files", &["fs_delete", "fs_restore", "zip_list", "zip_extract"]),
+    (
+        "files",
+        &["fs_delete", "fs_restore", "zip_list", "zip_extract"],
+    ),
     (
         "sys",
         &["sys_overview", "sys_processes", "sys_disks", "sys_networks"],
     ),
     ("web", &["web_fetch"]),
-    ("agent", &["delegate"]),
+    (
+        "agent",
+        &["delegate", "spawn_agents", "agent_status", "agent_worktree"],
+    ),
+    ("test", &["test_run", "task_output", "task_stop"]),
 ];
 
 /// 关键词 → 分组。只做「预取」,漏判时模型仍可通过 `tool_load` 补齐。
@@ -64,8 +79,20 @@ const TRIGGERS: &[(&str, &[&str])] = &[
     (
         "docx",
         &[
-            "报告", "论文", "总结", "方案", "合同", "说明书", "白皮书", "手册", "纪要", "简历",
-            "写作", "word", "docx", "文档",
+            "报告",
+            "论文",
+            "总结",
+            "方案",
+            "合同",
+            "说明书",
+            "白皮书",
+            "手册",
+            "纪要",
+            "简历",
+            "写作",
+            "word",
+            "docx",
+            "文档",
         ],
     ),
     (
@@ -76,14 +103,29 @@ const TRIGGERS: &[(&str, &[&str])] = &[
     (
         "media",
         &[
-            "图片", "配图", "海报", "封面", "流程图", "架构图", "思维导图", "ocr", "识别文字",
+            "图片",
+            "配图",
+            "海报",
+            "封面",
+            "流程图",
+            "架构图",
+            "思维导图",
+            "ocr",
+            "识别文字",
             "截图",
         ],
     ),
-    ("sys", &["进程", "内存", "磁盘", "系统信息", "cpu", "网络接口"]),
+    (
+        "sys",
+        &["进程", "内存", "磁盘", "系统信息", "cpu", "网络接口"],
+    ),
     ("files", &["压缩", "解压", "zip", "删除文件", "恢复文件"]),
     ("web", &["网址", "链接", "网页", "http://", "https://"]),
-    ("agent", &["委派", "子智能体"]),
+    (
+        "agent",
+        &["委派", "子智能体", "子代理", "并行调研", "独立审查"],
+    ),
+    ("test", &["运行测试", "构建验证", "后台任务"]),
     ("batch", &["大文件", "几十万", "分批写"]),
 ];
 
@@ -211,7 +253,10 @@ pub fn exec_load(args: &Value, session_id: Option<&str>) -> (String, bool) {
         wanted.retain(|n| policy.contains(n));
     }
     if wanted.is_empty() {
-        return ("没有可加载的工具:请用组名(如 docx/sheet/media/slides)或已存在的工具名。".into(), false);
+        return (
+            "没有可加载的工具:请用组名(如 docx/sheet/media/slides)或已存在的工具名。".into(),
+            false,
+        );
     }
     crate::db::session_tools::add_many(sid, &wanted);
     let mut msg = format!(
@@ -243,10 +288,10 @@ fn heuristic_names(text: &str) -> HashSet<String> {
     let lower = text.to_lowercase();
     let mut names = HashSet::new();
     for (group, keywords) in TRIGGERS {
-        if keywords.iter().any(|k| lower.contains(k)) {
-            if let Some((_, tools)) = GROUPS.iter().find(|(g, _)| g == group) {
-                names.extend(tools.iter().map(|s| s.to_string()));
-            }
+        if keywords.iter().any(|k| lower.contains(k))
+            && let Some((_, tools)) = GROUPS.iter().find(|(g, _)| g == group)
+        {
+            names.extend(tools.iter().map(|s| s.to_string()));
         }
     }
     names
@@ -312,73 +357,5 @@ fn agent_policy(session_id: &str) -> Option<HashSet<String>> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn groups_cover_every_optional_tool_once() {
-        let all: HashSet<String> = all_builtin_defs()
-            .into_iter()
-            .map(|d| d.function.name)
-            .collect();
-        let mut grouped = HashSet::new();
-        for (group, names) in GROUPS {
-            for name in *names {
-                assert!(all.contains(*name), "分组 `{group}` 含未知工具 `{name}`");
-                assert!(grouped.insert(*name), "工具 `{name}` 在多个分组中重复");
-            }
-        }
-        let expected: HashSet<&str> = all
-            .iter()
-            .filter(|n| !CORE.contains(&n.as_str()) && n.as_str() != "tool_load")
-            .map(|n| n.as_str())
-            .collect();
-        assert_eq!(grouped, expected, "分组必须恰好覆盖核心集之外的工具体");
-    }
-
-    #[test]
-    fn core_set_stays_small() {
-        assert!(CORE.len() <= 12, "核心集过大:{}", CORE.len());
-        for name in CORE {
-            assert!(
-                all_builtin_defs().iter().any(|d| d.function.name == *name),
-                "核心工具 `{name}` 不存在"
-            );
-        }
-    }
-
-    #[test]
-    fn core_specs_stay_within_token_budget() {
-        // P2:核心常驻工具集必须足够轻,否则每轮都会挤占上下文预算。
-        let core = collect_session_defs(None, true);
-        assert!(!core.is_empty(), "核心工具集不应为空");
-        let tok = |defs: &[ToolDef]| {
-            crate::commands::provider::context_budget::tools_tokens(defs, Some("deepseek-flash"))
-        };
-        let core_tok = tok(&core);
-        assert!(
-            core_tok <= 3000,
-            "核心工具 spec 共 {core_tok} tokens,超过 3000 上限"
-        );
-
-        // 按需下发必须显著小于内置工具全集(否则「按需加载」名存实亡)。
-        let all_tok = tok(&all_builtin_defs());
-        assert!(
-            core_tok * 2 < all_tok,
-            "核心集({core_tok})应远小于全集({all_tok})"
-        );
-    }
-
-    #[test]
-    fn heuristics_pick_expected_groups() {
-        let slides = heuristic_names("帮我做一个产品发布会 PPT");
-        assert!(slides.contains("slides_export"));
-        let export = heuristic_names("把数据导出成 Excel 表格");
-        assert!(export.contains("fs_export_xlsx"));
-        let doc = heuristic_names("看一下我上传的附件");
-        assert!(doc.contains("doc_search"));
-        let web = heuristic_names("打开这个网页 https://example.com");
-        assert!(web.contains("web_fetch"));
-        assert!(heuristic_names("你好").is_empty());
-    }
-}
+#[path = "on_demand_tests.rs"]
+mod tests;

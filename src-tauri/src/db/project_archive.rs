@@ -2,7 +2,7 @@
 //!
 //! 归档项目时由命令层级联归档其会话;这里只负责项目自身的标记与查询。
 
-use crate::db::projects::{self, ProjectRow, PROJECT_COLS};
+use crate::db::projects::{self, PROJECT_COLS, ProjectRow};
 
 /// 已归档项目(归档视图用)。
 pub fn list_archived() -> Result<Vec<ProjectRow>, String> {

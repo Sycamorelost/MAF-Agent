@@ -308,9 +308,7 @@ fn translate(body: &str, dx: f32, dy: f32) -> String {
     if body.is_empty() {
         return String::new();
     }
-    format!(
-        "<g transform=\"translate({dx:.1},{dy:.1})\">{body}</g>"
-    )
+    format!("<g transform=\"translate({dx:.1},{dy:.1})\">{body}</g>")
 }
 
 fn xml_escape(text: &str) -> String {
@@ -368,7 +366,10 @@ mod tests {
     #[test]
     fn raster_fallback_produces_png() {
         let (bytes, w, h) = render_png(r"a^2+b^2=c^2").unwrap();
-        assert_eq!(&bytes[..8], &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]);
+        assert_eq!(
+            &bytes[..8],
+            &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]
+        );
         assert!(w > 0 && h > 0);
     }
 }

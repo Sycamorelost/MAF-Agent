@@ -1,6 +1,5 @@
-//! 设置 · 外观 —— 字体大小缩放 + 预制主题切换 + 应用标识自定义 + 首页提示语。
+//! 设置 · 外观 —— 字体大小缩放 + 预制主题切换 + 首页提示语。
 //! 字体大小只缩放字号 token(-font-*),不改布局间距;主题切换通过 data-theme 覆盖 CSS 变量。
-//! 应用标识仅影响窗口标题/任务栏/托盘,不影响关于页(关于页固定 "myAgent")。
 
 import { useEffect, useState } from 'react';
 import {
@@ -44,20 +43,13 @@ export function AppearanceView() {
   const theme = useThemeStore((s) => s.theme);
   const applyTheme = useThemeStore((s) => s.applyTheme);
 
-  // 应用标识:自定义名称
-  const [appName, setAppName] = useState('');
-  const [nameSaved, setNameSaved] = useState(false);
-
-  // 首页提示语:留空 = 使用默认「myAgent | 向更美好的生活出发！」
+  // 首页提示语:留空 = 使用默认「Question For Truth」
   const [homePrompt, setHomePrompt] = useState('');
   const [promptSaved, setPromptSaved] = useState(false);
 
   useEffect(() => {
     ipc.getSettings()
-      .then((s) => {
-        setAppName(s.custom_app_name ?? '');
-        setHomePrompt(s.home_prompt ?? '');
-      })
+      .then((s) => setHomePrompt(s.home_prompt ?? ''))
       .catch(() => {});
   }, []);
 
@@ -73,14 +65,6 @@ export function AppearanceView() {
 
   const onPickTheme = (t: ThemeKey) => {
     applyTheme(t);
-  };
-
-  const onSaveAppName = async () => {
-    const settings = await ipc.getSettings();
-    const next = { ...settings, custom_app_name: appName.trim() || null };
-    await ipc.saveSettings(next);
-    setNameSaved(true);
-    setTimeout(() => setNameSaved(false), 2000);
   };
 
   const onSaveHomePrompt = async () => {
@@ -284,42 +268,6 @@ export function AppearanceView() {
         </div>
       </div>
 
-      <h2 style={{ marginTop: 'var(--space-6)' }}>应用标识</h2>
-      <p className="set-desc">
-        自定义应用在窗口标题、任务栏和系统托盘中显示的名称。
-        注意:关于页始终显示「myAgent」,不可修改(版权归属)。
-      </p>
-
-      <div className="set-card">
-        <div className="set-card-h">应用名称</div>
-        <div className="set-card-b">
-          <div className="set-row">
-            <label className="lbl">显示名称</label>
-            <input
-              type="text"
-              value={appName}
-              onChange={(e) => setAppName(e.target.value)}
-              placeholder="留空则使用默认名 myAgent"
-              style={{ flex: 1, maxWidth: 320 }}
-            />
-            <button className="btn btn-xs" onClick={onSaveAppName} disabled={!appName.trim() && !appName}>
-              保存
-            </button>
-            {nameSaved && <span className="set-hint" style={{ color: 'var(--brand)' }}>已保存</span>}
-          </div>
-          <div className="set-hint" style={{ marginTop: 'var(--space-2)' }}>
-            保存后窗口标题栏、Alt-Tab 与任务栏立即更新,无需重启。
-          </div>
-          <ul
-            className="set-hint"
-            style={{ margin: 'var(--space-2) 0 0', paddingLeft: 'var(--space-4)', listStyle: 'disc' }}
-          >
-            <li>系统托盘:菜单项「显示 …」与悬停提示在应用启动时读取一次,改名后需重启应用才更新。</li>
-            <li>exe 文件名、开始菜单快捷方式与安装包名称:来自构建配置,改名不生效,需重新构建安装包。</li>
-          </ul>
-        </div>
-      </div>
-
       <h2 style={{ marginTop: 'var(--space-6)' }}>首页</h2>
       <p className="set-desc">
         自定义首页中央的品牌提示语,保存后首页立即生效,无需重启。
@@ -334,7 +282,7 @@ export function AppearanceView() {
               type="text"
               value={homePrompt}
               onChange={(e) => setHomePrompt(e.target.value)}
-              placeholder="留空则使用默认:myAgent | 向更美好的生活出发！"
+              placeholder="留空则使用默认:Question For Truth"
               style={{ flex: 1, maxWidth: 420 }}
             />
             <button className="btn btn-xs" onClick={onSaveHomePrompt}>
@@ -347,16 +295,6 @@ export function AppearanceView() {
           </div>
           <div className="set-hint" style={{ marginTop: 'var(--space-2)' }}>
             仅影响首页文案,不改变系统提示词,也不影响关于页。
-          </div>
-        </div>
-      </div>
-
-      <div className="set-card">
-        <div className="set-card-h">应用图标</div>
-        <div className="set-card-b">
-          <div className="set-hint">
-            暂无设置入口。窗口、任务栏、托盘与 exe 的图标都来自构建期打包的 src-tauri/icons 目录,
-            重启应用不会改变;如需更换,请替换该目录下的图标文件后重新执行构建。
           </div>
         </div>
       </div>

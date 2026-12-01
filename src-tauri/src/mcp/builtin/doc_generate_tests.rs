@@ -38,7 +38,7 @@ impl MockProvider {
 
     fn llm(&self) -> SubLlm {
         SubLlm {
-            provider: Box::new(self.clone()),
+            provider: Arc::new(self.clone()),
             model: "mock-model".into(),
         }
     }

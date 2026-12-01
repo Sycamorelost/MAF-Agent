@@ -14,7 +14,9 @@ const KEEP_PER_SESSION: i64 = 500;
 
 /// 写入审计日志;静默吞掉错误(审计失败不影响主流程)。
 /// 返回新行 id(供前端「查看完整输出」按 id 拉全文);无会话 / 库未就绪时返回 None。
-pub fn record(
+/// 在已持有的连接上写审计;供阻塞线程池复用,闭包内不得再次获取全局锁。
+pub(crate) fn record_on(
+    conn: &rusqlite::Connection,
     session_id: &str,
     project_id: Option<&str>,
     tool_name: &str,
@@ -22,13 +24,6 @@ pub fn record(
     args_preview: Option<&str>,
     result: &str,
 ) -> Option<i64> {
-    if !db::is_initialized() {
-        return None;
-    }
-    let conn = match db::conn().lock() {
-        Ok(c) => c,
-        Err(_) => return None,
-    };
     // 按字符截断:字节切片(&s[..500])会在中文等多字节字符中间 panic,
     // 而参数里几乎必然带中文(文件内容/路径),这条旧写法会直接把会话打断。
     let preview = args_preview
@@ -43,20 +38,11 @@ pub fn record(
     match conn.execute(
         "INSERT INTO tool_call_log(session_id, project_id, tool_name, target_path, args_preview, result) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-        rusqlite::params![
-            session_id,
-            project_id,
-            tool_name,
-            target_path,
-            preview,
-            stored
-        ],
+        rusqlite::params![session_id, project_id, tool_name, target_path, preview, stored],
     ) {
         Ok(_) => {
             let id = conn.last_insert_rowid();
-            // 轻量裁剪:只清自己会话的超限旧行(一次索引范围删除,代价可忽略)。
-            // 失败不影响本次写入结果,下次写入会再次尝试。
-            let _ = trim_session(&conn, session_id);
+            let _ = trim_session(conn, session_id);
             Some(id)
         }
         Err(_) => None,

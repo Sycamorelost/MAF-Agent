@@ -48,12 +48,6 @@ pub(crate) fn now_secs() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
-/// 写入一条用量记录(全局连接)。
-pub fn insert(rec: &UsageRecord) -> Result<(), String> {
-    let conn = db::conn().lock().unwrap_or_else(|e| e.into_inner());
-    insert_on(&conn, rec).map_err(|e| e.to_string())
-}
-
 /// 写入一条用量记录(给定连接,便于单测)。
 pub fn insert_on(conn: &Connection, rec: &UsageRecord) -> rusqlite::Result<()> {
     conn.execute(
@@ -93,10 +87,15 @@ pub fn insert_on(conn: &Connection, rec: &UsageRecord) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// 写入并同时返回(带错误吞掉,统计失败不应影响对话主流程)。
-pub fn record(rec: &UsageRecord) {
-    if let Err(e) = insert(rec) {
-        log::warn!("usage_record 落库失败: {e}");
+/// 异步热路径用量落库:锁等待与 SQLite 写入都移到阻塞线程池。
+pub async fn record_async(rec: UsageRecord) {
+    if !db::is_initialized() {
+        return;
+    }
+    let result =
+        db::with_conn_blocking(move |conn| insert_on(conn, &rec).map_err(|e| e.to_string())).await;
+    if let Err(e) = result {
+        log::warn!("usage_record 异步落库失败: {e}");
     }
 }
 

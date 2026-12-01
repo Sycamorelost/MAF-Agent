@@ -3,9 +3,9 @@
 use crate::provider::{StreamChunk, ToolCall};
 use std::time::{Duration, Instant};
 
+use super::super::run::RunSink;
 use super::Attribution;
 use super::guards::{awaiting_user_decision, remaining_budget, todos_sync_needed};
-use super::super::run::RunSink;
 
 /// 一轮流式消费的结果(供主循环判定下一步)。
 pub(super) struct StreamOutcome {
@@ -20,6 +20,8 @@ pub(super) struct StreamOutcome {
     pub(super) timed_out: bool,
     pub(super) first_token_ms: Option<i64>,
     pub(super) todo_sync_pending: bool,
+    /// 已改码但未成功验证:吞掉最终 Done,由主循环至多补一轮验证。
+    pub(super) verification_sync_pending: bool,
 }
 
 /// 消费一条流直到结束。
@@ -35,6 +37,8 @@ pub(super) async fn consume_stream<S>(
     total_timeout: Duration,
     attr: &Attribution,
     todo_nudged: bool,
+    verification_pending: bool,
+    defer_done: bool,
 ) -> StreamOutcome
 where
     S: futures::Stream<Item = StreamChunk> + Unpin,
@@ -53,6 +57,7 @@ where
         timed_out: false,
         first_token_ms: None,
         todo_sync_pending: false,
+        verification_sync_pending: false,
     };
 
     // P2:每个 chunk 只受「剩余总预算」约束(不按空闲时长打断长思考)
@@ -135,9 +140,20 @@ where
                 if !todo_nudged
                     && out.stream_err.is_none()
                     && !awaiting_user_decision(&out.assistant_text)
-                    && todos_sync_needed(&attr.session_id)
+                    && todos_sync_needed(&attr.session_id).await
                 {
                     out.todo_sync_pending = true;
+                    continue;
+                }
+                if verification_pending
+                    && out.stream_err.is_none()
+                    && !awaiting_user_decision(&out.assistant_text)
+                {
+                    out.verification_sync_pending = true;
+                    continue;
+                }
+                // 启用 run 预算时由主循环先入账并检查，再决定转发 Done 或预算 Error。
+                if defer_done {
                     continue;
                 }
             }

@@ -37,9 +37,9 @@ export function useGeneralSettings() {
 
   // 加载(顺序与原 SettingsPage 初始化 effect 一致)
   useEffect(() => {
-    ipc.getSettings().then((s) => setSettings(s));
-    ipc.getDataDir().then(setDataDir).catch(() => {});
-    ipc.getSearchConfig().then((c) => {
+    void ipc.getSettings().then((s) => setSettings(s));
+    void ipc.getDataDir().then(setDataDir).catch(() => {});
+    void ipc.getSearchConfig().then((c) => {
       setSearchCfg(c);
       setSearchDraft((d) => ({
         ...d,

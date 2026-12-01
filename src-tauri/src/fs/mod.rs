@@ -5,4 +5,5 @@ pub mod docgen;
 pub mod formats;
 pub(crate) mod html_core;
 pub mod paths;
+pub mod symbols;
 pub mod text;

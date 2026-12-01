@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::db;
 
-use super::{COST, UsageGroup, since_secs};
+use super::{COST, FILTER_SQL, UsageFilter, UsageGroup};
 
 /// 明细行(返回给前端;不含任何明文 Key)。
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -42,20 +42,45 @@ pub struct UsageEntry {
 pub fn entries_on(
     conn: &Connection,
     limit: u32,
-    days: u32,
+    filter: &UsageFilter,
+    dimension: Option<&str>,
+    key: Option<&str>,
+) -> rusqlite::Result<Vec<UsageEntry>> {
+    query_entries(conn, Some(limit), filter, dimension, key)
+}
+
+/// 导出用:不限条数,保证 Excel 明细与筛选口径一致且不截断。
+pub fn entries_all_filtered(
+    filter: &UsageFilter,
+    dimension: Option<&str>,
+    key: Option<&str>,
+) -> Result<Vec<UsageEntry>, String> {
+    let conn = db::conn().lock().unwrap_or_else(|e| e.into_inner());
+    query_entries(&conn, None, filter, dimension, key).map_err(|e| e.to_string())
+}
+
+fn query_entries(
+    conn: &Connection,
+    limit: Option<u32>,
+    filter: &UsageFilter,
     dimension: Option<&str>,
     key: Option<&str>,
 ) -> rusqlite::Result<Vec<UsageEntry>> {
     use rusqlite::types::Value;
-    let since = since_secs(days);
+    let (since, until, hour_from, hour_to) = filter.sql_params();
     let mut sql = format!(
         "SELECT id, provider_id, model_id, slot_id, slot_label, key_masked, status, error_kind,
                 input_tokens, output_tokens, total_tokens, reasoning_tokens, cached_tokens,
                 first_token_ms, total_ms, created_at,
                 agent_id, agent_name, {COST}, pricing_snapshot, cost_source
-         FROM usage_record WHERE created_at >= ?"
+         FROM usage_record WHERE created_at >= ?1{FILTER_SQL}"
     );
-    let mut args: Vec<Value> = vec![Value::Integer(since)];
+    let mut args: Vec<Value> = vec![
+        Value::Integer(since),
+        until.map(Value::Integer).unwrap_or(Value::Null),
+        hour_from.map(Value::Integer).unwrap_or(Value::Null),
+        hour_to.map(Value::Integer).unwrap_or(Value::Null),
+    ];
 
     if let (Some(dim), Some(k)) = (dimension, key)
         && !k.is_empty()
@@ -83,8 +108,13 @@ pub fn entries_on(
             }
         }
     }
-    sql.push_str(" ORDER BY id DESC LIMIT ?");
-    args.push(Value::Integer(limit.clamp(1, 500) as i64));
+    match limit {
+        Some(limit) => {
+            sql.push_str(" ORDER BY id DESC LIMIT ?");
+            args.push(Value::Integer(limit.clamp(1, 500) as i64));
+        }
+        None => sql.push_str(" ORDER BY id DESC"),
+    }
 
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt
@@ -118,23 +148,34 @@ pub fn entries_on(
 }
 
 /// 最近明细(全局连接)。
+#[allow(dead_code)] // 旧签名保留
 pub fn entries(
     limit: u32,
     days: u32,
     dimension: Option<&str>,
     key: Option<&str>,
 ) -> Result<Vec<UsageEntry>, String> {
+    entries_filtered(limit, &UsageFilter::from_days(days), dimension, key)
+}
+
+/// 带筛选的最近明细(全局连接)。
+pub fn entries_filtered(
+    limit: u32,
+    filter: &UsageFilter,
+    dimension: Option<&str>,
+    key: Option<&str>,
+) -> Result<Vec<UsageEntry>, String> {
     let conn = db::conn().lock().unwrap_or_else(|e| e.into_inner());
-    entries_on(&conn, limit, days, dimension, key).map_err(|e| e.to_string())
+    entries_on(&conn, limit, filter, dimension, key).map_err(|e| e.to_string())
 }
 
 /// Key 健康度:某 provider 各槽位成功 / 限流 / 失败计数。
 pub fn key_health_on(
     conn: &Connection,
     provider_id: &str,
-    days: u32,
+    filter: &UsageFilter,
 ) -> rusqlite::Result<Vec<UsageGroup>> {
-    let since = since_secs(days);
+    let (since, until, hour_from, hour_to) = filter.sql_params();
     let sql = format!(
         "SELECT slot_id, COALESCE(NULLIF(slot_label,''), '槽位 ' || slot_id),
                 COUNT(*),
@@ -143,34 +184,53 @@ pub fn key_health_on(
                 SUM(CASE WHEN status = 'rate_limited' THEN 1 ELSE 0 END),
                 MAX(created_at),
                 COALESCE(SUM({COST}), 0),
-                SUM(CASE WHEN status = 'success' AND {COST} IS NULL THEN 1 ELSE 0 END)
-         FROM usage_record WHERE provider_id = ?1 AND created_at >= ?2
+                SUM(CASE WHEN status = 'success' AND {COST} IS NULL THEN 1 ELSE 0 END),
+                COALESCE(SUM(CASE WHEN status = 'success' AND cached_tokens IS NOT NULL
+                                  THEN cached_tokens ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN status = 'success' AND cached_tokens IS NOT NULL
+                                       AND input_tokens IS NOT NULL
+                                  THEN MAX(input_tokens - cached_tokens, 0) ELSE 0 END), 0)
+         FROM usage_record WHERE created_at >= ?1{FILTER_SQL} AND provider_id = ?5
          GROUP BY slot_id ORDER BY slot_id ASC"
     );
     let mut stmt = conn.prepare(&sql)?;
     let rows = stmt
-        .query_map(params![provider_id, since], |r| {
-            let slot: i64 = r.get(0)?;
-            Ok(UsageGroup {
-                key: slot.to_string(),
-                name: r.get(1)?,
-                slot_id: Some(slot),
-                cooling: false,
-                requests: r.get(2)?,
-                tokens: r.get(3)?,
-                failed: r.get::<_, Option<i64>>(4)?.unwrap_or(0),
-                rate_limited: r.get::<_, Option<i64>>(5)?.unwrap_or(0),
-                avg_first_token_ms: None,
-                cost_nano: r.get(7)?,
-                uncosted_requests: r.get::<_, Option<i64>>(8)?.unwrap_or(0),
-            })
-        })?
+        .query_map(
+            params![since, until, hour_from, hour_to, provider_id],
+            |r| {
+                let slot: i64 = r.get(0)?;
+                Ok(UsageGroup {
+                    key: slot.to_string(),
+                    name: r.get(1)?,
+                    slot_id: Some(slot),
+                    cooling: false,
+                    requests: r.get(2)?,
+                    tokens: r.get(3)?,
+                    failed: r.get::<_, Option<i64>>(4)?.unwrap_or(0),
+                    rate_limited: r.get::<_, Option<i64>>(5)?.unwrap_or(0),
+                    avg_first_token_ms: None,
+                    cost_nano: r.get(7)?,
+                    uncosted_requests: r.get::<_, Option<i64>>(8)?.unwrap_or(0),
+                    cached_tokens: r.get::<_, Option<i64>>(9)?.unwrap_or(0),
+                    uncached_input_tokens: r.get::<_, Option<i64>>(10)?.unwrap_or(0),
+                })
+            },
+        )?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(rows)
 }
 
 /// Key 健康度(全局连接)。
+#[allow(dead_code)] // 旧签名保留
 pub fn key_health(provider_id: &str, days: u32) -> Result<Vec<UsageGroup>, String> {
+    key_health_filtered(provider_id, &UsageFilter::from_days(days))
+}
+
+/// 带筛选的 Key 健康度(全局连接)。
+pub fn key_health_filtered(
+    provider_id: &str,
+    filter: &UsageFilter,
+) -> Result<Vec<UsageGroup>, String> {
     let conn = db::conn().lock().unwrap_or_else(|e| e.into_inner());
-    key_health_on(&conn, provider_id, days).map_err(|e| e.to_string())
+    key_health_on(&conn, provider_id, filter).map_err(|e| e.to_string())
 }

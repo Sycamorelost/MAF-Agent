@@ -13,9 +13,11 @@ pub(crate) mod failover;
 pub(crate) mod keys;
 pub(crate) mod models;
 pub(crate) mod pricing;
+pub(crate) mod run_metrics;
 pub(crate) mod stream;
 pub(crate) mod templates;
 pub(crate) mod usage;
+pub(crate) mod usage_export;
 
 // ---------- 命令与对外类型(保持 crate::commands::provider::xxx 原路径可用)----------
 
@@ -36,8 +38,8 @@ pub use templates::{
     save_provider_template,
 };
 pub use usage::{
-    UsageRecalcReport, UsageRecalcRow, usage_entries, usage_hourly, usage_key_health, usage_recalc,
-    usage_summary,
+    SessionUsageStats, UsageRecalcReport, UsageRecalcRow, session_usage_stats, usage_entries,
+    usage_hourly, usage_key_health, usage_recalc, usage_summary,
 };
 
 pub(crate) use assembly::{

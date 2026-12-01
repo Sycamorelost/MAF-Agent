@@ -7,6 +7,10 @@ export interface SourceItem {
   title: string;
   url: string;
   snippet: string;
+  /** 面向模型的长摘要；来源卡片仍展示 snippet */
+  summary?: string | null;
+  /** 证据类型：原理 / 事实 / 结论 / 观点（后端质量门判定） */
+  evidence?: string | null;
   engine: string;
   published: string | null;
 }

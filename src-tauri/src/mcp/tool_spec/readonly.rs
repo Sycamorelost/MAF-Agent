@@ -12,6 +12,19 @@ pub fn readonly_tool_defs() -> Vec<ToolDef> {
             "获取当前本地日期、时间、时区与星期。",
             json!({ "type": "object", "properties": {} }),
         ),
+        tool(
+            "task_output",
+            "读取 shell_exec/test_run 超时转后台任务的输出与状态。cursor 传上次返回的 next_cursor,省略则从 0 开始;has_more=true 时继续翻页,running 时稍后继续轮询。",
+            json!({
+                "type": "object",
+                "properties": {
+                    "task_id": { "type": "string", "description": "后台任务 id" },
+                    "cursor": { "type": "integer", "minimum": 0, "description": "原始日志字节游标,默认 0" },
+                    "max_chars": { "type": "integer", "minimum": 1, "maximum": 100000, "description": "单页最大字符数,默认 12000" }
+                },
+                "required": ["task_id"]
+            }),
+        ),
         // M2 产物事件:模型显式声明本轮交付的文件,前端据此渲染交付卡
         tool(
             "present",
@@ -34,7 +47,7 @@ pub fn readonly_tool_defs() -> Vec<ToolDef> {
         // harness 任务清单:多步任务开始时分解、每完成一步立即更新;UI 实时展示进度
         tool(
             "todo_write",
-            "替换式更新本会话任务清单(须提交完整列表)。多步任务开始时分解步骤;之后每完成一步必须立即再次调用本工具,把该项改为 completed 并把下一项改为 in_progress;禁止只在开头建一次清单就不再更新。简单问答不用。",
+            "替换式更新本会话任务清单(须提交完整列表)。仅在任务确实复杂时创建:需要 3 个以上步骤、跨多个文件/前后端、需要多轮工具调用或长时间执行,或用户明确要求跟踪进度;单步操作、一次性查询、简单问答不要创建。创建后每完成一步必须立即再次调用本工具,把该项改为 completed 并把下一项改为 in_progress;禁止只在开头建一次清单就不再更新。",
             json!({
                 "type": "object",
                 "properties": {
@@ -63,12 +76,13 @@ pub fn readonly_tool_defs() -> Vec<ToolDef> {
         ),
         tool(
             "delegate",
-            "把独立子任务委派给专项智能体并等待结果。子智能体无工具、不可再委派;需读写文件或执行命令的子任务请自己做。",
+            "兼容入口:把独立子任务委派给专项智能体并等待结构化回执。按模板映射 Explorer/Worker/Reviewer 并开放对应白名单工具;子智能体不可再委派。复杂批量任务优先使用 spawn_agents。",
             json!({
                 "type": "object",
                 "properties": {
-                    "agent": { "type": "string", "description": "智能体名称或 id" },
-                    "task": { "type": "string", "description": "子任务描述(子智能体看不到当前对话)" }
+                    "agent": { "type": "string", "description": "内置角色 explorer / worker / reviewer,或智能体模板名称 / id" },
+                    "task": { "type": "string", "description": "子任务描述(子智能体看不到当前对话)" },
+                    "scope": { "type": "array", "items": { "type": "string" }, "description": "Worker 可写文件/目录;缺省为当前工作区,建议使用 spawn_agents 显式声明" }
                 },
                 "required": ["agent", "task"]
             }),
@@ -133,6 +147,31 @@ pub fn readonly_tool_defs() -> Vec<ToolDef> {
                     "limit": { "type": "number", "description": "最多返回条数,默认 50" }
                 },
                 "required": ["pattern"]
+            }),
+        ),
+        tool(
+            "code_map",
+            "按目录汇总 Rust/TS/JS/Python 代码符号(文件、行号、kind、name);跳过 .git/target/node_modules,输出约 4k token/16000 字符内。",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "目录路径(工作区相对或绝对)" },
+                    "depth": { "type": "integer", "minimum": 0, "maximum": 32, "default": 2, "description": "递归深度,默认 2;0 仅当前目录" }
+                },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "code_search",
+            "按名称大小写不敏感地检索代码符号;可用 kind 精确过滤(如 fn/function/class/const/def),最多返回 50 条,过多时需收窄。",
+            json!({
+                "type": "object",
+                "properties": {
+                    "query": { "type": "string", "description": "符号名称关键词(大小写不敏感)" },
+                    "kind": { "type": "string", "description": "可选符号种类,如 fn/function/class/const/def" },
+                    "path": { "type": "string", "description": "检索目录或文件,可留空;支持绝对路径" }
+                },
+                "required": ["query"]
             }),
         ),
         tool(

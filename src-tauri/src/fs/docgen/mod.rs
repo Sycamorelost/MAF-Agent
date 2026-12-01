@@ -46,9 +46,7 @@ impl FormulaMode {
         match raw.map(str::trim).filter(|s| !s.is_empty()) {
             None | Some("omml") => Ok(Self::Omml),
             Some("svg") => Ok(Self::Svg),
-            Some(other) => Err(format!(
-                "formula_mode 仅支持 omml / svg,收到 `{other}`"
-            )),
+            Some(other) => Err(format!("formula_mode 仅支持 omml / svg,收到 `{other}`")),
         }
     }
 }
@@ -207,7 +205,12 @@ impl DocRequest {
 pub fn render(req: &DocRequest) -> Result<Vec<u8>, String> {
     let template_id = req.effective_template().id;
     let mut style = templates::style_of(template_id);
-    if let Some(source) = req.style_pack.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(source) = req
+        .style_pack
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         let applied = templates::package::load_and_apply(source, template_id)?;
         for w in &applied.warnings {
             log::warn!("docgen 样式参数包降级: {w}");
@@ -219,7 +222,12 @@ pub fn render(req: &DocRequest) -> Result<Vec<u8>, String> {
         }
         style = applied.style;
     }
-    if let Some(source) = req.brand.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(source) = req
+        .brand
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         style::brand::BrandTokens::load(source)?.apply_style(&mut style);
     }
     style.formula_mode = req.formula_mode;

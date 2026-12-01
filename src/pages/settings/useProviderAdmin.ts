@@ -43,8 +43,8 @@ export function useProviderAdmin() {
 
   // 加载(顺序与原 SettingsPage 初始化 effect 一致)
   useEffect(() => {
-    ipc.listProviderTemplates().then(setTemplates);
-    ipc.listStoredProviderIds().then((ids) => {
+    void ipc.listProviderTemplates().then(setTemplates);
+    void ipc.listStoredProviderIds().then((ids) => {
       setStoredIds(ids);
       // 预加载各 Provider 的 Key 槽位(掩码/备注/启用/冷却),供多 Key 面板展示
       ids.forEach((id) => void loadSlots(id));

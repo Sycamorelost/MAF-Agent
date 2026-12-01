@@ -18,11 +18,7 @@ const LEGACY_MAX_BYTES = 40 * 1024;
 
 /** 存量基线:路径 → 当前行数(只降不升)。路径统一用 `/`。 */
 const LEGACY: Record<string, number> = {
-  'src/styles/chat/composer.css': 691,
-  'src-tauri/src/commands/provider/context_budget.rs': 673,
-  'src-tauri/src/provider/keychain.rs': 655,
   'src/styles/settings/tokens.css': 583,
-  'src-tauri/src/commands/attachment/center.rs': 579,
   'src-tauri/src/notes_presets.rs': 560,
   'src/styles/chat/enhancements.css': 557,
   'src-tauri/src/db/schema/mod.rs': 527,
@@ -31,7 +27,6 @@ const LEGACY: Record<string, number> = {
   'src-tauri/src/provider/model_cards/vendor.rs': 494,
   'src/pages/settings/ProviderSettingsCard.tsx': 479,
   'src-tauri/src/attachment.rs': 478,
-  'src/lib/ipc/provider.ts': 477,
   'src/components/agent/AgentCard.tsx': 472,
   'src-tauri/src/provider/rotation.rs': 471,
   'src-tauri/src/provider/openai/tests.rs': 467,
@@ -47,10 +42,11 @@ const LEGACY: Record<string, number> = {
   'src-tauri/src/mcp/safety.rs': 435,
   'src-tauri/src/gui/uia.rs': 423,
   'src-tauri/src/db/sessions.rs': 412,
-  'src/lib/toolTrace.ts': 407,
   'src/pages/NotesPage.tsx': 404,
   'src-tauri/src/commands/memory/crud.rs': 403,
-  'src-tauri/src/mcp/dispatcher.rs': 402,
+  // 2026-11-30 统一执行 cargo fmt 后函数签名换行展开:仅空白变化,+4 行。
+  // 该文件已超限,后续只能继续下降,不得再以上调收尾。
+  'src-tauri/src/commands/attachment/center.rs': 425,
 };
 
 const SCAN: { dir: string; exts: string[] }[] = [

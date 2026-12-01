@@ -44,8 +44,8 @@ export function useChatSessionEffects({
   // 进入会话时加载消息和 memory
   useEffect(() => {
     if (!sessionId) return;
-    load(sessionId);
-    loadMemory(sessionId);
+    void load(sessionId);
+    void loadMemory(sessionId);
     // 产物只在进入会话时强制拉取一次;分支切换的刷新由下一个 effect 负责
     void loadDeliverables(sessionId, true);
     // 离开会话时:空对话默认不保留(后端按真实消息数判断,流式中/已有内容的会话不受影响)
@@ -73,7 +73,7 @@ export function useChatSessionEffects({
 
   // 进入会话页加载 Agent 模板(B2)
   useEffect(() => {
-    loadAgents();
+    void loadAgents();
   }, [loadAgents]);
 
   // 加载单模型配置(D8):交接弹窗按其默认记忆策略预选

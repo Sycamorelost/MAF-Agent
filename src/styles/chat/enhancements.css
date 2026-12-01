@@ -244,57 +244,67 @@
 .tool-actions .act:disabled { opacity: .5; cursor: not-allowed; }
 .tool-actions .sp, .sub-actions .sp { flex: 1; }
 
-/* 子任务卡片(delegate,对标截图 5/6):圆角 8,外边距 10 内 8,三态状态色仅 ok/err/brand,操作全幽灵 */
+/* 子任务卡片(delegate):默认一行,行高自适应,展开才显示结果,避免撑高正文 */
 .subagent {
   border: none;
   border-radius: var(--radius-s);
-  background: color-mix(in srgb, var(--bg-hover) 32%, var(--bg-main));
+  background: color-mix(in srgb, var(--bg-hover) 26%, var(--bg-main));
   overflow: hidden;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  padding: 0 var(--space-2);
+  min-width: 0;
 }
-.subagent.running .ic { background: var(--brand-soft); color: var(--brand); }
-.subagent.done .ic { background: var(--ok-soft); color: var(--ok); }
-.subagent.failed .ic { background: var(--err-soft); color: var(--err); }
+.subagent.running .ic { color: var(--brand); }
+.subagent.done .ic { color: var(--ok); }
+.subagent.failed .ic { color: var(--err); }
 .sub-head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
 }
+.sub-head.sub-line {
+  width: 100%;
+  padding: 3px 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.sub-head.sub-line:hover { color: var(--text-1); }
 .sub-head .ic {
-  width: 28px;
-  height: 28px;
   flex: none;
-  border-radius: var(--radius-s);
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.sub-name { min-width: 0; flex: 1; }
-.sub-name b {
-  display: block;
-  font-size: var(--font-caption);
-  font-weight: 600;
-  color: var(--text-1);
-  line-height: 1.3;
-}
-.sub-name span {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--font-micro);
-  color: var(--text-3);
+.sub-name {
+  flex: none;
+  max-width: 46%;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: var(--font-caption);
+  font-weight: 600;
+  color: var(--text-1);
+}
+.sub-meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-micro);
+  color: var(--text-3);
 }
 .sub-head .tag {
   flex: none;
   font-size: var(--font-micro);
   font-weight: 600;
-  padding: 2px 8px;
+  padding: 1px 6px;
   border-radius: 999px;
   border: 1px solid transparent;
 }
@@ -302,94 +312,9 @@
 .sub-head .tag.done { color: var(--ok); border-color: var(--ok-soft); }
 .sub-head .tag.failed { color: var(--err); border-color: var(--err-soft); }
 
-/* 进行中:4px 进度条 + N/M 计数 */
-.sub-progress {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.sub-progress .sub-bar {
-  flex: 1;
-  height: 4px;
-  background: var(--bg-hover);
-  border-radius: 2px;
-  position: relative;
-  overflow: hidden;
-}
-.sub-progress .sub-bar::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 50%;
-  background: var(--brand);
-  border-radius: 2px;
-}
-.sub-progress .sub-count {
-  flex: none;
-  font-size: var(--font-micro);
-  color: var(--text-3);
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-/* 结果/当前行 */
-.sub-result {
-  display: flex;
-  gap: var(--space-2);
-  font-size: var(--font-micro);
-  color: var(--text-3);
-  line-height: 1.55;
-}
-.sub-result-label {
-  flex: none;
-  color: var(--text-4);
-  font-weight: 600;
-  min-width: 36px;
-}
-.sub-result-text {
-  min-width: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.subagent.failed .sub-result-text { color: var(--err); }
-
-/* 操作行:全部幽灵 */
-.sub-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding-top: 4px;
-  border-top: none;
-}
-.sub-actions .sp { flex: 1; }
-.sub-actions .act {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 4px 10px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  font-size: var(--font-micro);
-  color: var(--text-2);
-  cursor: pointer;
-}
-.sub-actions .act:hover { background: var(--bg-hover); color: var(--text-1); }
-.sub-actions .act.stop { color: var(--err); margin-left: auto; }
-.sub-actions .act.stop:hover { background: var(--err-soft); }
-.conclusion-pill {
-  margin-left: auto;
-  font-size: var(--font-micro);
-  color: var(--text-2);
-  background: var(--bg-side);
-  border: 1px solid var(--border);
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-
-/* 展开的子会话 */
+/* 展开的子会话:按需展开,不长期占用高度 */
 .sub-chat {
-  padding-top: 4px;
+  padding: 2px 0 6px;
   border-top: none;
 }
 .sub-chat-row {

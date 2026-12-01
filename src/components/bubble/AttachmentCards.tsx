@@ -20,13 +20,13 @@ function ImageAttachment({ meta }: { meta: AttachmentMeta }) {
   if (!url) return <div className="attach-card">加载图片…</div>;
   return (
     <>
-      <img
-        className="attach-thumb"
-        src={url}
-        alt={meta.name}
-        title={meta.name}
+      <button
+        type="button"
+        style={{ display: 'block', padding: 0, lineHeight: 0 }}
         onClick={() => setZoom(true)}
-      />
+      >
+        <img className="attach-thumb" src={url} alt={meta.name} title={meta.name} />
+      </button>
       {zoom && (
         <div className="draw-lightbox" onClick={() => setZoom(false)}>
           <img src={url} alt={meta.name} />

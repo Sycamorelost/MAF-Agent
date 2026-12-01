@@ -11,31 +11,173 @@
   inset: 0;
   display: flex;
   flex-direction: column;
-  background: var(--bg-app);
+  background: var(--bg-main);
   color: var(--text-1);
   font-family: var(--font);
   font-size: var(--font-body);
   user-select: none;
 }
 
-/* 自定义标题栏:左拖右关 */
+/* 自定义标题栏:下拉按钮 + 操作区。
+   不用 -webkit-app-region: drag —— 它会连带 Tauri 的双击最大化逻辑;
+   拖动由 App 里 pointerdown 调原生 startDragging 完成(跟手、零延迟)。 */
 .popout-cap {
   flex: 0 0 32px;
   height: 32px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 8px 0 12px;
+  gap: 6px;
+  padding: 0 6px 0 8px;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border);
-  -webkit-app-region: drag;
+  cursor: default;
   user-select: none;
 }
-.popout-title {
-  font-size: 11px;
+
+/* —— 下拉触发器(按钮) —— 无描边无高亮,纯标题栏一体化 */
+.popout-dropdown-trigger {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: #000;
+  font-size: 12px;       /* 比之前 11px 放大 10% */
   font-weight: 600;
-  color: var(--text-2);
-  letter-spacing: 0.5px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  -webkit-app-region: no-drag;
+  transition: background .12s, color .12s;
+}
+.popout-dropdown-trigger:hover { background: var(--bg-hover); color: var(--text-1); }
+.popout-dropdown-trigger:active { background: var(--bg-hover); }
+.popout-dropdown-trigger:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+  background: var(--bg-hover);
+}
+.popout-dropdown-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.popout-dropdown-arrow {
+  flex: 0 0 auto;
+  font-size: 9px;
+  color: var(--text-3);
+  line-height: 1;
+}
+
+/* —— 下拉浮层(挂在 popout-root 上,避免被 cap 裁切) —— */
+.popout-dropdown-menu {
+  overflow-y: auto;
+  /* 关键:禁止横向溢出。行是 width:100% 的块,任何内外边距叠加都只会在浮层内部
+     被裁,而不是把浮层撑宽后被窗口右边缘切掉(表现为右侧直角/空白条)。 */
+  overflow-x: hidden;
+  box-sizing: border-box;
+  /* 实色背景 + 轻模糊,在分层窗口 alpha 下仍保持清晰度 */
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(4px);
+  z-index: 1000;
+  -webkit-app-region: no-drag;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;         /* 水平 4px 由浮层统一给,行不再自带左右外边距 */
+  /* 不用 gap,用 row 的 margin-bottom 更可控 */
+}
+/* 浮层内滚动条(细 + 主题色) */
+.popout-dropdown-menu::-webkit-scrollbar { width: 5px; }
+.popout-dropdown-menu::-webkit-scrollbar-track { background: transparent; }
+.popout-dropdown-menu::-webkit-scrollbar-thumb {
+  background: var(--text-4);
+  border-radius: 3px;
+}
+.popout-dropdown-menu::-webkit-scrollbar-thumb:hover { background: var(--text-3); }
+.popout-dropdown-row {
+  flex: 0 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  padding: 5px 10px;     /* 比之前 6px 8px 更紧,视觉上消除空行 */
+  margin: 0 0 2px 0;     /* 左右不再留外边距:宽度 100% 时不会溢出浮层 */
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-1);
+  font-size: 12px;
+  line-height: 18px;
+  height: auto;
+  min-height: 24px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background .1s;
+}
+.popout-dropdown-row:hover { background: var(--bg-hover); }
+.popout-dropdown-row--active {
+  background: var(--bg-active);
+  color: var(--text-1);
+}
+.popout-dropdown-row--new {
+  color: var(--brand);
+  font-weight: 600;
+}
+.popout-dropdown-sep {
+  flex: 0 0 auto;
+  height: 1px;
+  margin: 2px 2px;   /* 浮层已有 4px 内边距,这里再留 2px 让分隔线不贴边 */
+  background: var(--border);
+}
+.popout-dropdown-empty {
+  padding: 8px;
+  text-align: center;
+  font-size: 10px;
+  color: var(--text-4);
+}
+
+.popout-cap-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  -webkit-app-region: no-drag;
+  flex: 0 0 auto;
+}
+.popout-pop {
+  width: 22px; height: 20px;
+  border: 1px solid transparent; background: transparent;
+  color: var(--text-3);
+  font-size: 12px; line-height: 1; border-radius: 4px;
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.popout-pop:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+  border-color: var(--border);
+}
+.popout-opacity {
+  width: 70px; height: 4px;
+  -webkit-appearance: none; appearance: none;
+  background: var(--border); border-radius: 2px; outline: none;
+  cursor: pointer;
+}
+.popout-opacity::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--text-1); cursor: pointer;
+  border: none;
 }
 .popout-x {
   -webkit-app-region: no-drag;
@@ -51,7 +193,7 @@
   transition: background .15s, color .15s;
 }
 .popout-x:hover {
-  background: var(--hover);
+  background: var(--bg-hover);
   color: var(--text-1);
 }
 

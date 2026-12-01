@@ -2,10 +2,8 @@ import { useCallback, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import Composer from '../../components/Composer';
 import AttachmentCenterPicker from '../../components/composer/AttachmentCenterPicker';
-import { agentIconComponent } from '../../components/icons';
 import * as ipc from '../../lib/ipc';
 import type {
-  AgentTemplate,
   AttachmentMeta,
   ReasoningCapability,
   SessionRow,
@@ -18,7 +16,6 @@ interface ChatComposerAreaProps {
   sessionId: string;
   session: SessionRow | undefined;
   current: { providerId: string; model: string } | null;
-  agent: AgentTemplate | null;
   compactTools: boolean;
   composerText: string;
   setComposerText: Dispatch<SetStateAction<string>>;
@@ -41,16 +38,14 @@ interface ChatComposerAreaProps {
   /** 用户主动发送:恢复「跟随到底部」 */
   onResumeFollow: () => void;
   onOpenModelSwitch: () => void;
-  onOpenAgentPicker: () => void;
   onSelectThinking: (sel: ThinkingSelection) => void;
 }
 
-/** 会话页输入区:输入框 + 工具条智能体指示 + 附件中心导入选择器。 */
+/** 会话页输入区:输入框 + 联网/思考控件 + 附件中心导入选择器。 */
 export function ChatComposerArea({
   sessionId,
   session,
   current,
-  agent,
   compactTools,
   composerText,
   setComposerText,
@@ -72,14 +67,13 @@ export function ChatComposerArea({
   setError,
   onResumeFollow,
   onOpenModelSwitch,
-  onOpenAgentPicker,
   onSelectThinking,
 }: ChatComposerAreaProps) {
   /** 从附件中心导入的选择器开关 */
   const [centerPickerOpen, setCenterPickerOpen] = useState(false);
   /**
-   * 小窗紧凑态只保留「附件 + 模型」:联网、思考强度、智能体选择不渲染,
-   * 对应默认值即联网关闭、思考关闭、智能体为空。
+   * 小窗紧凑态只保留「附件 + 模型」:联网、思考强度不渲染,
+   * 对应默认值即联网关闭、思考关闭。子代理由任务自动编排,输入区不再提供智能体按钮。
    */
   const showFullTools = !compactTools;
 
@@ -140,23 +134,7 @@ export function ChatComposerArea({
           ready: !!current,
           onOpen: onOpenModelSwitch,
         }}
-      >
-        {/* B2:当前 Agent 指示,点击切换/解绑;小窗紧凑态不展示 */}
-        {showFullTools && (
-          <button
-            type="button"
-            className="tool-chip agent-chip-btn"
-            title={agent ? `当前智能体:${agent.name}(点击切换)` : '点击选择智能体'}
-            onClick={onOpenAgentPicker}
-          >
-            {(() => {
-              const Icon = agentIconComponent(agent?.icon ?? 'bot');
-              return <Icon size={13} />;
-            })()}
-            {!compactTools && <span className="agent-chip-text">{agent?.name ?? '智能体'}</span>}
-          </button>
-        )}
-      </Composer>
+      />
       {centerPickerOpen && (
         <AttachmentCenterPicker
           sessionId={sessionId}

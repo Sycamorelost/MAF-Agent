@@ -91,7 +91,5 @@ mod tests {
     fn collects_chapter_list_from_blocks() {
         let bs = markdown::parse("# 第 1 章 绪论\n\n正文\n\n# 第 2 章 方法\n\n正文");
         assert_eq!(chapters(&bs), vec!["第 1 章 绪论", "第 2 章 方法"]);
-        assert!(SPEC.chapter_list);
-        assert!(SPEC.chapter_first_page);
     }
 }

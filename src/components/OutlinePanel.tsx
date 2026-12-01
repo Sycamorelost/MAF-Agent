@@ -27,7 +27,7 @@ function stripMd(md: string): string {
   return md
     .replace(/```[\s\S]*?```/g, '')
     .replace(/`[^`]*`/g, '')
-    .replace(/[#>*_~`!\[\]()|]/g, '')
+    .replace(/[#>*_~`![\]()|]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }

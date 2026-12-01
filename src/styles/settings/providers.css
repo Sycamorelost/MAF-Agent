@@ -11,7 +11,7 @@
 }
 .prov-card-h .arr { color: var(--text-3); transition: transform .15s; flex-shrink: 0; }
 .prov-card.open .prov-card-h .arr { transform: rotate(180deg); }
-.prov-card-h .nm { font-size: var(--font-caption); font-weight: 600; color: var(--text-1); }
+.prov-card-h .nm { font-size: var(--font-caption); font-weight: 600; color: var(--text-1); flex-shrink: 0; white-space: nowrap; }
 .prov-card-h .cnt { font-size: var(--font-micro); color: var(--text-3); flex-shrink: 0; }
 .prov-card-h .url {
   margin-left: auto; max-width: 42%; white-space: nowrap; overflow: hidden;
@@ -98,7 +98,7 @@
 .usage-bar-row[role="button"]:hover { background: var(--bg-hover); }
 .usage-bar-row.on { background: var(--bg-hover); }
 .usage-bar-row.on .nm { color: var(--brand); font-weight: 600; }
-.usage-table { width: 100%; border-collapse: collapse; font-size: var(--font-micro); }
+.usage-table { width: 100%; min-width: calc(760px * var(--ui-scale)); border-collapse: collapse; font-size: var(--font-micro); }
 .usage-table th, .usage-table td {
   padding: var(--space-2) var(--space-2); text-align: left;
   border-bottom: 1px solid var(--border); white-space: nowrap;
@@ -114,7 +114,9 @@
 /* 下钻提示 */
 .usage-drill {
   display: inline-flex; align-items: center; gap: var(--space-2);
+  min-width: 0; max-width: 100%;
   font-size: var(--font-micro); font-weight: 400; color: var(--text-3);
+  overflow-wrap: anywhere;
 }
 .usage-drill button {
   border: 1px solid var(--border); background: transparent; cursor: pointer;
@@ -156,8 +158,17 @@
 .seg > button {
   border: 0; background: transparent; padding: 0 var(--space-3); cursor: pointer;
   font-size: var(--font-caption); color: var(--text-3);
+  white-space: nowrap;
 }
 .seg > button.on { background: var(--bg-hover); color: var(--text-1); font-weight: 600; }
+/* 快捷时间(今天/昨天/近 N 天):窄窗口换行而不是被裁掉 */
+.usage-preset-seg { flex-wrap: wrap; max-width: 100%; }
+.usage-preset-seg > button { padding: var(--space-1) var(--space-2); }
+/* 导出结果/异常提示:长路径完整换行显示 */
+.usage-export-msg {
+  padding: var(--space-2) var(--pad-x);
+  overflow-wrap: anywhere;
+}
 
 .mcard-list { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
 .mcard-toolbar {

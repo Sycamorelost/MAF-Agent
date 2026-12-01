@@ -131,7 +131,7 @@ fn extract_plain_text(path: &Path) -> Result<String, String> {
 /// docx:读字节 → docx_rs 解析 → 拼接全部段落与表格文本。
 fn extract_docx(path: &Path) -> Result<String, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("读取 docx 失败: {e}"))?;
-    let doc = docx_rs::read_docx(&bytes).map_err(|e| format!("解析 docx 失败: {e}"))?;
+    let doc = crate::docx_guard::read(&bytes)?;
     let mut out = String::new();
     let mut capped = false;
     for child in &doc.document.children {

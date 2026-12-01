@@ -19,7 +19,7 @@ function SummarizeModelSection() {
   const [fullSettings, setFullSettings] = useState<ipc.AppSettings | null>(null);
 
   useEffect(() => {
-    ipc.getSettings().then((s) => {
+    void ipc.getSettings().then((s) => {
       setFullSettings(s);
       setProviderId(s.summarize_provider_id ?? '');
       setModel(s.summarize_model ?? '');

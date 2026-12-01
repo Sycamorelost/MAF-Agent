@@ -9,7 +9,7 @@
 use std::{
     fs,
     path::{Path, PathBuf},
-    sync::{Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock},
 };
 
 use rusqlite::Connection;
@@ -18,8 +18,8 @@ pub mod branches;
 pub mod compaction;
 pub mod events;
 pub mod messages;
-pub mod projects;
 pub mod project_archive;
+pub mod projects;
 pub mod schema;
 pub mod session_archive;
 pub mod session_tools;
@@ -29,7 +29,7 @@ pub mod tool_log;
 pub mod usage;
 
 /// 全局连接句柄(Mutex 串行化写;读多写少场景够用)。
-static DB: OnceLock<Mutex<Connection>> = OnceLock::new();
+static DB: OnceLock<Arc<Mutex<Connection>>> = OnceLock::new();
 
 /// V39/V40/V41/V42 迁移:按需工具加载状态 + 跨轮压缩摘要 + 会话/项目归档列。
 /// (合并成一次调用,避免迁移段膨胀)
@@ -87,7 +87,7 @@ pub fn init() -> Result<(), String> {
 
     schema::migrate(&conn).map_err(|e| format!("migrate failed: {e}"))?;
 
-    DB.set(Mutex::new(conn))
+    DB.set(Arc::new(Mutex::new(conn)))
         .map_err(|_| "db already initialized".to_string())?;
     log::info!("db initialized at {}", db_path.display());
     Ok(())
@@ -96,7 +96,37 @@ pub fn init() -> Result<(), String> {
 /// 获取全局连接。在 init 之后调用。
 pub fn conn() -> &'static Mutex<Connection> {
     DB.get()
+        .map(Arc::as_ref)
         .expect("db not initialized; call db::init() in setup")
+}
+
+/// 在阻塞线程池中持全局连接执行 SQLite 操作。
+///
+/// 闭包必须返回拥有型结果,不能返回借用连接的引用。异步热路径应使用本函数,
+/// 避免等待全局锁或执行慢查询时占住 tokio worker;闭包内不得再次获取全局锁。
+pub async fn with_conn_blocking<T, F>(f: F) -> Result<T, String>
+where
+    T: Send + 'static,
+    F: FnOnce(&Connection) -> Result<T, String> + Send + 'static,
+{
+    let db = DB
+        .get()
+        .cloned()
+        .ok_or_else(|| "db 尚未初始化".to_string())?;
+    with_shared_conn_blocking(db, f).await
+}
+
+async fn with_shared_conn_blocking<T, F>(db: Arc<Mutex<Connection>>, f: F) -> Result<T, String>
+where
+    T: Send + 'static,
+    F: FnOnce(&Connection) -> Result<T, String> + Send + 'static,
+{
+    tokio::task::spawn_blocking(move || {
+        let conn = db.lock().map_err(|e| e.to_string())?;
+        f(&conn)
+    })
+    .await
+    .map_err(|e| format!("DB 阻塞任务异常: {e}"))?
 }
 
 /// 数据库是否已初始化(供不依赖 DB 的纯逻辑提前判断,避免在测试/早期阶段 panic)。
@@ -176,6 +206,30 @@ fn prune_snapshots(db_path: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn blocking_conn_returns_owned_result_off_async_thread() {
+        let conn = Connection::open_in_memory().unwrap();
+        let db = Arc::new(Mutex::new(conn));
+        let async_thread = std::thread::current().id();
+        let value = with_shared_conn_blocking(db, move |conn| {
+            assert_ne!(std::thread::current().id(), async_thread);
+            conn.execute_batch("CREATE TABLE t(x); INSERT INTO t VALUES (7);")
+                .map_err(|e| e.to_string())?;
+            conn.query_row("SELECT x FROM t", [], |r| r.get::<_, i64>(0))
+                .map_err(|e| e.to_string())
+        })
+        .await
+        .unwrap();
+        assert_eq!(value, 7);
+    }
+
+    #[tokio::test]
+    async fn blocking_conn_propagates_closure_error() {
+        let db = Arc::new(Mutex::new(Connection::open_in_memory().unwrap()));
+        let result = with_shared_conn_blocking(db, |_| Err::<(), _>("预期错误".into())).await;
+        assert_eq!(result.unwrap_err(), "预期错误");
+    }
 
     #[test]
     fn data_dir_ends_with_data() {

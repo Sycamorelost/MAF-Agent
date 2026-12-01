@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 /// 传输方式:stdio(本地子进程)/ http(远端 Streamable HTTP)。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,11 +43,27 @@ pub struct McpServerConfig {
     /// 预置 server 超时分档更短、启动失败处理更激进;自定义 server 保守给足超时。
     #[serde(default)]
     pub is_preset: bool,
+    /// 单次工具调用超时(秒),默认 120;0 或缺省按 120。
+    #[serde(default = "default_tool_timeout_secs")]
+    pub timeout_secs: u64,
+}
+
+fn default_tool_timeout_secs() -> u64 {
+    120
 }
 
 impl McpServerConfig {
     pub fn is_http(&self) -> bool {
         matches!(self.transport, Transport::Http)
+    }
+
+    /// 单次工具调用超时:缺省/0 用 120s,上限 900s。
+    pub fn tool_timeout(&self) -> Duration {
+        Duration::from_secs(if self.timeout_secs == 0 {
+            120
+        } else {
+            self.timeout_secs.min(900)
+        })
     }
 }
 
@@ -104,6 +121,7 @@ pub fn preset_servers() -> Vec<McpServerConfig> {
             allowed_dirs: vec![],
             env: HashMap::new(),
             is_preset: true,
+            timeout_secs: 120,
         },
         McpServerConfig {
             name: "长期记忆".into(),
@@ -116,6 +134,7 @@ pub fn preset_servers() -> Vec<McpServerConfig> {
             allowed_dirs: vec![],
             env: HashMap::new(),
             is_preset: true,
+            timeout_secs: 120,
         },
         McpServerConfig {
             name: "顺序思考".into(),
@@ -131,6 +150,7 @@ pub fn preset_servers() -> Vec<McpServerConfig> {
             allowed_dirs: vec![],
             env: HashMap::new(),
             is_preset: true,
+            timeout_secs: 120,
         },
         // v5:联网搜索(默认 agent-search-mcp,零 Key、9 引擎并行、原生中文适配)。
         // 提供 free_search / free_search_advanced / free_extract / fetch_github_readme /
@@ -147,6 +167,7 @@ pub fn preset_servers() -> Vec<McpServerConfig> {
             allowed_dirs: vec![],
             env: HashMap::new(),
             is_preset: true,
+            timeout_secs: 120,
         },
     ]
 }
@@ -297,6 +318,7 @@ mod tests {
             allowed_dirs: dirs,
             env: HashMap::new(),
             is_preset: true,
+            timeout_secs: 120,
         }
     }
 

@@ -58,7 +58,7 @@ export function LongTermMemoryPanel() {
       setMsg(size > 0 ? `已清除长期记忆数据(${fmtBytes(size)})` : '长期记忆数据为空,无需清除');
       await load();
     } catch (e) {
-      setMsg(`清除失败: ${e}`);
+      setMsg(`清除失败: ${e instanceof Error ? e.message : String(e)}`);
     }
   };
 

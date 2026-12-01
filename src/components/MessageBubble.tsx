@@ -7,11 +7,11 @@ import type { MessageRow, SourceItem } from '../lib/ipc';
 import type { QuoteRef } from '../lib/quote';
 import { MemoMarkdown, CodeBlock } from './MemoMarkdown';
 import ReasoningBlock from './ReasoningBlock';
-import { ToolTrace, ToolTraceGroup } from './ToolTrace';
+import { AssistantTimeline } from './AssistantTimeline';
 import { AttachmentCards } from './bubble/AttachmentCards';
 import { OutputCards } from './bubble/OutputCards';
 import { SourceCards } from './bubble/SourceCards';
-import { groupTraceSegments, splitTraceSegments } from '../lib/toolTrace';
+import { useMessagesStore } from '../stores/messages';
 import { IconCheck, IconChevronDown, IconCopy, IconEdit, IconMore, IconPin, IconQuote, IconRefresh, IconSwap, IconTrash } from './icons';
 
 /** 记忆 6 个标准节(与后端 KNOWN_SECTIONS 严格一致)。 */
@@ -86,35 +86,6 @@ function longPreviewText(text: string): { shown: string; long: boolean } {
   return { shown: text.slice(0, cut), long: true };
 }
 
-/** 按字符预算截取渲染段:工具块本身已截断,按固定权重计;剩余正文段截到上限。 */
-function cutSegments(
-  segs: ReturnType<typeof groupTraceSegments>,
-  maxChars: number,
-): ReturnType<typeof groupTraceSegments> {
-  const out: ReturnType<typeof groupTraceSegments> = [];
-  let used = 0;
-  for (const s of segs) {
-    if (s.kind === 'traces') {
-      out.push(s);
-      used += 100;
-      if (used >= maxChars) break;
-      continue;
-    }
-    const remaining = maxChars - used;
-    if (remaining <= 0) break;
-    if (s.text.length <= remaining) {
-      out.push(s);
-      used += s.text.length;
-      continue;
-    }
-    const cut = s.text.slice(0, remaining);
-    const at = cut.lastIndexOf('\n');
-    out.push({ ...s, text: at > 0 ? cut.slice(0, at) : cut });
-    break;
-  }
-  return out;
-}
-
 /** P15:引用卡片 —— 追问/引用展示。>5 行自动折叠,点展开/收起。
  *  内容用 MemoMarkdown 渲染,LaTeX 公式/Markdown/代码块都能正确显示。 */
 function QuoteCard({ quote }: { quote: QuoteRef }) {
@@ -171,6 +142,9 @@ function MessageBubbleInner({
   /** P3:超长消息默认折叠,点击展开/收起 */
   const [expanded, setExpanded] = useState(false);
   const reasoning = !isUser ? (msg.reasoning ?? '') : '';
+  const historyStreaming = useMessagesStore((state) =>
+    sessionId ? state.streaming[sessionId] !== undefined : false,
+  );
 
   const closeMenus = () => { setPinOpen(false); setMoreOpen(false); };
 
@@ -187,18 +161,11 @@ function MessageBubbleInner({
   const hasActions =
     onQuote || onEditResend || onDelete || onRegenerate || onRetryModel || onPin;
 
-  // 工具块提到气泡外(对齐设计稿:思考块 / 工具行 / 子任务卡片与正文平级);相邻工具块成组折叠
-  const allSegments = useMemo(
-    () => (isUser ? [] : groupTraceSegments(splitTraceSegments(msg.content))),
-    [isUser, msg.content],
-  );
+  // 仅用于判断是否进入折叠预览态、展示"展开全文(N 字符)"按钮,
+  // AssistantTimeline 内部按完整 content 先识别 fence 再在 markdown 正文里截断,
+  // 避免先在原始字符串上切把 maf-tool fence 从中切断导致工具/子代理卡片丢失。
   const preview = useMemo(() => longPreviewText(msg.content), [msg.content]);
   const showFull = expanded || !preview.long;
-  const shownContent = showFull ? msg.content : preview.shown;
-  const segments = useMemo(
-    () => (showFull ? allSegments : cutSegments(allSegments, shownContent.length)),
-    [showFull, allSegments, shownContent],
-  );
 
   return (
     <div className={`msg ${isUser ? 'user' : 'assistant'}`}>
@@ -212,26 +179,19 @@ function MessageBubbleInner({
         <AttachmentCards attachments={msg.attachments} />
         {reasoning && <ReasoningBlock text={reasoning} />}
         {isUser
-          ? shownContent && (
+          ? preview.shown && (
               <div className="bubble">
                 {/* 用户输入按纯文本展示,不做 Markdown 渲染(引用/追问卡片仍走 Markdown) */}
-                <div className="bubble-plain">{shownContent}</div>
+                <div className="bubble-plain">{preview.shown}</div>
               </div>
             )
-          : segments.map((seg, i) =>
-              seg.kind === 'traces' ? (
-                seg.raws.length === 1 ? (
-                  <ToolTrace key={`t${i}`} raw={seg.raws[0]} />
-                ) : (
-                  <ToolTraceGroup key={`t${i}`} raws={seg.raws} />
-                )
-              ) : (
-                <div className="bubble" key={`m${i}`}>
-                  <div className="md">
-                    <MemoMarkdown content={seg.text} withCodeBlock />
-                  </div>
-                </div>
-              ),
+          : (
+              <AssistantTimeline
+                content={msg.content}
+                sessionId={sessionId}
+                live={!!sessionId && !!isLastAssistant && !historyStreaming}
+                maxChars={showFull ? undefined : LONG_PREVIEW_CHARS}
+              />
             )}
         {preview.long && (
           <button
@@ -326,7 +286,7 @@ function MessageBubbleInner({
                         </button>
                       )}
                       {onDelete && msg.id !== undefined && (
-                        <button type="button" className="danger" onClick={() => { closeMenus(); onDelete(msg.id!); }}>
+                        <button type="button" className="danger" onClick={() => { closeMenus(); onDelete(msg.id); }}>
                           <IconTrash size={13} /><span>删除</span>
                         </button>
                       )}

@@ -70,6 +70,22 @@ pub async fn chat_start_run(
     );
     // D6:工作区根下的 AGENTS.md / CLAUDE.md 自动注入 system 基线(零配置,无需用户设置)
     let mut messages = input.messages.clone();
+    let orchestration = crate::agents_prompts::orchestrator_prompt();
+    match messages.iter_mut().find(|m| m.role == "system") {
+        Some(sys) if !sys.content.contains("# 主代理编排协议") => {
+            sys.content.push_str("\n\n");
+            sys.content.push_str(orchestration);
+        }
+        Some(_) => {}
+        None => messages.insert(
+            0,
+            crate::provider::ChatMessage {
+                role: "system".into(),
+                content: orchestration.into(),
+                ..Default::default()
+            },
+        ),
+    }
     if let Some(rules) = crate::project_rules::inject(&mut messages, input.session_id.as_deref()) {
         // D7:留下「本轮注入了哪个约定文件」的痕迹
         super::super::event_log::record_rules(
@@ -78,6 +94,8 @@ pub async fn chat_start_run(
             rules.content.chars().count(),
         );
     }
+    // P1-E：Skills 仅注入索引，正文由 skill_load 按需读取；项目级覆盖全局。
+    crate::skills::inject(&mut messages, input.session_id.as_deref());
     // P1-8:项目共享上下文按请求实时构建 —— 先剥掉绑定时写入的旧快照,再拼当前项目 guard,
     // 这样编辑项目 shared_context 后,已绑定会话下一轮立即生效。
     if let Some(sid) = input.session_id.as_deref() {
@@ -153,6 +171,8 @@ pub async fn chat_start_run(
         phase: "preparing".into(),
     });
     let (_, cancel_rx) = cancel_state.register(&input.run_id);
+    // 初始完整请求边界：进程异常退出后由 chat_run_state 凭同一 run_id 恢复。
+    super::checkpoint::save(&input.run_id, input.session_id.as_deref(), &spec, &req);
 
     spawn_chat_with_failover(
         spec,

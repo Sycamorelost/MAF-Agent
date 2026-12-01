@@ -1,0 +1,80 @@
+/* ============ P0-A: 工具执行实时活动条 ============ */
+
+.tool-activity {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 4px 0;
+  font-size: var(--font-caption);
+  color: var(--text-2);
+  line-height: 1.4;
+}
+.tool-activity .ta-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand);
+  animation: ta-breath 1.4s ease-in-out infinite;
+}
+@keyframes ta-breath {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.tool-activity .ta-name {
+  flex: none;
+  font-weight: 500;
+}
+.tool-activity .ta-warn {
+  flex: none;
+  font-size: var(--font-micro);
+  color: var(--warn);
+}
+.tool-activity .ta-warn-err {
+  color: var(--err);
+}
+.tool-activity .ta-arg {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+  color: var(--text-3);
+}
+.tool-activity .ta-sp {
+  flex: 1 1 0;
+  min-width: 8px;
+}
+.tool-activity .ta-time {
+  flex: none;
+  font-size: var(--font-micro);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 实时输出最后一行:等宽、单行、超长省略 */
+.ta-out {
+  margin: 4px 0;
+  padding: 3px 8px;
+  max-height: 1.7em;
+  overflow: hidden;
+  white-space: pre;
+  text-overflow: ellipsis;
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+  line-height: 1.7;
+  color: var(--text-2);
+}

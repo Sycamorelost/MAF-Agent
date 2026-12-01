@@ -50,12 +50,12 @@ export default function MemPanel({ sessionId, width, narrow, onCollapse }: Props
 
   // 加载 + watcher + 事件订阅
   useEffect(() => {
-    load(sessionId);
-    loadVersions(sessionId);
-    startWatch(sessionId);
+    void load(sessionId);
+    void loadVersions(sessionId);
+    void startWatch(sessionId);
 
     let unlisten: (() => void) | null = null;
-    onMemoryChanged((p) => {
+    void onMemoryChanged((p) => {
       if (p.session_id !== sessionId) return;
       // 忽略本地写操作后极短时间内触发的事件(避免自己保存后误报外部变更)
       if (Date.now() - lastLocalWriteRef.current < 800) return;
@@ -64,17 +64,17 @@ export default function MemPanel({ sessionId, width, narrow, onCollapse }: Props
         setConflict(true);
         return;
       }
-      load(sessionId);
-      loadVersions(sessionId);
+      void load(sessionId);
+      void loadVersions(sessionId);
       setExternalBlink(true);
       window.setTimeout(() => setExternalBlink(false), 3000);
     }).then((f) => (unlisten = f));
 
     return () => {
-      stopWatch(sessionId);
+      void stopWatch(sessionId);
       unlisten?.();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [sessionId, load, loadVersions, startWatch, stopWatch]);
 
   // 非编辑态时 draft 随文件同步

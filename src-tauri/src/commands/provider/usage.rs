@@ -1,49 +1,89 @@
 //! 用量统计命令。
 
-use crate::db::usage::{self, UsageEntry, UsageGroup, UsageHour, UsageSummary};
+pub use crate::db::usage::SessionUsageStats;
+use crate::db::usage::{self, UsageEntry, UsageFilter, UsageGroup, UsageHour, UsageSummary};
 
 use super::pricing::{price_tokens_nano, pricing_for};
 
 // ---------- 用量统计 ----------
 
 /// 按维度聚合用量(dimension: model | provider | key | agent;days: 统计窗口天数)。
+///
+/// `from`/`to` 为秒级时间戳,优先于 days(`to` 为 None 表示至今);
+/// `hourFrom`/`hourTo` 为本地小时段(含端点,可跨零点),两者都传才生效。
 #[tauri::command]
-pub async fn usage_summary(dimension: String, days: u32) -> Result<UsageSummary, String> {
+pub async fn usage_summary(
+    dimension: String,
+    days: u32,
+    from: Option<i64>,
+    to: Option<i64>,
+    hour_from: Option<u32>,
+    hour_to: Option<u32>,
+) -> Result<UsageSummary, String> {
     let dim = match dimension.as_str() {
         "provider" | "key" | "agent" => dimension.as_str(),
         _ => "model",
     };
-    usage::summary(dim, days)
+    let filter = UsageFilter::new(days, from, to, hour_from, hour_to);
+    usage::summary_filtered(dim, &filter)
 }
 
 /// 最近请求明细(倒序,最多 500 条)。
 /// 时间窗口与维度下钻全部下沉 SQL:明细必须与上方图表同口径,
 /// 不允许"图表近 7 天、明细全历史"的错位。
+// 8 个参数即前端 command 契约(分页 + 时间窗口 + 维度下钻),签名不能收敛
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn usage_entries(
     limit: u32,
     days: u32,
     dimension: Option<String>,
     key: Option<String>,
+    from: Option<i64>,
+    to: Option<i64>,
+    hour_from: Option<u32>,
+    hour_to: Option<u32>,
 ) -> Result<Vec<UsageEntry>, String> {
     let dim = dimension.as_deref().map(|d| match d {
         "provider" | "key" | "agent" => d,
         _ => "model",
     });
-    usage::entries(limit, days, dim, key.as_deref())
+    let filter = UsageFilter::new(days, from, to, hour_from, hour_to);
+    usage::entries_filtered(limit, &filter, dim, key.as_deref())
 }
 
 /// 某 Provider 各槽位的健康度(成功 / 限流 / 失败 / token)。
 #[tauri::command]
-pub async fn usage_key_health(provider_id: String, days: u32) -> Result<Vec<UsageGroup>, String> {
+pub async fn usage_key_health(
+    provider_id: String,
+    days: u32,
+    from: Option<i64>,
+    to: Option<i64>,
+    hour_from: Option<u32>,
+    hour_to: Option<u32>,
+) -> Result<Vec<UsageGroup>, String> {
     crate::memory::validate_id(&provider_id)?;
-    usage::key_health(&provider_id, days)
+    let filter = UsageFilter::new(days, from, to, hour_from, hour_to);
+    usage::key_health_filtered(&provider_id, &filter)
 }
 
 /// 热力图数据:近 days 天内按「星期 × 小时」分桶的请求数 / Token 数。
 #[tauri::command]
-pub async fn usage_hourly(days: u32) -> Result<Vec<UsageHour>, String> {
-    usage::hourly(days)
+pub async fn usage_hourly(
+    days: u32,
+    from: Option<i64>,
+    to: Option<i64>,
+    hour_from: Option<u32>,
+    hour_to: Option<u32>,
+) -> Result<Vec<UsageHour>, String> {
+    usage::hourly_filtered(&UsageFilter::new(days, from, to, hour_from, hour_to))
+}
+
+/// 会话级用量统计(聊天页标题展示;只统计成功请求)。
+#[tauri::command]
+pub async fn session_usage_stats(session_id: String) -> Result<SessionUsageStats, String> {
+    crate::memory::validate_id(&session_id)?;
+    usage::session_stats(&session_id)
 }
 
 /// 复算报告的一行(按 provider × model 聚合,只读对比)。

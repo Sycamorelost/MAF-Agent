@@ -23,7 +23,7 @@ export function AgentsView() {
   const [variant, setVariant] = useState<VariantDraft | null>(null);
 
   useEffect(() => {
-    if (!loaded) load();
+    if (!loaded) void load();
   }, [loaded, load]);
 
   /** 可用模型列表(所有服务商已配置的模型并集)。 */
@@ -265,7 +265,7 @@ export function AgentsView() {
               await ipc.importAgentTemplate(text);
               setMsg('导入成功');
               window.setTimeout(() => setMsg(null), 2000);
-              load();
+              await load();
             } catch (err) {
               setMsg(`导入失败:${err instanceof Error ? err.message : String(err)}`);
             }

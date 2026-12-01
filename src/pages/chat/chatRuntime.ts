@@ -3,13 +3,15 @@
 //! 后端把每个 chunk 以 `chat:run { run_id, seq, chunk }` 广播,结束时发
 //! `chat:run_end { run_id, status }`;这里全局只监听一次,按 seq 去重后写入
 //! messages store,结束时统一落库。页面重挂只需继续读 store;
-//! 整页刷新则凭 sessionStorage 里的 run 元信息 + `chat_run_state` 重放。
+//! 整页刷新则凭 localStorage 里的 run 元信息 + `chat_run_state` 重放。
 
 import type { AgentTemplate, ReasoningCapability, SourceItem, StreamChunk } from '../../lib/ipc';
 import * as ipc from '../../lib/ipc';
 import { useMessagesStore } from '../../stores/messages';
 import { useDeliverablesStore } from '../../stores/deliverables';
 import { useChatRunsStore } from '../../stores/chatRuns';
+import { useToolActivityStore } from '../../stores/toolActivity';
+import { useSubagentsStore } from '../../stores/subagents';
 import { runningTask, useTasksStore } from '../../stores/tasks';
 import type { ThinkingSelection } from '../../stores/thinking';
 import { maybeAutoSummarize } from './memoryContext';
@@ -48,7 +50,7 @@ interface ActiveRun {
   endStatus: ipc.RunStatus | null;
 }
 
-/** 刷新恢复用的元信息(同一 webview 的 sessionStorage,不属于后端契约)。 */
+/** 刷新/进程重启恢复用的非敏感元信息(localStorage 只存 run 句柄与展示配置)。 */
 interface RunMeta {
   runId: string;
   model: string;
@@ -134,7 +136,7 @@ function cleanup(run: ActiveRun) {
 /** 只在落库成功后清掉落盘元信息:否则「生成结束→落库中刷新页面」会丢最后一段回复。 */
 function clearMeta(sessionId: string) {
   try {
-    sessionStorage.removeItem(META_PREFIX + sessionId);
+    localStorage.removeItem(META_PREFIX + sessionId);
   } catch {
     /* 存储不可用则忽略 */
   }
@@ -142,7 +144,7 @@ function clearMeta(sessionId: string) {
 
 function writeMeta(sessionId: string, meta: RunMeta) {
   try {
-    sessionStorage.setItem(META_PREFIX + sessionId, JSON.stringify(meta));
+    localStorage.setItem(META_PREFIX + sessionId, JSON.stringify(meta));
   } catch {
     /* 存不下就不支持刷新恢复 */
   }
@@ -150,7 +152,7 @@ function writeMeta(sessionId: string, meta: RunMeta) {
 
 function readMeta(sessionId: string): RunMeta | null {
   try {
-    const raw = sessionStorage.getItem(META_PREFIX + sessionId);
+    const raw = localStorage.getItem(META_PREFIX + sessionId);
     return raw ? (JSON.parse(raw) as RunMeta) : null;
   } catch {
     return null;
@@ -161,6 +163,7 @@ function readMeta(sessionId: string): RunMeta | null {
 async function finalize(run: ActiveRun, mode: 'done' | 'error' | 'cancelled') {
   if (runs.get(run.runId) !== run) return;
   cleanup(run);
+  useToolActivityStore.getState().clear(run.sessionId);
   const { sessionId } = run;
   const ms = useMessagesStore.getState();
   const { content, reasoning } = ms.endStreaming(sessionId, run.token);
@@ -181,7 +184,7 @@ async function finalize(run: ActiveRun, mode: 'done' | 'error' | 'cancelled') {
     }
   }
   if (mode === 'done' && !run.interrupted) {
-    maybeAutoSummarize(sessionId, run.providerId, run.model, run.agent?.memory_write ?? true);
+    void maybeAutoSummarize(sessionId, run.providerId, run.model, run.agent?.memory_write ?? true);
   }
   useChatRunsStore.getState().finish(sessionId, err);
   if (saved) clearMeta(sessionId);
@@ -192,6 +195,7 @@ async function finalize(run: ActiveRun, mode: 'done' | 'error' | 'cancelled') {
 /** 未真正发出请求就收尾(工具收集期间被停止 / run 已过期)。 */
 function abandon(run: ActiveRun) {
   cleanup(run);
+  useToolActivityStore.getState().clear(run.sessionId);
   clearMeta(run.sessionId);
   useMessagesStore.getState().endStreaming(run.sessionId, run.token);
   useChatRunsStore.getState().finish(run.sessionId);
@@ -227,6 +231,7 @@ export async function runChatStream(params: RunChatStreamParams): Promise<void> 
   const runId = crypto.randomUUID();
   // 清掉上一轮准备阶段的残留取消标记,避免误伤本次发送
   pendingCancels.delete(sessionId);
+  useSubagentsStore.getState().clear(sessionId);
   useChatRunsStore.getState().begin(sessionId, runId);
   const token = useMessagesStore.getState().startStreaming(sessionId);
   const sourcesJson =
@@ -284,6 +289,7 @@ export async function resumeChatRun(sessionId: string): Promise<void> {
   if (runBySession.has(sessionId)) return;
   const meta = readMeta(sessionId);
   if (!meta) return;
+  useSubagentsStore.getState().clear(sessionId);
   const token = useMessagesStore.getState().startStreaming(sessionId);
   const run: ActiveRun = {
     runId: meta.runId,

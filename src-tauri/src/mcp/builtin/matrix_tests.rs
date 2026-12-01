@@ -82,8 +82,11 @@ fn gui_tools_join_the_builtin_matrix() {
 fn builtin_approval_matrix_is_conservative() {
     for name in [
         "shell_exec",
+        "test_run",
+        "spawn_agents",
         "fs_write",
         "fs_edit",
+        "fs_edit_many",
         "fs_write_begin",
         "fs_write_chunk",
         "fs_write_finish",
@@ -104,7 +107,11 @@ fn builtin_approval_matrix_is_conservative() {
         "fs_read",
         "file_extract",
         "zip_list",
+        "code_map",
+        "code_search",
+        "skill_load",
         "web_fetch",
+        "agent_status",
     ] {
         assert!(!builtin_needs_approval(name), "`{name}` 为只读,不应打扰");
     }
@@ -133,6 +140,13 @@ fn outside_workspace_reads_require_approval() {
         &json!({ "pattern": "x", "path": outside.to_str().unwrap() }),
         None
     ));
+    for name in ["code_map", "code_search"] {
+        assert!(reads_outside_workspace(
+            name,
+            &json!({ "path": outside.to_str().unwrap(), "query": "main" }),
+            None
+        ));
+    }
     // 与文件无关的只读工具不参与该判定
     assert!(!reads_outside_workspace(
         "web_fetch",

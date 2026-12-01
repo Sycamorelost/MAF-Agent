@@ -9,7 +9,7 @@ use std::time::Instant;
 
 /// 流正常结束后落一条用量记录(含成本归因)。
 #[allow(clippy::too_many_arguments)]
-pub(super) fn record_success(
+pub(super) async fn record_success(
     request_id: &str,
     started: &Instant,
     spec: &ChatSpec,
@@ -23,7 +23,7 @@ pub(super) fn record_success(
     cached_toks: Option<u32>,
     first_token_ms: Option<i64>,
     stream_err: Option<&String>,
-) {
+) -> Option<i64> {
     // 成本(纳元):有定价但 token 不足无法拆分时记 unpriced,不写 0 元假账
     let cost_nano = attr
         .pricing
@@ -34,7 +34,7 @@ pub(super) fn record_success(
         (Some(p), None) => (Some(p.snapshot.clone()), Some("unpriced".into())),
         (None, _) => (None, Some("none".into())),
     };
-    usage::record(&UsageRecord {
+    let rec = UsageRecord {
         request_id: request_id.to_string(),
         session_id: attr.session_id.clone(),
         provider_id: cand.provider_id.clone(),
@@ -62,11 +62,15 @@ pub(super) fn record_success(
         cost_nano,
         pricing_snapshot,
         cost_source,
-    });
+    };
+    usage::record_async(rec).await;
+    cost_nano
 }
 
 /// 一次失败(含限流)尝试的记录。
-pub(super) fn record_failure(
+// 记录字段来自 failover 各层上下文(请求/候选/归属),拆分只在内部调用,签名保持现状
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn record_failure(
     request_id: &str,
     started: &Instant,
     spec: &ChatSpec,
@@ -77,7 +81,7 @@ pub(super) fn record_failure(
     attr: &Attribution,
     kind: &str,
 ) {
-    usage::record(&UsageRecord {
+    let rec = UsageRecord {
         request_id: request_id.to_string(),
         session_id: attr.session_id.clone(),
         provider_id: cand.provider_id.clone(),
@@ -98,5 +102,6 @@ pub(super) fn record_failure(
         agent_name: attr.agent_name.clone(),
         cost_source: Some("none".into()),
         ..Default::default()
-    });
+    };
+    usage::record_async(rec).await;
 }

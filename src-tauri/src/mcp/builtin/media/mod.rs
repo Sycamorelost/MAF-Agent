@@ -15,12 +15,13 @@ mod image_postprocess;
 mod image_provider;
 mod ocr;
 mod slides;
+mod slides_chrome;
+mod slides_ooxml;
 mod slides_parse;
 mod slides_preflight;
 mod slides_render;
 mod slides_templates;
 mod slides_theme;
-mod slides_chrome;
 mod slides_validate;
 
 pub(crate) fn handles(name: &str) -> bool {

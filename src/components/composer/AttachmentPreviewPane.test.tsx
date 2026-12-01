@@ -19,7 +19,7 @@ const entry = (meta: Partial<AttachmentEntry['meta']> = {}): AttachmentEntry =>
       extracted_text: null,
       ...meta,
     },
-  }) as AttachmentEntry;
+  });
 
 const render = (e: AttachmentEntry) =>
   renderToStaticMarkup(createElement(AttachmentPreviewPane, { entry: e }));

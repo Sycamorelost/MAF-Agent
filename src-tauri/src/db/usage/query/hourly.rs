@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::db;
 
-use super::since_secs;
+use super::{FILTER_SQL, UsageFilter};
 
 /// 热力图的一格:星期(0=周日) × 小时。
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -19,45 +19,39 @@ pub struct UsageHour {
 }
 
 /// 热力图数据:星期 × 小时的请求数 / Token 数(按本地时区分桶)。
-pub fn hourly_on(conn: &Connection, days: u32) -> rusqlite::Result<Vec<UsageHour>> {
-    let since = since_secs(days);
-    let mut stmt = conn.prepare(
-        "SELECT created_at, COALESCE(total_tokens, 0)
-         FROM usage_record WHERE created_at >= ?1",
-    )?;
+///
+/// 直接在 SQL 里按本地星期 / 小时分组,避免把窗口内全部行拉回 Rust 再分桶。
+pub fn hourly_on(conn: &Connection, filter: &UsageFilter) -> rusqlite::Result<Vec<UsageHour>> {
+    let (since, until, hour_from, hour_to) = filter.sql_params();
+    let sql = format!(
+        "SELECT CAST(strftime('%w', created_at,'unixepoch','localtime') AS INTEGER) AS dow,
+                CAST(strftime('%H', created_at,'unixepoch','localtime') AS INTEGER) AS hour,
+                COUNT(*), COALESCE(SUM(total_tokens),0)
+         FROM usage_record WHERE created_at >= ?1{FILTER_SQL}
+         GROUP BY 1,2 ORDER BY 1,2"
+    );
+    let mut stmt = conn.prepare(&sql)?;
     let rows = stmt
-        .query_map(params![since], |r| {
-            Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))
+        .query_map(params![since, until, hour_from, hour_to], |r| {
+            Ok(UsageHour {
+                dow: r.get(0)?,
+                hour: r.get(1)?,
+                requests: r.get(2)?,
+                tokens: r.get(3)?,
+            })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-
-    use chrono::{Datelike, TimeZone, Timelike};
-    let mut buckets: std::collections::HashMap<(i64, i64), (i64, i64)> =
-        std::collections::HashMap::new();
-    for (secs, tokens) in rows {
-        let Some(dt) = chrono::Local.timestamp_opt(secs, 0).single() else {
-            continue;
-        };
-        let key = (dt.weekday().num_days_from_sunday() as i64, dt.hour() as i64);
-        let e = buckets.entry(key).or_insert((0, 0));
-        e.0 += 1;
-        e.1 += tokens;
-    }
-    let mut out: Vec<UsageHour> = buckets
-        .into_iter()
-        .map(|((dow, hour), (requests, tokens))| UsageHour {
-            dow,
-            hour,
-            requests,
-            tokens,
-        })
-        .collect();
-    out.sort_by_key(|h| (h.dow, h.hour));
-    Ok(out)
+    Ok(rows)
 }
 
 /// 热力图数据(全局连接)。
+#[allow(dead_code)] // 旧签名保留
 pub fn hourly(days: u32) -> Result<Vec<UsageHour>, String> {
+    hourly_filtered(&UsageFilter::from_days(days))
+}
+
+/// 带筛选的热力图(全局连接)。
+pub fn hourly_filtered(filter: &UsageFilter) -> Result<Vec<UsageHour>, String> {
     let conn = db::conn().lock().unwrap_or_else(|e| e.into_inner());
-    hourly_on(&conn, days).map_err(|e| e.to_string())
+    hourly_on(&conn, filter).map_err(|e| e.to_string())
 }

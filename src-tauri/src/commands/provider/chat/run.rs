@@ -10,10 +10,21 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use futures::future::{AbortHandle, Abortable};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
 use crate::provider::StreamChunk;
+
+#[path = "run/coalesce.rs"]
+mod coalesce;
+#[path = "run/metrics.rs"]
+mod metrics;
+#[path = "run/state.rs"]
+pub(crate) mod state;
+use coalesce::CoalesceBuffer;
+use metrics::RunMetrics;
+pub use state::chat_run_state;
 
 /// 单个 chunk 事件名:payload `{ run_id, seq, chunk }`。
 pub const EVENT_CHUNK: &str = "chat:run";
@@ -46,6 +57,8 @@ pub struct SeqChunk {
 pub struct RunEntry {
     pub id: String,
     pub session_id: Option<String>,
+    /// 用户「停止生成」标记:同时供流式收尾与工具执行观察。
+    pub cancel: crate::cancel::CancelFlag,
     seq: AtomicU64,
     chunks: Mutex<VecDeque<SeqChunk>>,
     /// 已被丢弃的最旧序号;`after_seq < dropped_through` 表示重放不完整。
@@ -64,6 +77,7 @@ impl RunEntry {
         Self {
             id,
             session_id,
+            cancel: crate::cancel::CancelFlag::new(),
             seq: AtomicU64::new(0),
             chunks: Mutex::new(VecDeque::new()),
             dropped_through: AtomicU64::new(0),
@@ -140,37 +154,90 @@ struct RunEndEvent {
 /// 流式 chunk 发送端:写缓冲 + 广播事件。可跨任务克隆。
 #[derive(Clone)]
 pub struct RunSink {
-    app: AppHandle,
-    entry: Arc<RunEntry>,
+    inner: Arc<SinkShared>,
 }
 
-impl RunSink {
-    /// 缓冲并广播一个 chunk;`Done` / `Error` 会顺带收口 run。
-    /// 恒返回 `Ok`(保留调用方既有的 `is_err()` 判断形态)。
-    pub fn send(&self, chunk: StreamChunk) -> Result<(), String> {
-        let terminal = match &chunk {
-            StreamChunk::Done { .. } => Some(RunStatus::Done),
-            StreamChunk::Error { .. } => Some(RunStatus::Error),
-            _ => None,
-        };
-        let seq = self.entry.push(chunk.clone());
-        let _ = self.app.emit(
-            EVENT_CHUNK,
-            RunEvent {
-                run_id: self.entry.id.clone(),
-                seq,
-                chunk,
-            },
-        );
-        if let Some(status) = terminal {
-            self.finish(status);
+struct SinkShared {
+    app: AppHandle,
+    entry: Arc<RunEntry>,
+    /// 合并、定时器校正、entry.push 与 emit 均在同一临界区，避免克隆/定时器乱序。
+    state: Mutex<SinkState>,
+    metrics: Mutex<RunMetrics>,
+}
+
+#[derive(Default)]
+struct SinkState {
+    buffer: CoalesceBuffer,
+    timer: Option<FlushTimer>,
+    generation: u64,
+}
+
+struct FlushTimer {
+    generation: u64,
+    cancel: AbortHandle,
+}
+
+impl SinkShared {
+    fn emit_chunks(&self, chunks: Vec<StreamChunk>) {
+        for chunk in chunks {
+            lock_or_recover(&self.metrics).observe(&chunk);
+            let seq = self.entry.push(chunk.clone());
+            let _ = self.app.emit(
+                EVENT_CHUNK,
+                RunEvent {
+                    run_id: self.entry.id.clone(),
+                    seq,
+                    chunk,
+                },
+            );
         }
-        Ok(())
     }
 
-    /// 迁移到终态并广播 `chat:run_end`(重复调用无副作用)。
-    pub fn finish(&self, status: RunStatus) {
+    fn cancel_timer(state: &mut SinkState) {
+        if let Some(timer) = state.timer.take() {
+            timer.cancel.abort();
+        }
+    }
+
+    /// 每个批次至多一个 timer；提前 flush 会 abort，旧任务醒来也会被 generation 拒绝。
+    fn schedule_flush(self: &Arc<Self>, state: &mut SinkState, deadline: Instant) {
+        state.generation = state.generation.wrapping_add(1);
+        let generation = state.generation;
+        let (cancel, registration) = AbortHandle::new_pair();
+        state.timer = Some(FlushTimer { generation, cancel });
+        let weak = Arc::downgrade(self);
+        let delay = deadline.saturating_duration_since(Instant::now());
+        tauri::async_runtime::spawn(async move {
+            if Abortable::new(tokio::time::sleep(delay), registration)
+                .await
+                .is_err()
+            {
+                return;
+            }
+            if let Some(shared) = weak.upgrade() {
+                shared.flush_timer(generation);
+            }
+        });
+    }
+
+    fn flush_timer(self: &Arc<Self>, generation: u64) {
+        let mut state = lock_or_recover(&self.state);
+        if state.timer.as_ref().map(|t| t.generation) != Some(generation) {
+            return;
+        }
+        state.timer.take();
+        let chunks = state.buffer.flush_if_due(Instant::now());
+        // 极少数提前唤醒时保留原 deadline，不重置 40ms 窗口。
+        if let Some(deadline) = state.buffer.deadline() {
+            self.schedule_flush(&mut state, deadline);
+        }
+        self.emit_chunks(chunks);
+    }
+
+    fn finish_locked(&self, status: RunStatus) {
         if self.entry.finish_once(status) {
+            // 终态事件之前清理，保证收到 Done/Error/Cancelled 后不会被误续跑。
+            super::checkpoint::finish(&self.entry.id);
             let _ = self.app.emit(
                 EVENT_END,
                 RunEndEvent {
@@ -179,6 +246,95 @@ impl RunSink {
                 },
             );
         }
+    }
+}
+
+impl RunSink {
+    fn new(app: AppHandle, entry: Arc<RunEntry>) -> Self {
+        Self {
+            inner: Arc::new(SinkShared {
+                app,
+                metrics: Mutex::new(RunMetrics::new(entry.id.clone())),
+                entry,
+                state: Mutex::new(SinkState::default()),
+            }),
+        }
+    }
+
+    /// Delta / Reasoning / 同工具 ToolProgress 在 40ms 内合并，其余事件立即发送。
+    /// `Done` / `Error` 先 flush，再发送终态 chunk 和 `chat:run_end`。
+    pub fn send(&self, chunk: StreamChunk) -> Result<(), String> {
+        if matches!(&chunk, StreamChunk::Delta { content } | StreamChunk::Reasoning { content } if !content.is_empty())
+        {
+            lock_or_recover(&self.inner.metrics).first_token();
+        }
+        let terminal = match &chunk {
+            StreamChunk::Done { .. } => Some(RunStatus::Done),
+            StreamChunk::Error { .. } => Some(RunStatus::Error),
+            _ => None,
+        };
+        let mut state = lock_or_recover(&self.inner.state);
+        let old_deadline = state.buffer.deadline();
+        let update = state.buffer.push(chunk, Instant::now());
+        if old_deadline != update.flush_at {
+            SinkShared::cancel_timer(&mut state);
+        }
+        if let Some(deadline) = update.flush_at
+            && state.timer.is_none()
+        {
+            self.inner.schedule_flush(&mut state, deadline);
+        }
+        self.inner.emit_chunks(update.chunks);
+        if let Some(status) = terminal {
+            self.inner.finish_locked(status);
+        }
+        Ok(())
+    }
+
+    /// 当前 run id,供子代理任务树归属与整树预算使用。
+    pub fn run_id(&self) -> &str {
+        &self.inner.entry.id
+    }
+
+    /// 供工具执行/调度层观察用户是否已停止生成。
+    pub fn cancel_flag(&self) -> crate::cancel::CancelFlag {
+        self.inner.entry.cancel.clone()
+    }
+
+    /// 本 run 是否已被用户停止生成。
+    pub fn is_cancelled(&self) -> bool {
+        self.inner.entry.cancel.is_cancelled()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn snapshot_for_test(&self) -> Vec<StreamChunk> {
+        self.inner
+            .entry
+            .snapshot(0)
+            .0
+            .into_iter()
+            .map(|chunk| chunk.chunk)
+            .collect()
+    }
+
+    pub fn note_tool_round(&self) {
+        lock_or_recover(&self.inner.metrics).tool_round();
+    }
+
+    pub fn record_usage(&self, input: u64, output: u64, cost: Option<i64>, estimated: bool) {
+        lock_or_recover(&self.inner.metrics).usage(input, output, cost, estimated);
+    }
+
+    /// 取消/兜底收口同样先 flush 并取消 timer，保证 `chat:run_end` 是最后事件。
+    pub fn finish(&self, status: RunStatus) {
+        let mut state = lock_or_recover(&self.inner.state);
+        SinkShared::cancel_timer(&mut state);
+        let chunks = state.buffer.flush();
+        self.inner.emit_chunks(chunks);
+        self.inner.finish_locked(status);
+        let final_status = self.inner.entry.status();
+        lock_or_recover(&self.inner.metrics)
+            .finish(self.inner.entry.session_id.as_deref(), final_status);
     }
 }
 
@@ -214,7 +370,18 @@ impl ChatRunRegistry {
         }
         let entry = Arc::new(RunEntry::new(run_id.clone(), session_id));
         map.insert(run_id, entry.clone());
-        Ok(RunSink { app, entry })
+        Ok(RunSink::new(app, entry))
+    }
+
+    /// 标记某个 run 为已取消(前端停止生成时调用);返回是否命中。
+    pub fn cancel(&self, run_id: &str) -> bool {
+        match self.get(run_id) {
+            Some(entry) => {
+                entry.cancel.cancel();
+                true
+            }
+            None => false,
+        }
     }
 
     fn get(&self, run_id: &str) -> Option<Arc<RunEntry>> {
@@ -224,101 +391,6 @@ impl ChatRunRegistry {
     }
 }
 
-/// `chat_run_state` 的返回体。
-#[derive(Debug, Clone, Serialize)]
-pub struct RunStatePayload {
-    pub run_id: String,
-    pub status: RunStatus,
-    pub chunks: Vec<SeqChunk>,
-    pub truncated: bool,
-}
-
-/// 查询 run 状态与 `after_seq` 之后的 chunk(前端刷新/重挂时按序号重放)。
-#[tauri::command]
-pub fn chat_run_state(
-    state: tauri::State<'_, ChatRunRegistry>,
-    run_id: String,
-    after_seq: Option<u64>,
-) -> Result<RunStatePayload, String> {
-    let entry = state
-        .get(&run_id)
-        .ok_or_else(|| "run 不存在或已过期".to_string())?;
-    let (chunks, truncated) = entry.snapshot(after_seq.unwrap_or(0));
-    Ok(RunStatePayload {
-        run_id,
-        status: entry.status(),
-        chunks,
-        truncated,
-    })
-}
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn delta(text: &str) -> StreamChunk {
-        StreamChunk::Delta {
-            content: text.into(),
-        }
-    }
-
-    fn push_n(entry: &RunEntry, n: usize) {
-        for i in 0..n {
-            entry.push(delta(&format!("d{i}")));
-        }
-    }
-
-    #[test]
-    fn seq_starts_at_one_and_grows() {
-        let e = RunEntry::new("r".into(), None);
-        assert_eq!(e.push(delta("a")), 1);
-        assert_eq!(e.push(delta("b")), 2);
-        assert_eq!(e.push(delta("c")), 3);
-    }
-
-    #[test]
-    fn snapshot_returns_chunks_after_seq() {
-        let e = RunEntry::new("r".into(), None);
-        push_n(&e, 5);
-        let (chunks, truncated) = e.snapshot(2);
-        assert!(!truncated);
-        assert_eq!(chunks.len(), 3);
-        assert_eq!(chunks[0].seq, 3);
-        assert!(e.snapshot(5).0.is_empty());
-        assert_eq!(e.snapshot(0).0.len(), 5);
-    }
-
-    #[test]
-    fn ring_buffer_drops_oldest_and_flags_truncation() {
-        let e = RunEntry::new("r".into(), None);
-        push_n(&e, MAX_BUFFERED + 3);
-        let (chunks, truncated) = e.snapshot(0);
-        assert!(truncated, "丢弃过旧 chunk 必须标记 truncated");
-        assert_eq!(chunks.len(), MAX_BUFFERED);
-        assert_eq!(chunks[0].seq, 4);
-        // after_seq 已越过丢弃水位则不算截断
-        assert!(!e.snapshot(MAX_BUFFERED as u64).1);
-    }
-
-    #[test]
-    fn finish_is_idempotent_and_first_terminal_wins() {
-        let e = RunEntry::new("r".into(), None);
-        assert!(e.is_running());
-        assert!(e.finish_once(RunStatus::Cancelled));
-        assert!(!e.finish_once(RunStatus::Done));
-        assert_eq!(e.status(), RunStatus::Cancelled);
-        assert!(!e.is_running());
-        assert!(
-            lock_or_recover(&e.finished_at).is_some(),
-            "终态必须记录完成时间供惰性清理"
-        );
-    }
-
-    #[test]
-    fn running_entry_never_expires() {
-        let e = RunEntry::new("r".into(), None);
-        assert!(!e.expired(Duration::ZERO));
-        e.finish_once(RunStatus::Done);
-        assert!(e.expired(Duration::ZERO));
-    }
-}
+#[path = "run/tests.rs"]
+mod tests;

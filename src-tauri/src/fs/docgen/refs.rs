@@ -150,13 +150,13 @@ pub fn scan(blocks: &[Block], kind: HeadingNumbering) -> Scan {
                     register_numbered(&mut out, &mut seen, kind, marker, &mut seq, i);
                 }
             }
-            Block::Table { caption, .. } => {
-                if let Some(cap) = caption {
-                    let (clean, marker) = split_marker(cap);
-                    let kind = caption_kind_of(&clean, marker.as_deref());
-                    if let Some(kind) = kind {
-                        register_numbered(&mut out, &mut seen, kind, marker, &mut seq, i);
-                    }
+            Block::Table {
+                caption: Some(cap), ..
+            } => {
+                let (clean, marker) = split_marker(cap);
+                let kind = caption_kind_of(&clean, marker.as_deref());
+                if let Some(kind) = kind {
+                    register_numbered(&mut out, &mut seen, kind, marker, &mut seq, i);
                 }
             }
             Block::Image { alt, .. } => {
@@ -314,25 +314,26 @@ pub fn resolve_text(text: &str, scan: &Scan, line: usize, diags: &mut Vec<Diagno
     let mut out = String::with_capacity(text.len());
     let mut i = 0usize;
     while i < chars.len() {
-        if chars[i] == '[' && chars.get(i + 1) == Some(&'@') {
-            if let Some(end) = (i + 2..chars.len()).find(|&j| chars[j] == ']') {
-                let key: String = chars[i + 2..end].iter().collect();
-                let key = key.trim();
-                match scan.lookup(key) {
-                    Some(label) => out.push_str(&label.kind.render(label.number)),
-                    None => {
-                        diags.push(Diagnostic::new(
-                            Severity::Warning,
-                            "REF-UNKNOWN",
-                            format!("引用了不存在的标签 {key},已保留原文"),
-                            line,
-                        ));
-                        out.extend(&chars[i..=end]);
-                    }
+        if chars[i] == '['
+            && chars.get(i + 1) == Some(&'@')
+            && let Some(end) = (i + 2..chars.len()).find(|&j| chars[j] == ']')
+        {
+            let key: String = chars[i + 2..end].iter().collect();
+            let key = key.trim();
+            match scan.lookup(key) {
+                Some(label) => out.push_str(&label.kind.render(label.number)),
+                None => {
+                    diags.push(Diagnostic::new(
+                        Severity::Warning,
+                        "REF-UNKNOWN",
+                        format!("引用了不存在的标签 {key},已保留原文"),
+                        line,
+                    ));
+                    out.extend(&chars[i..=end]);
                 }
-                i = end + 1;
-                continue;
             }
+            i = end + 1;
+            continue;
         }
         out.push(chars[i]);
         i += 1;

@@ -72,7 +72,7 @@ pub fn write_media_tool_defs() -> Vec<ToolDef> {
                         "items": {
                             "type": "object",
                             "properties": {
-                                "title": { "type": "string", "description": "本页标题(短语,不超过 40 字符)" },
+                                "title": { "type": "string", "description": "本页标题(短语,不超过 80 字符,超限明确报错)" },
                                 "layout": {
                                     "type": "string",
                                     "enum": ["bullets", "two-col", "image-right", "table", "chart", "kpi", "diagram", "cards", "quote", "section", "closing"],
@@ -81,7 +81,7 @@ pub fn write_media_tool_defs() -> Vec<ToolDef> {
                                 "bullets": {
                                     "type": "array",
                                     "items": { "type": "string" },
-                                    "description": "本页要点,建议 4-6 条,最多 10 条,每条 20-40 字;「- 」前缀的行为二级要点"
+                                    "description": "本页要点,建议 4-6 条,最多 10 条;每条 20-40 字、硬上限 4000 字,超限报错,超容量自动无损续页;「- 」前缀的行为二级要点"
                                 },
                                 "chart": {
                                     "type": "object",

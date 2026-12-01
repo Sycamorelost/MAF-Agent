@@ -70,6 +70,8 @@ pub async fn fs_restore(id: String, session_id: Option<String>) -> Result<String
 }
 
 /// 导出 docx(正文支持 Markdown;可指定用途模板、目录与封面元信息)。
+// 8 个参数即前端 command 契约(模板/用途/目录/元信息各自独立),签名不能收敛
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn fs_export_docx(
     path: String,

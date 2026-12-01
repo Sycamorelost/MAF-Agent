@@ -1,7 +1,8 @@
 //! 用量统计 · 最近请求明细(从 UsageView 原样拆出,零行为变更)。
 
 import { Fragment, useState } from 'react';
-import type { UsageData } from '../useUsageData';
+import * as ipc from '../../../lib/ipc';
+import { toUsageFilter, type UsageData } from '../useUsageData';
 import { fmtClock, fmtCostNano, fmtNum, snapshotLines } from './format';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -24,24 +25,59 @@ const KIND_LABEL: Record<string, string> = {
 
 export function UsageEntries({ data }: { data: UsageData }) {
   const [openRow, setOpenRow] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
   const groups = data.summary?.groups ?? [];
   const drillLabel = data.drill ? groups.find((g) => g.key === data.drill)?.name ?? data.drill : null;
+
+  /** 导出当前筛选范围内的全部明细(后端不限条数,表头/列宽/数字格式已固化)。 */
+  const exportXlsx = async () => {
+    if (busy) return;
+    setBusy(true);
+    setMsg('');
+    try {
+      const day = new Date();
+      const stamp = `${day.getFullYear()}${String(day.getMonth() + 1).padStart(2, '0')}${String(day.getDate()).padStart(2, '0')}`;
+      const pick = await ipc.pickSavePath(
+        '导出用量明细(Excel)',
+        `usage-${stamp}.xlsx`,
+        'Excel 工作簿',
+        'xlsx',
+      );
+      if (!pick) return;
+      const res = await ipc.exportUsageEntriesXlsx({
+        days: data.days,
+        dimension: data.drill ? data.dim : undefined,
+        key: data.drill ?? undefined,
+        filter: toUsageFilter(data.range),
+        token: pick.token,
+        overwrite: pick.existed,
+      });
+      setMsg(`已导出 ${res.rows} 条:${res.path}`);
+    } catch (e) {
+      setMsg(`导出失败:${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="set-card">
       <div className="set-card-h">
         最近请求明细
+        <span className="sp" />
         {drillLabel && (
-          <>
-            <span className="sp" />
-            <span className="usage-drill">
-              已下钻:{drillLabel}
-              <button onClick={() => data.setDrill(null)}>清除</button>
-            </span>
-          </>
+          <span className="usage-drill">
+            已下钻:{drillLabel}
+            <button onClick={() => data.setDrill(null)}>清除</button>
+          </span>
         )}
+        <button className="btn-ghost btn-xs" disabled={busy} onClick={() => void exportXlsx()}>
+          {busy ? '导出中…' : '导出 Excel'}
+        </button>
       </div>
       <div className="set-card-b" style={{ padding: 0 }}>
+        {msg && <div className="set-hint usage-export-msg">{msg}</div>}
         <div className="usage-scroll">
           <table className="usage-table">
             <thead>

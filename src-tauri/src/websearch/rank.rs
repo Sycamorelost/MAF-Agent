@@ -88,6 +88,7 @@ impl SearchEngine for Zhipu {
                                 .and_then(|c| c.as_str())
                                 .unwrap_or("")
                                 .to_string(),
+                            summary: None,
                             published: item
                                 .get("publish_date")
                                 .and_then(|d| d.as_str())
@@ -107,7 +108,7 @@ impl SearchEngine for Zhipu {
 
 /// DeepSeek 官方 Search API(2026-10-17 开放,自家搜索引擎)。
 /// 文档:`POST {base}/v1/tools/search`,Bearer 鉴权(与 DeepSeek 对话 API 同 Key)。
-/// 计费:仅成功且有结果的请求计费(¥5/千次);失败/空结果不计费。限流 5 QPS。
+/// 独立请求仅成功且有结果时计费;失败/空结果不计费,具体价格以官方文档为准。
 pub struct DeepseekSearch {
     pub(crate) base_url: String,
     pub(crate) api_key: String,
@@ -130,7 +131,8 @@ impl SearchEngine for DeepseekSearch {
                 .post(&url)
                 .bearer_auth(&self.api_key)
                 .json(&serde_json::json!({
-                    "query": query,
+                    "query": query.clone(),
+                    "ori_question": query,
                     "count": max_results.clamp(1, 50),
                     // 不拉全文:控制延迟与上下文体积,snippet/summary 已够注入与展示
                     "need_content": false,
@@ -167,39 +169,90 @@ impl SearchEngine for DeepseekSearch {
 
         let v: serde_json::Value =
             serde_json::from_str(&body).map_err(|e| format!("DeepSeek 搜索响应解析失败: {e}"))?;
-        let mut out = Vec::new();
-        if let Some(arr) = v.get("results").and_then(|r| r.as_array()) {
-            for item in arr.iter().take(max_results as usize) {
-                let url = item
+        Ok(parse_deepseek_results(&v, max_results))
+    }
+}
+
+/// 按官方 rerank_score（主）与 authority（次）稳定排序；snippet 留给 UI，summary 留给模型。
+fn parse_deepseek_results(v: &serde_json::Value, max_results: u32) -> Vec<RawSearchResult> {
+    fn score(item: &serde_json::Value) -> f64 {
+        item.get("rerank_score")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(-1.0)
+    }
+    fn authority(item: &serde_json::Value) -> i64 {
+        item.get("authority").and_then(|v| v.as_i64()).unwrap_or(-1)
+    }
+    let Some(arr) = v.get("results").and_then(|r| r.as_array()) else {
+        return Vec::new();
+    };
+    let mut items: Vec<_> = arr
+        .iter()
+        .filter(|item| {
+            item.get("url")
+                .and_then(|u| u.as_str())
+                .is_some_and(|url| !url.trim().is_empty())
+        })
+        .collect();
+    items.sort_by(|a, b| {
+        score(b)
+            .total_cmp(&score(a))
+            .then_with(|| authority(b).cmp(&authority(a)))
+    });
+    items
+        .into_iter()
+        .take(max_results as usize)
+        .map(|item| {
+            let summary = item
+                .get("summary")
+                .and_then(|s| s.as_str())
+                .filter(|s| !s.trim().is_empty())
+                .map(str::to_string);
+            RawSearchResult {
+                title: item
+                    .get("title")
+                    .and_then(|t| t.as_str())
+                    .unwrap_or("(无标题)")
+                    .to_string(),
+                url: item
                     .get("url")
                     .and_then(|u| u.as_str())
                     .unwrap_or("")
-                    .to_string();
-                if url.is_empty() {
-                    continue;
-                }
-                out.push(RawSearchResult {
-                    title: item
-                        .get("title")
-                        .and_then(|t| t.as_str())
-                        .unwrap_or("(无标题)")
-                        .to_string(),
-                    url,
-                    // snippet(100-200 字,官方定位为 UI 展示)优先;为空时退化 summary
-                    snippet: item
-                        .get("snippet")
-                        .and_then(|c| c.as_str())
-                        .filter(|s| !s.is_empty())
-                        .or_else(|| item.get("summary").and_then(|c| c.as_str()))
-                        .unwrap_or("")
-                        .to_string(),
-                    published: item
-                        .get("date")
-                        .and_then(|d| d.as_str())
-                        .map(|s| s.to_string()),
-                });
+                    .to_string(),
+                snippet: item
+                    .get("snippet")
+                    .and_then(|s| s.as_str())
+                    .filter(|s| !s.trim().is_empty())
+                    .or(summary.as_deref())
+                    .unwrap_or("")
+                    .to_string(),
+                summary,
+                published: item
+                    .get("date")
+                    .and_then(|d| d.as_str())
+                    .map(|s| s.to_string()),
             }
-        }
-        Ok(out)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod deepseek_tests {
+    use super::*;
+
+    #[test]
+    fn ranks_results_and_keeps_display_and_model_summaries_separate() {
+        let value = serde_json::json!({"results": [
+            {"title":"低相关","url":"https://example.com/low","snippet":"短摘要","summary":"模型长摘要","rerank_score":0.8,"authority":4},
+            {"title":"高相关","url":"https://example.com/high","snippet":"UI 摘要","summary":"模型应读摘要","rerank_score":2.4,"authority":3},
+            {"title":"无摘要","url":"https://example.com/fallback","snippet":"回退摘要","rerank_score":1.0}
+        ]});
+        let out = parse_deepseek_results(&value, 3);
+        assert_eq!(out[0].title, "高相关");
+        assert_eq!(out[0].snippet, "UI 摘要");
+        assert_eq!(out[0].summary.as_deref(), Some("模型应读摘要"));
+        assert_eq!(out[1].title, "无摘要");
+        assert!(out[1].summary.is_none());
+        assert_eq!(out[2].title, "低相关");
     }
 }

@@ -39,10 +39,9 @@ impl OpenAiCompat {
             v["tool_call_id"] = json!(id);
         }
         // DeepSeek 思考模式:下一轮必须把 assistant 的 reasoning_content 原样带回
-        if with_reasoning {
-            if let Some(rc) = m.reasoning_content.as_deref().filter(|s| !s.is_empty()) {
-                v["reasoning_content"] = json!(rc);
-            }
+        if with_reasoning && let Some(rc) = m.reasoning_content.as_deref().filter(|s| !s.is_empty())
+        {
+            v["reasoning_content"] = json!(rc);
         }
         v
     }

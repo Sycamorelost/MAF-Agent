@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMessagesStore } from '../stores/messages';
-import { MemoMarkdown } from './MemoMarkdown';
 import ReasoningBlock from './ReasoningBlock';
-import { ToolTrace, ToolTraceGroup } from './ToolTrace';
-import { groupTraceSegments, splitTraceSegments } from '../lib/toolTrace';
+import ToolActivityBar from './ToolActivityBar';
+import { AssistantTimeline } from './AssistantTimeline';
 
 /** 占位阶段 → 展示文案(P0-2/P1-4:发送后各耗时阶段都有明确指示,不再「空窗」) */
 const PHASE_LABELS: Record<string, string> = {
@@ -78,8 +77,7 @@ export default function StreamingBubble({
 
   if (!streaming) return null;
 
-  const segments = text ? groupTraceSegments(splitTraceSegments(text)) : [];
-  const lastTextIdx = segments.reduce((acc, s, i) => (s.kind === 'text' ? i : acc), -1);
+  const hasContent = Boolean(text?.trim());
 
   return (
     <div className="msg assistant" ref={rootRef}>
@@ -92,7 +90,8 @@ export default function StreamingBubble({
             streaming
           />
         )}
-        {segments.length === 0 && (
+        <ToolActivityBar sessionId={sessionId} />
+        {!hasContent && (
           <div className="bubble">
             <div className="md">
               {/* 即时响应:正文与思考都还没到时,先给「正在思考」动态提示(准备阶段/模型首字延迟) */}
@@ -100,22 +99,7 @@ export default function StreamingBubble({
             </div>
           </div>
         )}
-        {segments.map((seg, i) =>
-          seg.kind === 'traces' ? (
-            seg.raws.length === 1 ? (
-              <ToolTrace key={`t${i}`} raw={seg.raws[0]} />
-            ) : (
-              <ToolTraceGroup key={`t${i}`} raws={seg.raws} />
-            )
-          ) : (
-            <div className="bubble" key={`m${i}`}>
-              <div className="md">
-                <MemoMarkdown content={seg.text} withCodeBlock streaming />
-                {i === lastTextIdx && <span className="stream-cursor" aria-hidden="true" />}
-              </div>
-            </div>
-          ),
-        )}
+        <AssistantTimeline content={text ?? ''} sessionId={sessionId} live streaming />
         <div className="msg-meta">{modelId && <span>{modelId}</span>}</div>
       </div>
     </div>

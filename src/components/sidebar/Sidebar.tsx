@@ -189,7 +189,7 @@ export default function Sidebar() {
     try {
       const doc = await ipc.notesSave(null, '', [], '');
       setNotes(await ipc.notesList().catch(() => []));
-      nav(`/knowledge?id=${doc.id}`);
+      void nav(`/knowledge?id=${doc.id}`);
     } catch (e) {
       showToast(`新建笔记失败:${String(e)}`);
     }
@@ -204,7 +204,7 @@ export default function Sidebar() {
         })}`;
         const id = await sessionsStore.create(title, '', null);
         if (projectId) await sessionsStore.setProject(id, projectId);
-        nav(sessionPath(id));
+        void nav(sessionPath(id));
       } catch { /* ignore */ }
     },
     [sessionsStore, nav],
@@ -298,7 +298,7 @@ export default function Sidebar() {
     const id = pendingDel.id;
     setPendingDel(null);
     void sessionsStore.remove(id);
-    if (id === activeId) nav('/');
+    if (id === activeId) void nav('/');
   };
   const confirmDeleteProject = () => {
     if (!pendingProjectDel) return;

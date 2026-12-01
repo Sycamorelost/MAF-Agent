@@ -74,6 +74,7 @@ const ALLOWED_HREF_PROTOCOLS = ['http', 'https', 'mailto'];
  */
 function safeHref(raw: string): string | null {
   // 判定协议前先去掉控制字符与首尾空白,避免 `java\tscript:` 这类绕过
+  // eslint-disable-next-line no-control-regex -- 需要清洗控制字符才能正确判定协议
   const probe = raw.replace(/[\u0000-\u001f\u007f]/g, '').trim();
   if (!probe) return null;
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(probe);
@@ -125,6 +126,7 @@ export function inlineMd(line: string): string {
       // 白名单外协议(如 javascript:/data:)降级为纯文本,不生成可点击链接
       return safe ? `<a href="${safe}">${text}</a>` : `<span>${text}</span>`;
     })
+    // eslint-disable-next-line no-control-regex -- 占位符用 \u0000 包裹,需要匹配控制字符还原
     .replace(/\u0000M(\d+)\u0000/g, (_m, idx: string) => maths[Number(idx)] ?? '');
 }
 

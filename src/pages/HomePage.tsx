@@ -9,10 +9,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import Composer from '../components/Composer';
 import Toast from '../components/Toast';
-import AgentPickerDialog from '../components/AgentPickerDialog';
-import {
-  agentIconComponent,
-} from '../components/icons';
 import { useSessionsStore } from '../stores/sessions';
 import { useProvidersStore } from '../stores/providers';
 import { useAgentsStore } from '../stores/agents';
@@ -25,7 +21,7 @@ import type { AttachmentMeta } from '../lib/ipc';
 import type { SkippedFile } from '../lib/attachmentDrop';
 
 /** 首页默认提示语(用户可在设置 · 主题与字体大小 · 首页中自定义)。 */
-export const DEFAULT_HOME_PROMPT = 'myAgent | 向更美好的生活出发！';
+export const DEFAULT_HOME_PROMPT = 'Question For Truth';
 
 /** 首页选中的待上传附件:文件本体 + 占位元数据(真正落盘要等会话创建后) */
 interface PendingFile {
@@ -48,11 +44,9 @@ export default function HomePage() {
   const create = useSessionsStore((s) => s.create);
   const setWebSearch = useSessionsStore((s) => s.setWebSearch);
   const current = useProvidersStore((s) => s.current);
-  const { templates, loaded, load } = useAgentsStore();
+  const { loaded, load } = useAgentsStore();
   const setThinking = useThinkingStore((s) => s.set);
   const [text, setText] = useState('');
-  const [agentId, setAgentId] = useState<string | null>(null);
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [pending, setPending] = useState<PendingFile[]>([]);
   const [webOn, setWebOn] = useState(false);
@@ -103,7 +97,6 @@ export default function HomePage() {
     };
   }, [current?.providerId, current?.model]);
 
-  const agent = templates.find((t) => t.agent_id === agentId) ?? null;
   const attachments = useMemo(() => pending.map((p) => p.meta), [pending]);
 
   const pickFiles = (files: File[], notice?: string, rejected?: SkippedFile[]) => {
@@ -159,7 +152,8 @@ export default function HomePage() {
       const title = v ? (v.length > 24 ? `${v.slice(0, 24)}…` : v) : pending[0]?.meta.name || '新对话';
       // 统一为 provider/model 格式,便于按会话回填模型
       const modelId = current ? `${current.providerId}/${current.model}` : '';
-      const id = await create(title, modelId, agentId);
+      // 子代理由任务自动编排,新建会话不再绑定智能体模板
+      const id = await create(title, modelId, null);
 
       // 会话级偏好:联网开关 / 思考档位(在跳转前写入,对话页直接沿用)
       if (webOn) {
@@ -200,7 +194,7 @@ export default function HomePage() {
       if (v) sessionStorage.setItem('metaagent.draft', v);
       setText('');
       setPending([]);
-      nav(sessionPath(id));
+      void nav(sessionPath(id));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -234,18 +228,6 @@ export default function HomePage() {
             : null
         }
       >
-        <button
-          type="button"
-          className="tool-chip agent-chip-btn"
-          title={agent ? `当前智能体:${agent.name}(点击切换)` : '点击选择智能体'}
-          onClick={() => setPickerOpen(true)}
-        >
-          {(() => {
-            const Icon = agentIconComponent(agent?.icon ?? 'bot');
-            return <Icon size={13} />;
-          })()}
-          <span className="agent-chip-text">{agent?.name ?? '智能体'}</span>
-        </button>
       </Composer>
 
       {error && (
@@ -254,16 +236,6 @@ export default function HomePage() {
         </div>
       )}
 
-      {pickerOpen && (
-        <AgentPickerDialog
-          currentAgentId={agentId}
-          onSelect={(id) => {
-            setAgentId(id);
-            setPickerOpen(false);
-          }}
-          onClose={() => setPickerOpen(false)}
-        />
-      )}
       <Toast text={toast} onClose={hideToast} />
     </div>
   );

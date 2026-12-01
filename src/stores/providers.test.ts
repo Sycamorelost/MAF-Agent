@@ -73,11 +73,11 @@ describe('providers store', () => {
   });
 
   it('setKey / removeKey 更新 hasKey', async () => {
-    vi.mocked(ipc.saveApiKey).mockResolvedValueOnce(undefined as never);
+    vi.mocked(ipc.saveApiKey).mockResolvedValueOnce(undefined);
     await useProvidersStore.getState().setKey('p1', 'sk-x');
     expect(useProvidersStore.getState().hasKey['p1']).toBe(true);
 
-    vi.mocked(ipc.deleteApiKey).mockResolvedValueOnce(undefined as never);
+    vi.mocked(ipc.deleteApiKey).mockResolvedValueOnce(undefined);
     await useProvidersStore.getState().removeKey('p1');
     expect(useProvidersStore.getState().hasKey['p1']).toBe(false);
   });
@@ -89,7 +89,7 @@ describe('providers store', () => {
 
   it('deleteTemplate:删除当前选中的 provider 时先清空 current', async () => {
     useProvidersStore.setState({ current: { providerId: 'p1', model: 'a' } });
-    vi.mocked(ipc.deleteProviderTemplate).mockResolvedValueOnce(undefined as never);
+    vi.mocked(ipc.deleteProviderTemplate).mockResolvedValueOnce(undefined);
     vi.mocked(ipc.listProviderTemplates).mockResolvedValueOnce([]);
     vi.mocked(ipc.listStoredProviderIds).mockResolvedValueOnce([]);
     await useProvidersStore.getState().deleteTemplate('p1');
@@ -101,7 +101,7 @@ describe('providers store', () => {
     useProvidersStore.setState({
       modelConfig: { p1: { a: { ...ipc.EMPTY_MODEL_OVERRIDE, temperature: 0.5 } } },
     });
-    vi.mocked(ipc.saveProviderModelConfig).mockResolvedValueOnce(undefined as never);
+    vi.mocked(ipc.saveProviderModelConfig).mockResolvedValueOnce(undefined);
     vi.mocked(ipc.listProviderTemplates).mockResolvedValueOnce([TPL('p1', ['a'])]);
     vi.mocked(ipc.listStoredProviderIds).mockResolvedValueOnce([]);
     await useProvidersStore.getState().updateModelOverride('p1', 'a', { top_p: 0.9 });
@@ -113,7 +113,7 @@ describe('providers store', () => {
   });
 
   it('updateModelOverride:无既有覆盖时基于 EMPTY_MODEL_OVERRIDE', async () => {
-    vi.mocked(ipc.saveProviderModelConfig).mockResolvedValueOnce(undefined as never);
+    vi.mocked(ipc.saveProviderModelConfig).mockResolvedValueOnce(undefined);
     vi.mocked(ipc.listProviderTemplates).mockResolvedValueOnce([]);
     vi.mocked(ipc.listStoredProviderIds).mockResolvedValueOnce([]);
     await useProvidersStore.getState().updateModelOverride('p9', 'm9', { enabled: false });

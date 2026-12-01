@@ -1,14 +1,11 @@
 import MemoryHandoffDialog from '../../components/MemoryHandoffDialog';
 import ModelSwitchDialog from '../../components/ModelSwitchDialog';
-import AgentPickerDialog from '../../components/AgentPickerDialog';
 import Toast from '../../components/Toast';
 import type { BubbleMessage } from '../../components/MessageBubble';
 import type { MemoryStrategy } from '../../lib/ipc';
 import type { SwitchBanner } from './useModelHandoff';
 
 interface ChatDialogsProps {
-  sessionId: string;
-  sessionAgentId: string | null;
   memoryBody: string;
   modelSwitchOpen: boolean;
   onCloseModelSwitch: () => void;
@@ -17,9 +14,6 @@ interface ChatDialogsProps {
   retryTarget: BubbleMessage | null;
   onCloseRetryModel: () => void;
   onPickRetryModel: (providerId: string, model: string) => void;
-  agentPickerOpen: boolean;
-  onCloseAgentPicker: () => void;
-  onSelectAgent: (agentId: string | null) => Promise<void>;
   handoff: { from: string; to: string } | null;
   handoffDefaultStrategy: MemoryStrategy;
   onHandoffConfirm: (strategy: MemoryStrategy) => void;
@@ -31,10 +25,8 @@ interface ChatDialogsProps {
   onCloseToast: () => void;
 }
 
-/** 会话页弹窗集合:模型切换 / 换模型重试 / 智能体选择 / 记忆交接 / 注入内容预览 / 轻提示。 */
+/** 会话页弹窗集合:模型切换 / 换模型重试 / 记忆交接 / 注入内容预览 / 轻提示。 */
 export function ChatDialogs({
-  sessionId,
-  sessionAgentId,
   memoryBody,
   modelSwitchOpen,
   onCloseModelSwitch,
@@ -42,9 +34,6 @@ export function ChatDialogs({
   retryTarget,
   onCloseRetryModel,
   onPickRetryModel,
-  agentPickerOpen,
-  onCloseAgentPicker,
-  onSelectAgent,
   handoff,
   handoffDefaultStrategy,
   onHandoffConfirm,
@@ -64,15 +53,6 @@ export function ChatDialogs({
       {/* F5:换模型重试(取消无副作用) */}
       {retryTarget && (
         <ModelSwitchDialog onClose={onCloseRetryModel} onPick={onPickRetryModel} />
-      )}
-
-      {agentPickerOpen && (
-        <AgentPickerDialog
-          currentAgentId={sessionAgentId}
-          sessionId={sessionId}
-          onSelect={onSelectAgent}
-          onClose={onCloseAgentPicker}
-        />
       )}
 
       {handoff && (

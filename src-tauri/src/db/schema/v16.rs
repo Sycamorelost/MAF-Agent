@@ -60,6 +60,10 @@ pub(super) const MIGRATION_V17_INDEX: &str =
 pub(super) const MIGRATION_V18_INDEX: &str =
     "CREATE INDEX IF NOT EXISTS idx_usage_agent_time ON usage_record(agent_id, created_at);";
 
+/// V43:会话级用量统计按 session_id 过滤,补复合索引避免聊天页每次刷新全表扫描。
+pub(super) const MIGRATION_V43_INDEX: &str =
+    "CREATE INDEX IF NOT EXISTS idx_usage_session ON usage_record(session_id, created_at);";
+
 /// V19(harness 任务清单):每会话一份 todo,模型整表替换式写入,UI 实时展示。
 pub(super) const MIGRATION_V19_TODOS: &str = r#"
 CREATE TABLE IF NOT EXISTS todos (

@@ -1,0 +1,11 @@
+dist/
+dist-ssr/
+coverage/
+node_modules/
+src-tauri/
+outputs/
+test-results/
+playwright-report/
+pnpm-lock.yaml
+*.min.css
+*.min.js

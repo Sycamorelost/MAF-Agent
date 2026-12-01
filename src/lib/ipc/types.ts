@@ -174,10 +174,42 @@ export interface ProviderTemplate {
   openai_compat: boolean;
 }
 
+export interface SubagentReceipt {
+  status: 'completed' | 'partial' | 'failed';
+  summary: string;
+  files: string[];
+  artifacts: string[];
+  issues: string[];
+  tests: string | null;
+}
+
+export interface SubagentEvent {
+  task_id: string;
+  parent_id: string | null;
+  role: 'explorer' | 'worker' | 'reviewer';
+  title: string;
+  status: 'queued' | 'running' | 'waiting' | 'completed' | 'partial' | 'failed' | 'cancelled';
+  depth: number;
+  current_action: string | null;
+  elapsed_ms: number;
+  receipt: SubagentReceipt | null;
+}
+
 export type StreamChunk =
   | { type: 'delta'; content: string }
   | { type: 'reasoning'; content: string }
   | { type: 'phase'; phase: string }
+  | {
+      type: 'tool_call_started';
+      tool_call_id: string;
+      tool_name: string;
+      server_name: string;
+      /** 实际执行参数 JSON 摘要(旧版本后端无此字段) */
+      arguments?: string | null;
+    }
+  | { type: 'tool_progress'; tool_call_id: string; chunk: string }
+  | { type: 'heartbeat'; phase: string; elapsed_ms: number }
+  | { type: 'subagent'; event: SubagentEvent }
   | {
       type: 'tool_call_result';
       tool_call_id: string;

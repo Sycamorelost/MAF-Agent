@@ -40,16 +40,29 @@ pub(super) fn theme_of(name: &str) -> ppt_rs::generator::PresentationTheme {
 
 /// 表格页:等宽列,首行表头;位置落在标题下方。
 pub(super) fn table_of(t: &SlideTable) -> ppt_rs::generator::Table {
+    use ppt_rs::generator::{TableCell, TableRow};
     let cols = t.header.len().max(1);
     let width = token::TABLE_W_EMU / cols as u32;
     let mut builder = ppt_rs::generator::TableBuilder::new(vec![width; cols]);
+    let count = t.rows.len() + usize::from(!t.header.is_empty());
+    let available = (token::CONTENT_BOTTOM_IN * 914_400.0) as u32 - token::TABLE_Y_EMU;
+    let row_h = (available / count.max(1) as u32).min(400_000);
+    let add = |cells: Vec<&str>| {
+        TableRow::new(
+            cells
+                .into_iter()
+                .map(|text| TableCell::new(text).font_size(token::BODY_TABLE_PT))
+                .collect(),
+        )
+        .with_height(row_h)
+    };
     if !t.header.is_empty() {
-        builder = builder.add_simple_row(t.header.iter().map(String::as_str).collect());
+        builder = builder.add_row(add(t.header.iter().map(String::as_str).collect()));
     }
     for row in &t.rows {
         let mut cells: Vec<&str> = row.iter().map(String::as_str).collect();
         cells.resize(cols, "");
-        builder = builder.add_simple_row(cells);
+        builder = builder.add_row(add(cells));
     }
     builder
         .position(token::TABLE_X_EMU, token::TABLE_Y_EMU)
@@ -148,7 +161,7 @@ pub(super) fn kpi_shapes(kpis: &[Kpi], accent: &str) -> Vec<ppt_rs::generator::S
                     inches(x + token::KPI_PAD_IN),
                     inches(y + 1.55),
                     inches(card_w - 2.0 * token::KPI_PAD_IN),
-                    inches(0.55),
+                    inches(0.75),
                 )
                 .with_text(&k.label),
             );
@@ -158,15 +171,18 @@ pub(super) fn kpi_shapes(kpis: &[Kpi], accent: &str) -> Vec<ppt_rs::generator::S
 }
 
 /// 卡片网格:2 列 × 最多 2 行,半透明底色 + 标题/正文。
-pub(super) fn cards_shapes(cards: &[super::slides::Card], accent: &str) -> Vec<ppt_rs::generator::Shape> {
+pub(super) fn cards_shapes(
+    cards: &[super::slides::Card],
+    accent: &str,
+) -> Vec<ppt_rs::generator::Shape> {
     use ppt_rs::generator::{Shape, ShapeFill, ShapeType};
     use ppt_rs::prelude::inches;
 
     let n = cards.len().clamp(1, 4);
     let gap = token::KPI_GAP_IN;
     let card_w = (token::CONTENT_W_IN - gap) / 2.0;
-    let card_h = token::KPI_CARD_H_IN + 0.35;
-    let top = token::KPI_TOP_IN;
+    let card_h = 2.0;
+    let top = token::CONTENT_TOP_IN;
     let mut shapes = Vec::new();
     for (i, c) in cards.iter().take(n).enumerate() {
         let col = i % 2;

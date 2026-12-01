@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { invoke } from '@tauri-apps/api/core';
 import { useProvidersStore } from '../stores/providers';
 import { useSessionsStore } from '../stores/sessions';
 import { useUiStore } from '../stores/ui';
@@ -63,7 +64,7 @@ export default function Titlebar() {
     // 统一为 provider/model 格式,便于按会话回填模型
     const modelId = current ? `${current.providerId}/${current.model}` : '';
     const id = await create(title, modelId, agentId);
-    nav(sessionPath(id));
+    void nav(sessionPath(id));
   };
 
   return (
@@ -109,7 +110,12 @@ export default function Titlebar() {
           <path d="M2 6h8" />
         </svg>
       </button>
-      <button className="win-btn" title="最大化/还原" aria-label="最大化/还原" onClick={() => void win.toggleMaximize()}>
+      <button
+        className="win-btn"
+        title="最大化/还原"
+        aria-label="最大化/还原"
+        onClick={() => void invoke('toggle_main_maximize').catch(() => {})}
+      >
         <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.2">
           <rect x="2.5" y="2.5" width="7" height="7" rx="1" />
         </svg>

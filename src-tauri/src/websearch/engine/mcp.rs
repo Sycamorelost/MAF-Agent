@@ -102,6 +102,7 @@ fn parse_text_results(text: &str) -> Vec<super::RawSearchResult> {
                 },
                 url: url.trim().to_string(),
                 snippet: content.trim().chars().take(2000).collect(),
+                summary: None,
                 published: None,
             });
         }
@@ -162,6 +163,7 @@ pub(crate) fn parse_mcp_results(text: &str) -> Vec<super::RawSearchResult> {
             title,
             url,
             snippet,
+            summary: None,
             published,
         })
     }
@@ -192,6 +194,7 @@ pub(crate) fn parse_mcp_results(text: &str) -> Vec<super::RawSearchResult> {
             title: "MCP 检索结果".into(),
             url: String::new(),
             snippet: trimmed.chars().take(2000).collect(),
+            summary: None,
             published: None,
         }]
     }

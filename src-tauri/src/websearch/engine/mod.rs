@@ -23,6 +23,8 @@ pub struct RawSearchResult {
     pub title: String,
     pub url: String,
     pub snippet: String,
+    /// 面向模型的摘要（如 DeepSeek summary）；无单独摘要时为 None。
+    pub summary: Option<String>,
     pub published: Option<String>,
 }
 

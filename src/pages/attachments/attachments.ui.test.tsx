@@ -9,7 +9,7 @@ import type { AttachmentEntry, AttachmentRejectList } from '../../lib/ipc';
 
 // 仅验证渲染分支(node 环境用 renderToStaticMarkup,不需要 DOM)
 
-const entry = (over: Partial<AttachmentEntry> = {}, meta: Partial<AttachmentEntry['meta']> = {}) =>
+const entry = (over: Partial<AttachmentEntry> = {}, meta: Partial<AttachmentEntry['meta']> = {}): AttachmentEntry =>
   ({
     message_id: 1,
     session_id: 's1',
@@ -25,7 +25,7 @@ const entry = (over: Partial<AttachmentEntry> = {}, meta: Partial<AttachmentEntr
       ...meta,
     },
     ...over,
-  }) as AttachmentEntry;
+  });
 
 const header = (over: Partial<Parameters<typeof AttachmentsHeader>[0]> = {}) =>
   renderToStaticMarkup(

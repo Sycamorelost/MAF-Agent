@@ -49,6 +49,16 @@ pub async fn mcp_collect_tools(
 
     // 按需激活:查 session 历史里调过的工具名
     let history_names = history_tool_names(session_id.as_deref());
+    let search_policy = crate::websearch::SearchPolicy::for_session(session_id.as_deref());
+    // P1-1:每轮请求开始时恢复「补充检索」额度(联网开启时模型可最多补检 2 次)。
+    crate::websearch::reset_search_budget(session_id.as_deref());
+    // 联网开启时不隐藏系统托管的搜索工具(有限补检入口);未开启则继续隐藏,
+    // 由运行时门槛拒绝绕过工具下发的调用。
+    let hide_managed_search = |server: &str, tool: &str| {
+        search_policy
+            .as_ref()
+            .is_some_and(|policy| policy.manages(server, tool) && !policy.is_enabled())
+    };
 
     let mut out: Vec<crate::provider::ToolDef> = Vec::new();
 
@@ -154,8 +164,13 @@ pub async fn mcp_collect_tools(
     let catalog: Vec<String> = servers
         .iter()
         .zip(&per_server)
-        .filter(|(_, ts)| !ts.is_empty())
-        .map(|(s, ts)| format!("{} ({} 个工具)", s.name, ts.len()))
+        .filter_map(|(s, ts)| {
+            let available = ts
+                .iter()
+                .filter(|t| !hide_managed_search(&s.name, &t.name))
+                .count();
+            (available > 0).then(|| format!("{} ({} 个工具)", s.name, available))
+        })
         .collect();
 
     // P1-4:真正的 per-tool 下发 —— 早期实现「用过该 server 任一工具 → 整台全量下发」,
@@ -191,6 +206,9 @@ pub async fn mcp_collect_tools(
 
         let mut selected: Vec<&mcp::mcp_call::McpToolInfo> = Vec::new();
         for t in &tools {
+            if hide_managed_search(&server_cfg.name, &t.name) {
+                continue;
+            }
             let qualified = mcp::namespace::qualify(&server_cfg.name, &t.name);
             let loaded = whole_server_loaded
                 || activated.contains(&qualified)

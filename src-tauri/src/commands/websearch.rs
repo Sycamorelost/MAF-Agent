@@ -222,17 +222,88 @@ pub async fn search_test(
         None => base,
     };
     let engine = websearch::build_engine_from(cfg, &runtime, &crate::paths::data_dir())?;
-    let raws = engine.search(&query, 5).await?;
-    Ok(raws
+    // 多取候选再过滤:质量门会丢弃题库站、答案页与不相关结果,只留可核验证据。
+    let raws = engine.search(&query, 10).await?;
+    Ok(into_sources(raws, engine.name(), &query))
+}
+
+/// API 与 MCP 共用的证据池:先过质量门(黑名单/相关性/权威性/去重),再连续编号。
+/// 展示与模型引用使用同一份来源,并标注证据类型供提示词层分级使用。
+fn into_sources(
+    raws: Vec<websearch::RawSearchResult>,
+    engine: &str,
+    query: &str,
+) -> Vec<SourceItem> {
+    websearch::apply_filter(raws, query, 4)
         .into_iter()
         .enumerate()
         .map(|(i, r)| SourceItem {
             id: (i + 1) as u32,
+            evidence: Some(websearch::evidence_kind(&r.title, &r.snippet).to_string()),
             title: r.title,
             url: r.url,
             snippet: r.snippet,
-            engine: engine.name().to_string(),
+            summary: r.summary,
+            engine: engine.to_string(),
             published: r.published,
         })
-        .collect())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn raw(title: &str, url: &str) -> websearch::RawSearchResult {
+        raw_with(title, url, &format!("{title} 展示摘要"))
+    }
+
+    fn raw_with(title: &str, url: &str, snippet: &str) -> websearch::RawSearchResult {
+        websearch::RawSearchResult {
+            title: title.into(),
+            url: url.into(),
+            snippet: snippet.into(),
+            summary: Some(format!("{title} 模型摘要")),
+            published: None,
+        }
+    }
+
+    #[test]
+    fn evidence_pool_deduplicates_before_numbering_and_keeps_model_summary() {
+        let out = into_sources(
+            vec![
+                raw("甲", "https://example.com/a/"),
+                raw("重复", "https://example.com/a#section"),
+                raw("乙", "https://example.com/b"),
+            ],
+            "deepseek",
+            "展示",
+        );
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[0].id, 1);
+        assert_eq!(out[1].id, 2);
+        assert_eq!(out[0].title, "甲");
+        assert_eq!(out[0].snippet, "甲 展示摘要");
+        assert_eq!(out[0].summary.as_deref(), Some("甲 模型摘要"));
+        assert!(out.iter().all(|s| s.engine == "deepseek"));
+        assert!(out.iter().all(|s| s.evidence.is_some()));
+    }
+
+    #[test]
+    fn evidence_pool_drops_exam_sites_and_marks_answer_pages() {
+        let out = into_sources(
+            vec![
+                raw("【答案】BC", "https://gcyfs.cn/t/1"),
+                raw("预编码 定义", "https://example.edu.cn/p"),
+                raw_with("【答案】BC", "https://example.com/q", "预编码 参考答案 BC"),
+            ],
+            "bocha",
+            "预编码 定义 原理",
+        );
+        // 题库站(黑名单)直接被丢弃;答案页保留但标记为「结论」型线索
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[0].title, "预编码 定义");
+        assert_eq!(out[0].evidence.as_deref(), Some("原理"));
+        assert_eq!(out[1].evidence.as_deref(), Some("结论"));
+    }
 }

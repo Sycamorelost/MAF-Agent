@@ -32,7 +32,10 @@ pub async fn set_sessions_archived(ids: Vec<String>, archived: bool) -> Result<u
 
 /// 批量移入项目(project_id=None 表示移出项目),复用单条的 guard 注入逻辑。
 #[tauri::command]
-pub async fn set_sessions_project(ids: Vec<String>, project_id: Option<String>) -> Result<(), String> {
+pub async fn set_sessions_project(
+    ids: Vec<String>,
+    project_id: Option<String>,
+) -> Result<(), String> {
     for id in &ids {
         sessions::set_project(id, project_id.as_deref())?;
     }

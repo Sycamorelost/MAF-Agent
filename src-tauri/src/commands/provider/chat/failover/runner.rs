@@ -23,13 +23,19 @@ pub(super) fn launch<F>(
         match std::panic::AssertUnwindSafe(fut).catch_unwind().await {
             // 用户主动停止:不伪造 Error chunk,只把 run 标为 cancelled
             Ok(None) => sink.finish(RunStatus::Cancelled),
-            // 正常返回:绝大多数路径已自行发送 Done/Error;遗漏时按 Done 兜底
-            Ok(Some(())) => sink.finish(RunStatus::Done),
+            // 正常返回:绝大多数路径已自行发送 Done/Error;遗漏时按 Done 兜底。
+            // 若取消发生在 600ms 宽限内(工具已自行杀进程树并正常返回),仍按取消收口。
+            Ok(Some(())) => sink.finish(if sink.is_cancelled() {
+                RunStatus::Cancelled
+            } else {
+                RunStatus::Done
+            }),
             Err(_) => {
                 log::error!("chat run panicked; emit Error chunk to close the stream");
                 let _ = sink.send(StreamChunk::Error {
                     message: "对话流异常中断(内部错误),请重试".into(),
                 });
+                sink.finish(RunStatus::Error);
             }
         }
     });

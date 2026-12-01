@@ -98,21 +98,21 @@ fn place_card(
     ((card_x - ox).round(), (card_y - oy).round())
 }
 
+/// 屏幕矩形(左, 上, 右, 下),物理像素。
+type ScreenRect = (f64, f64, f64, f64);
+
 /// 托盘图标矩形 + 工作区 + 缩放系数(统一换算成物理像素)。
 fn icon_frame(
     app: &AppHandle,
     anchor: PhysicalPosition<f64>,
     rect: &Rect,
-) -> ((f64, f64, f64, f64), Option<(f64, f64, f64, f64)>, f64) {
+) -> (ScreenRect, Option<ScreenRect>, f64) {
     let monitor = app
         .monitor_from_point(anchor.x, anchor.y)
         .ok()
         .flatten()
         .or_else(|| app.primary_monitor().ok().flatten());
-    let scale = monitor
-        .as_ref()
-        .map(|m| m.scale_factor())
-        .unwrap_or(1.0);
+    let scale = monitor.as_ref().map(|m| m.scale_factor()).unwrap_or(1.0);
     let (icon_x, icon_y) = match rect.position {
         Position::Physical(p) => (p.x as f64, p.y as f64),
         Position::Logical(p) => (p.x * scale, p.y * scale),
@@ -251,7 +251,11 @@ mod tests {
 
     const WORK: (f64, f64, f64, f64) = (0.0, 0.0, 1920.0, 1080.0);
     /// 卡片铺满窗口(无偏移)时的等价写法
-    fn place_menu(icon: (f64, f64, f64, f64), size: (f64, f64), work: Option<(f64, f64, f64, f64)>) -> (f64, f64) {
+    fn place_menu(
+        icon: (f64, f64, f64, f64),
+        size: (f64, f64),
+        work: Option<(f64, f64, f64, f64)>,
+    ) -> (f64, f64) {
         place_card(icon, size, (0.0, 0.0), work)
     }
 

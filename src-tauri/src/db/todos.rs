@@ -46,6 +46,15 @@ pub fn replace(conn: &Connection, session_id: &str, items: &[TodoItem]) -> Resul
     tx.commit().map_err(|e| format!("todo 提交失败: {e}"))
 }
 
+/// 异步热路径读取清单,锁等待与 SQLite 查询放到阻塞线程池。
+pub async fn list_async(session_id: &str) -> Result<Vec<TodoItem>, String> {
+    if !crate::db::is_initialized() {
+        return Ok(Vec::new());
+    }
+    let sid = session_id.to_string();
+    crate::db::with_conn_blocking(move |conn| list(conn, &sid)).await
+}
+
 /// 按写入顺序读出某会话的清单。
 pub fn list(conn: &Connection, session_id: &str) -> Result<Vec<TodoItem>, String> {
     let mut st = conn

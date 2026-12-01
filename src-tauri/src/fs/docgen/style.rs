@@ -176,5 +176,4 @@ mod tests {
         assert!(!s.three_line);
         assert!(s.header_fill);
     }
-
 }

@@ -57,83 +57,6 @@ export interface RotationConfig {
 
 export type RotationConfigs = Record<string, RotationConfig>;
 
-export interface UsageTotals {
-  requests: number;
-  tokens: number;
-  failed: number;
-  rate_limited: number;
-  avg_first_token_ms: number | null;
-  /** 总成本(纳元,1e-9 元);未计价请求不计入 */
-  cost_nano: number;
-  /** 成功请求数(coverage 分母) */
-  successful_requests: number;
-  /** 成功且有定价的请求数 */
-  costed_requests: number;
-  /** 成功但未计价的请求数 */
-  uncosted_requests: number;
-  /** 计价覆盖率 0..1 */
-  cost_coverage: number;
-}
-
-export interface UsageGroup {
-  key: string;
-  name: string;
-  slot_id: number | null;
-  cooling: boolean;
-  requests: number;
-  tokens: number;
-  failed: number;
-  rate_limited: number;
-  avg_first_token_ms: number | null;
-  /** 该分组成本(纳元,1e-9 元) */
-  cost_nano: number;
-  /** 该分组成功但未计价的请求数 */
-  uncosted_requests: number;
-}
-
-export interface UsageSummary {
-  totals: UsageTotals;
-  groups: UsageGroup[];
-}
-
-/** 热力图一格:星期(0=周日)× 小时。 */
-export interface UsageHour {
-  dow: number;
-  hour: number;
-  requests: number;
-  tokens: number;
-}
-
-export interface UsageEntry {
-  id: number;
-  provider_id: string;
-  model_id: string;
-  slot_id: number;
-  slot_label: string | null;
-  key_masked: string | null;
-  status: string;
-  error_kind: string | null;
-  input_tokens: number | null;
-  output_tokens: number | null;
-  total_tokens: number | null;
-  /** 思考 token(V14;思考开启的请求才有) */
-  reasoning_tokens: number | null;
-  /** 缓存命中输入 token(V17;null = 厂商未返回,未知 ≠ 0) */
-  cached_tokens: number | null;
-  first_token_ms: number | null;
-  total_ms: number | null;
-  created_at: number;
-  /** 会话绑定的助手 id(未绑定为 null) */
-  agent_id: string | null;
-  agent_name: string | null;
-  /** 本次有效成本(纳元,1e-9 元,旧记录已折算);null = 未计价 */
-  cost_nano: number | null;
-  /** 落库当时的计价快照 JSON(单价 / 汇率 / 卡 id),供审计复算 */
-  pricing_snapshot: string | null;
-  /** model_card | custom | unpriced | none */
-  cost_source: string | null;
-}
-
 export const listProviderKeys = (providerId: string) =>
   invoke<KeySlotView[]>('list_provider_keys', { providerId });
 
@@ -185,47 +108,6 @@ export const setProviderRotation = (
     cooldownSecs,
     supportsStreamOptions,
   });
-
-export const usageSummary = (dimension: 'model' | 'provider' | 'key' | 'agent', days: number) =>
-  invoke<UsageSummary>('usage_summary', { dimension, days });
-
-export const usageEntries = (
-  limit: number,
-  days: number,
-  dimension?: 'model' | 'provider' | 'key' | 'agent',
-  key?: string,
-) => invoke<UsageEntry[]>('usage_entries', { limit, days, dimension, key });
-
-export const usageKeyHealth = (providerId: string, days: number) =>
-  invoke<UsageGroup[]>('usage_key_health', { providerId, days });
-
-/** 热力图数据:近 days 天按「星期 × 小时」分桶。 */
-export const usageHourly = (days: number) => invoke<UsageHour[]>('usage_hourly', { days });
-
-/** 复算报告的一行(按 provider × model 聚合,只读对比)。 */
-export interface UsageRecalcRow {
-  provider_id: string;
-  model_id: string;
-  requests: number;
-  /** 当时落库的成本(纳元) */
-  stored_nano: number;
-  /** 按当前定价试算的成本(纳元);null = 当前无定价 */
-  current_nano: number | null;
-  /** 差异(试算 - 落库);null = 无法试算 */
-  delta_nano: number | null;
-  unpriced_requests: number;
-}
-
-export interface UsageRecalcReport {
-  days: number;
-  rows: UsageRecalcRow[];
-  stored_total_nano: number;
-  current_total_nano: number;
-}
-
-/** 按当前定价试算历史成本(干跑,不写库)。 */
-export const usageRecalc = (days: number) =>
-  invoke<UsageRecalcReport>('usage_recalc', { days });
 
 /** 从厂家拉取模型列表(GET /models),缓存并返回完整列表。 */
 export const fetchProviderModels = (providerId: string) =>
@@ -329,7 +211,8 @@ export interface ModelCard {
   official_model_id: string;
   context_window: number | null;
   max_output: number | null;
-  cost_tier: 'free' | 'budget' | 'standard' | 'premium' | 'ultra' | string;
+  /** free | budget | standard | premium | ultra,后端为 String,允许自定义档位 */
+  cost_tier: string;
   tags: string[];
   pricing: ModelPricing | null;
   defaults: ModelDefaults | null;

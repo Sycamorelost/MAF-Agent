@@ -45,7 +45,7 @@ export default function SearchPalette({
   const jump = (it: SearchItem) => {
     onClose();
     if (it.kind === 'note') {
-      nav(`/notes?id=${it.noteId}`);
+      void nav(`/notes?id=${it.noteId}`);
       return;
     }
     if (it.kind === 'message' || it.kind === 'attachment') {
@@ -57,10 +57,10 @@ export default function SearchPalette({
           .setActiveBranch(it.sessionId, it.branchId)
           .catch(() => {});
       }
-      nav(`${sessionPath(it.sessionId)}?msg=${it.messageId}`);
+      void nav(`${sessionPath(it.sessionId)}?msg=${it.messageId}`);
       return;
     }
-    nav(sessionPath(it.sessionId));
+    void nav(sessionPath(it.sessionId));
   };
 
   return (
@@ -113,7 +113,7 @@ export default function SearchPalette({
                 className="palette-item"
                 onClick={() => {
                   onClose();
-                  nav(sessionPath(s.id));
+                  void nav(sessionPath(s.id));
                 }}
               >
                 <span className="palette-item-title">{s.title || '(无标题)'}</span>

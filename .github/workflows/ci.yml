@@ -6,11 +6,13 @@ on:
   pull_request:
 
 jobs:
-  # 前端单元测试(vitest,当前 111 条)+ 类型检查与构建
+  # 前端：依赖审计 + 静态检查 + 测试 + 覆盖率 + 类型检查 + 构建 + 体积预算
   frontend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -18,14 +20,48 @@ jobs:
         run: corepack enable
       - name: 安装依赖
         run: pnpm install --frozen-lockfile
+
+      # 阻断式：新增高危漏洞必须修复或写入 package.json 的 pnpm.auditConfig 白名单
       - name: 依赖漏洞审计(SEC-9)
-        # 上报高危及以上;首次接入先只报告不阻断,确认基线后改为阻断
         run: pnpm audit --audit-level=high
-        continue-on-error: true
+
+      - name: 前端静态检查(ESLint)
+        run: pnpm run lint
+
+      - name: 格式检查(仅本次改动文件)
+        run: pnpm run format:check -- --base=origin/${{ github.base_ref || 'main' }}
+
       - name: 单元测试
         run: pnpm test
+
+      - name: 覆盖率门槛
+        run: pnpm run test:coverage
+
+      - name: 版本一致性
+        run: pnpm run check:version
+
       - name: 类型检查 + 构建
         run: pnpm run build
+
+      - name: 前端体积预算
+        run: pnpm run check:bundle
+
+  # 文档：格式与坏链(悬空引用)
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 启用 pnpm
+        run: corepack enable
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+      - name: Markdown 格式
+        run: pnpm run docs:lint
+      - name: 坏链与悬空引用
+        run: pnpm run docs:links
 
   # Rust 测试(主开发平台)
   rust-windows:
@@ -56,6 +92,14 @@ jobs:
         # 读取 src-tauri/.cargo/audit.toml 中的已评估忽略项
         working-directory: src-tauri
         run: cargo audit
+      - name: 安装 cargo-deny
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - name: 依赖策略(advisories / licenses / bans / sources)
+        # 策略见 src-tauri/deny.toml
+        working-directory: src-tauri
+        run: cargo deny check advisories licenses bans sources
 
   # 跨平台 cfg 回归:非 Windows 目标必须可编译(GUI / 划词为占位实现)
   rust-linux-check:

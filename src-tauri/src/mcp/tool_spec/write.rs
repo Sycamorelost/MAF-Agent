@@ -9,7 +9,7 @@ pub fn write_tool_defs() -> Vec<ToolDef> {
     let mut defs = vec![
         tool(
             "shell_exec",
-            "执行本机命令。command 填程序名(git/dir/where),参数放 args 数组;默认仅只读命令白名单,路径不限目录,解释器与写操作被拒绝;系统级操作(环境变量/服务/注册表)需审批模式切到「完全信任」。高危命令(格式化/删根/改注册表等)始终需要人工确认。结果首行 [exit=N ...],N≠0 为失败。",
+            "执行本机命令。command 填程序名(git/dir/where),参数放 args 数组;默认仅只读命令白名单,路径不限目录,解释器与写操作被拒绝;系统级操作(环境变量/服务/注册表)需审批模式切到「完全信任」。高危命令(格式化/删根/改注册表等)始终需要人工确认。超时缺省为受限 30s / 完全信任 600s,可用 timeout_secs(1-900)显式指定;交互式命令(vim/top/tail -f/ssh 等)会被直接拒绝。前台超时且总预算仍充足时转后台,返回 task_id,用 task_output 轮询、task_stop 终止。结果首行 [exit=N ...],N≠0 为失败。",
             json!({
                 "type": "object",
                 "properties": {
@@ -25,9 +25,26 @@ pub fn write_tool_defs() -> Vec<ToolDef> {
                     "cwd": {
                         "type": "string",
                         "description": "工作目录,缺省为工作区根"
+                    },
+                    "timeout_secs": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 900,
+                        "description": "执行超时秒数(1-900)。缺省:受限白名单 30s、完全信任 600s;构建/测试等长任务可显式指定。"
                     }
                 },
                 "required": ["command"]
+            }),
+        ),
+        tool(
+            "task_stop",
+            "停止 shell_exec/test_run 超时转后台的任务及其进程树;停止后仍可用 task_output 读取尾部输出。",
+            json!({
+                "type": "object",
+                "properties": {
+                    "task_id": { "type": "string", "description": "要停止的后台任务 id" }
+                },
+                "required": ["task_id"]
             }),
         ),
         tool(
@@ -44,16 +61,41 @@ pub fn write_tool_defs() -> Vec<ToolDef> {
         ),
         tool(
             "fs_edit",
-            "精确替换文件中一段原文(写前自动备份)。old 必须与文件内容逐字一致(含缩进);出现 0 次或存在多处匹配会报错,请加长 old 使其唯一,或设 replace_all=true 全部替换。局部修改优先用它,不要整体重写;path 支持绝对路径。",
+            "精确替换文件中一段原文(写前自动备份);精确匹配失败会尝试整行宽松匹配,两者均未命中时返回最相近行号及前后各 5 行带行号原文。多处匹配且未设 replace_all=true 会报错。多次失败先用 fs_read 核对原文再重试;仍失败才用 fs_write 整文件重写(覆盖前自动备份),本工具不会自动整文件覆盖。局部修改优先用它;path 支持绝对路径。",
             json!({
                 "type": "object",
                 "properties": {
                     "path": { "type": "string", "description": "目标文件路径,支持绝对路径" },
-                    "old": { "type": "string", "description": "待替换的原文片段(须逐字一致)" },
+                    "old": { "type": "string", "description": "待替换的原文片段(优先逐字一致)" },
                     "new": { "type": "string", "description": "替换后的新片段(可为空字符串表示删除)" },
                     "replace_all": { "type": "boolean", "description": "true = 替换所有匹配处;默认仅允许唯一匹配" }
                 },
                 "required": ["path", "old", "new"]
+            }),
+        ),
+        tool(
+            "fs_edit_many",
+            "在同一文件按 edits 顺序一次应用多组 old/new 替换,复用精确与整行宽松匹配。任一组失败则全部不落盘、文件保持原字节;未命中失败返回组号、最相近行号及前后各 5 行带行号原文。全部成功只备份一次并原子写入,返回累计 replaced 与最终 bytes/lines/backup_id。多次失败先用 fs_read 核对原文再重试;仍失败才用 fs_write 整文件重写(覆盖前自动备份),本工具不会自动整文件覆盖。path 支持绝对路径。",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "目标文件路径,支持绝对路径" },
+                    "edits": {
+                        "type": "array",
+                        "minItems": 1,
+                        "description": "按顺序应用的原子替换组;任一组失败则整批取消",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "old": { "type": "string", "description": "待替换的原文片段" },
+                                "new": { "type": "string", "description": "替换后的新片段(可为空字符串表示删除)" },
+                                "replace_all": { "type": "boolean", "default": false, "description": "true = 替换本组所有匹配处;默认仅允许唯一匹配" }
+                            },
+                            "required": ["old", "new"]
+                        }
+                    }
+                },
+                "required": ["path", "edits"]
             }),
         ),
         tool(

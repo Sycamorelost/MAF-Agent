@@ -56,6 +56,14 @@ pub struct CompressionOutcome {
     pub summary: String,
 }
 
+/// 只有真正生成了摘要的结果才进入落库和通知;所有失败统一返回 None 以便硬裁剪。
+fn compression_for_persistence(
+    result: Result<CompressionOutcome, String>,
+) -> Option<CompressionOutcome> {
+    let out = result.ok()?;
+    (out.replaced_messages > 0).then_some(out)
+}
+
 /// P0:超预算时压缩,并把摘要 + 水位线落库(下一轮直接带摘要、丢弃旧历史)。
 ///
 /// 失败不影响主流程(只记日志,调用方回落到 `prune_context` 硬裁剪);
@@ -68,10 +76,7 @@ pub(crate) async fn compress_and_persist(
     budget: &ContextBudget,
 ) -> Option<usize> {
     let before = messages.len();
-    let out = compress_context(messages, llm, budget).await.ok()?;
-    if out.replaced_messages == 0 {
-        return None;
-    }
+    let out = compression_for_persistence(compress_context(messages, llm, budget).await)?;
     // D7:记录压缩前后的条数与预算口径,便于事后核对「为什么被压缩」
     super::event_log::record_compress(
         session_id,
@@ -82,7 +87,8 @@ pub(crate) async fn compress_and_persist(
     );
     if let Some(sid) = session_id {
         if out.through_msg_id > 0
-            && let Err(e) = crate::db::compaction::save(sid, out.through_msg_id, &out.summary)
+            && let Err(e) =
+                crate::db::compaction::save_async(sid, out.through_msg_id, &out.summary).await
         {
             log::warn!("跨轮压缩摘要落库失败: {e}");
         }
@@ -104,6 +110,21 @@ pub async fn compress_context(
     messages: &mut Vec<ChatMessage>,
     llm: &SubLlm,
     budget: &ContextBudget,
+) -> Result<CompressionOutcome, String> {
+    compress_context_with_timeout(
+        messages,
+        llm,
+        budget,
+        std::time::Duration::from_secs(COMPRESS_TIMEOUT_SECS),
+    )
+    .await
+}
+
+async fn compress_context_with_timeout(
+    messages: &mut Vec<ChatMessage>,
+    llm: &SubLlm,
+    budget: &ContextBudget,
+    timeout: std::time::Duration,
 ) -> Result<CompressionOutcome, String> {
     let groups = split_groups(messages);
 
@@ -162,12 +183,9 @@ pub async fn compress_context(
             ..Default::default()
         },
     ];
-    let collected = tokio::time::timeout(
-        std::time::Duration::from_secs(COMPRESS_TIMEOUT_SECS),
-        llm.collect(prompt, SUMMARY_MAX_TOKENS),
-    )
-    .await
-    .map_err(|_| format!("压缩摘要超时({COMPRESS_TIMEOUT_SECS}s),回落硬裁剪"))?;
+    let collected = tokio::time::timeout(timeout, llm.collect(prompt, SUMMARY_MAX_TOKENS))
+        .await
+        .map_err(|_| format!("压缩摘要超时({COMPRESS_TIMEOUT_SECS}s),回落硬裁剪"))?;
     let summary = collected?;
     let summary = summary.trim();
     if summary.is_empty() {
@@ -187,8 +205,8 @@ pub async fn compress_context(
         ),
         ..Default::default()
     });
-    for g in &groups[keep_from..] {
-        rebuilt.extend(g.iter().filter(|m| m.role != "system").cloned());
+    for g in groups.into_iter().skip(keep_from) {
+        rebuilt.extend(g.into_iter().filter(|m| m.role != "system"));
     }
     *messages = rebuilt;
     Ok(CompressionOutcome {
@@ -292,5 +310,42 @@ mod tests {
         assert!(msgs[2].content.contains("早期工具结果已截断"));
         assert_eq!(msgs[3].content, "short", "短结果不应被改动");
         assert!(msgs[0].content == "u", "非 tool 消息不受影响");
+    }
+
+    struct PendingProvider;
+
+    #[async_trait::async_trait]
+    impl crate::provider::Provider for PendingProvider {
+        async fn chat_stream(
+            &self,
+            _: crate::provider::ChatRequest,
+        ) -> Result<crate::provider::ChatStream, crate::provider::ProviderError> {
+            std::future::pending().await
+        }
+    }
+
+    #[tokio::test]
+    async fn compression_timeout_falls_back_to_hard_pruning() {
+        let mut messages: Vec<_> = (0..30)
+            .map(|i| msg("user", &format!("第 {i} 轮：{}", "长".repeat(2000))))
+            .collect();
+        let budget = ContextBudget::unknown();
+        assert!(budget.over(&messages));
+        let llm = SubLlm {
+            provider: std::sync::Arc::new(PendingProvider),
+            model: "pending-model".into(),
+        };
+        let result = compress_context_with_timeout(
+            &mut messages,
+            &llm,
+            &budget,
+            std::time::Duration::from_millis(20),
+        )
+        .await;
+        assert!(result.unwrap_err().contains("回落硬裁剪"));
+
+        crate::commands::provider::chat::context::prune_context(&mut messages, &budget);
+        assert!(!budget.over(&messages), "超时后必须立即按预算硬裁剪");
+        assert!(messages.iter().any(|m| m.content.contains("第 29 轮")));
     }
 }

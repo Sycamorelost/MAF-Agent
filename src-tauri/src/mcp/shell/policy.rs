@@ -95,11 +95,68 @@ const DANGEROUS_PATTERNS: &[&str] = &[
     "taskkill /f /im", // 强制杀进程(批量)
 ];
 
-/// 执行超时。
-pub const EXEC_TIMEOUT: Duration = Duration::from_secs(15);
+/// 执行超时(受限白名单模式):只读命令正常远小于此,留足 git log 等慢操作余量。
+pub const EXEC_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// 完全信任模式下的执行超时 —— 下载/安装类操作耗时长,放宽到 5 分钟。
-pub const TRUST_EXEC_TIMEOUT: Duration = Duration::from_secs(300);
+/// 完全信任模式下的执行超时 —— 构建/测试/安装类操作耗时长,放宽到 10 分钟。
+pub const TRUST_EXEC_TIMEOUT: Duration = Duration::from_secs(600);
+
+/// 调用方可显式指定的超时区间(秒)。
+pub const MIN_TIMEOUT_SECS: u64 = 1;
+pub const MAX_TIMEOUT_SECS: u64 = 900;
+
+/// 把调用方传入的 timeout_secs 夹到合法区间;None 原样返回。
+pub fn clamp_timeout(secs: Option<u64>) -> Option<Duration> {
+    secs.map(|s| Duration::from_secs(s.clamp(MIN_TIMEOUT_SECS, MAX_TIMEOUT_SECS)))
+}
+
+/// 会等待终端交互、在 GUI 子进程里必然挂死的命令(编辑/分页/监控/调试/常驻)。
+const INTERACTIVE_CMDS: &[&str] = &[
+    "vim", "vi", "nvim", "emacs", "nano", "less", "more", "top", "htop", "gdb", "nohup", "pause",
+    "ssh", "ftp", "telnet",
+];
+
+/// 返回命中原因(用于错误提示)。`tail -f/-F/--follow` 单独判定。
+pub fn interactive_reason(cmd: &str, args: &[String]) -> Option<&'static str> {
+    let (name, argv) = cmd_and_args_for_check(cmd, args);
+    let base = name
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let base = base.strip_suffix(".exe").unwrap_or(&base);
+    if INTERACTIVE_CMDS.contains(&base) {
+        return Some("交互式/常驻程序,会等待终端输入或永不退出");
+    }
+    if base == "tail" && argv.iter().any(|a| tail_follows(a)) {
+        return Some("tail 跟随模式(-f/-F/--follow)永不退出");
+    }
+    None
+}
+
+/// 把可能携带整行命令的 `cmd` 拆成「命令名 + 其余参数」,再并入 args,供交互检测使用。
+pub fn cmd_and_args_for_check(cmd: &str, args: &[String]) -> (String, Vec<String>) {
+    let mut parts = cmd.split_whitespace();
+    let name = parts.next().unwrap_or("").to_string();
+    let mut rest: Vec<String> = parts.map(str::to_string).collect();
+    rest.extend(args.iter().cloned());
+    (name, rest)
+}
+
+/// `tail` 是否处于跟随模式:`-f` / `-F` / `--follow[=name]`,以及 `-nf`、`-100f` 等组合。
+/// 只解析以 `-` 开头的参数,避免误伤文件名。
+fn tail_follows(arg: &str) -> bool {
+    if arg.starts_with("--") {
+        return arg == "--follow" || arg.starts_with("--follow=");
+    }
+    let body = match arg.strip_prefix('-') {
+        Some(b) if !b.is_empty() => b,
+        _ => return false,
+    };
+    body.chars()
+        .all(|c| c.is_ascii_digit() || c.is_ascii_alphabetic())
+        && body.chars().any(|c| c == 'f' || c == 'F')
+}
 
 /// 单次输出上限(字符数)。
 pub(crate) const MAX_OUTPUT_CHARS: usize = 32_000;
@@ -210,4 +267,56 @@ pub fn validate(cmd: &str, args: &[String], _root: &Path) -> Result<(), String> 
          [提示] 受限模式仅允许只读命令(git status/log/diff、dir、ls、type、where、grep 等),且 command 只能写程序名、参数必须放进 args;\
          如需执行该命令或使用整行命令(管道/重定向/内建命令),请在 设置 → 授权 → 审批模式 切换为「完全信任」"
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn v(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn interactive_cmds_are_detected() {
+        for cmd in ["vim", "nano", "top", "gdb", "nohup"] {
+            assert!(
+                interactive_reason(cmd, &[]).is_some(),
+                "`{cmd}` 必须命中交互式黑名单"
+            );
+        }
+        // 带路径 / .exe 后缀同样命中
+        assert!(interactive_reason(r"C:\Windows\System32\more.exe", &[]).is_some());
+    }
+
+    #[test]
+    fn tail_follow_is_detected_but_normal_tail_is_not() {
+        assert!(interactive_reason("tail", &v(&["-f", "a.log"])).is_some());
+        assert!(interactive_reason("tail", &v(&["-n", "20", "a.log"])).is_none());
+        assert!(interactive_reason("tail", &v(&["-nf", "a.log"])).is_some());
+        assert!(interactive_reason("tail", &v(&["-100f", "a.log"])).is_some());
+        assert!(interactive_reason("tail", &v(&["--follow=name", "a.log"])).is_some());
+    }
+
+    #[test]
+    fn normal_commands_pass_interactive_check() {
+        assert!(interactive_reason("git", &v(&["status"])).is_none());
+        assert!(interactive_reason("echo hello", &[]).is_none());
+        // 整行命令同样按首段判定
+        assert!(interactive_reason("tail -f x.log", &[]).is_some());
+    }
+
+    #[test]
+    fn clamp_timeout_bounds_values() {
+        assert_eq!(clamp_timeout(None), None);
+        assert_eq!(
+            clamp_timeout(Some(0)),
+            Some(Duration::from_secs(MIN_TIMEOUT_SECS))
+        );
+        assert_eq!(clamp_timeout(Some(60)), Some(Duration::from_secs(60)));
+        assert_eq!(
+            clamp_timeout(Some(10_000)),
+            Some(Duration::from_secs(MAX_TIMEOUT_SECS))
+        );
+    }
 }

@@ -18,38 +18,38 @@ const h = vi.hoisted(() => ({
 vi.mock('../../lib/ipc', () => ({
   startChatRun: (input: any) => {
     h.startCalls.push(input);
-    return (h.startImpl ?? (async () => 'run-x'))(input);
+    return (h.startImpl ?? (() => Promise.resolve('run-x')))(input);
   },
   cancelStream: async () => {},
   chatRunState: (runId: string, afterSeq: number) =>
-    (h.stateImpl ?? (async () => ({ run_id: runId, status: 'running', chunks: [], truncated: false })))(
+    (h.stateImpl ?? (() => Promise.resolve({ run_id: runId, status: 'running', chunks: [], truncated: false })))(
       runId,
       afterSeq,
     ),
-  onChatRun: async (cb: any) => {
+  onChatRun: (cb: any) => {
     h.chunkCb = cb;
-    return () => {};
+    return Promise.resolve(() => {});
   },
-  onChatRunEnd: async (cb: any) => {
+  onChatRunEnd: (cb: any) => {
     h.endCb = cb;
-    return () => {};
+    return Promise.resolve(() => {});
   },
-  appendMessage: async (input: any) => {
+  appendMessage: (input: any) => {
     h.appendCalls.push(input);
-    return {
+    return Promise.resolve({
       id: h.nextId++, session_id: input.session_id, role: input.role, content: input.content,
       model_id: input.model_id ?? null, created: new Date().toISOString(), tokens: input.tokens ?? 0,
       attachments: input.attachments ?? null, sources: input.sources ?? null,
       parent_id: null, branch_id: 'main', reasoning: input.reasoning ?? '',
-    };
+    });
   },
-  listMessagesPage: async () => ({ messages: [], has_more: false }),
+  listMessagesPage: () => Promise.resolve({ messages: [], has_more: false }),
   deleteMessage: async () => {},
-  listDeliverables: async () => [],
+  listDeliverables: () => Promise.resolve([]),
 }));
 
 vi.mock('./chatTools', () => ({
-  collectSessionTools: () => (h.toolsImpl ?? (async () => []))(),
+  collectSessionTools: () => (h.toolsImpl ?? (() => Promise.resolve([])))(),
   resolveReasoningEffort: () => 'medium',
 }));
 
@@ -89,7 +89,7 @@ beforeEach(() => {
   h.toolsImpl = null;
   let n = 0;
   vi.stubGlobal('crypto', { randomUUID: () => `run-${++n}` });
-  vi.stubGlobal('sessionStorage', {
+  vi.stubGlobal('localStorage', {
     getItem: (k: string) => storage.get(k) ?? null,
     setItem: (k: string, v: string) => storage.set(k, v),
     removeItem: (k: string) => storage.delete(k),
@@ -145,9 +145,7 @@ describe('chatRuntime 极端场景', () => {
 
   it('后端启动失败:抛出给调用方、清空忙碌与占位', async () => {
     useMessagesStore.setState({ bySession: { s3: [] } });
-    h.startImpl = async () => {
-      throw new Error('provider p 未配置 API Key');
-    };
+    h.startImpl = () => Promise.reject(new Error('provider p 未配置 API Key'));
     await expect(runChatStream(params('s3'))).rejects.toThrow('未配置 API Key');
     expect(isChatRunBusy('s3')).toBe(false);
     expect(useMessagesStore.getState().streaming['s3']).toBeUndefined();
@@ -229,9 +227,7 @@ describe('chatRuntime 极端场景', () => {
   it('刷新恢复但 run 已过期:清掉占位与元信息,不报错', async () => {
     useMessagesStore.setState({ bySession: { s9: [] } });
     storage.set('maf-run:s9', JSON.stringify({ runId: 'run-9', model: 'm', providerId: 'p', sourcesJson: null }));
-    h.stateImpl = async () => {
-      throw new Error('run 不存在或已过期');
-    };
+    h.stateImpl = () => Promise.reject(new Error('run 不存在或已过期'));
     await resumeChatRun('s9');
     expect(useMessagesStore.getState().streaming['s9']).toBeUndefined();
     expect(isChatRunBusy('s9')).toBe(false);

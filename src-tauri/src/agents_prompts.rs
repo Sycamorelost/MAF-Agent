@@ -13,31 +13,30 @@
 
 /// 按 agent_id 取内置提示词;未知 id 返回空串(调用方已有非空校验)。
 ///
-/// 只保留 `agents::builtin_templates()` 实际注册的 22 个 id;
+/// 只保留 `agents::builtin_templates()` 实际注册的 16 个 id;
 /// 未注册的提示词分支已删除,避免"有提示词、无入口"的漂移。
+pub fn orchestrator_prompt() -> &'static str {
+    include_str!("agents_prompts/orchestrator.md")
+}
+
 pub fn prompt_for(agent_id: &str) -> &'static str {
     match agent_id {
         "product-assistant" => include_str!("agents_prompts/product-assistant.md"),
         "chinese-assistant" => include_str!("agents_prompts/chinese-assistant.md"),
         "meeting-minutes" => include_str!("agents_prompts/meeting-minutes.md"),
         "doc-analyst" => include_str!("agents_prompts/doc-analyst.md"),
+        "coder" => include_str!("agents_prompts/coder.md"),
         "code-reviewer" => include_str!("agents_prompts/code-reviewer.md"),
         "bug-hunter" => include_str!("agents_prompts/bug-hunter.md"),
         "deep-researcher" => include_str!("agents_prompts/deep-researcher.md"),
-        "translator" => include_str!("agents_prompts/translator.md"),
         "compliance-check" => include_str!("agents_prompts/compliance-check.md"),
         "report-writer" => include_str!("agents_prompts/report-writer.md"),
         "bare-assistant" => include_str!("agents_prompts/bare-assistant.md"),
         "feynman-coach" => include_str!("agents_prompts/feynman-coach.md"),
         "paper-reader" => include_str!("agents_prompts/paper-reader.md"),
         "email-drafter" => include_str!("agents_prompts/email-drafter.md"),
-        "weekly-report" => include_str!("agents_prompts/weekly-report.md"),
         "exp-designer" => include_str!("agents_prompts/exp-designer.md"),
         "data-analyst" => include_str!("agents_prompts/data-analyst.md"),
-        "lab-report-writer" => include_str!("agents_prompts/lab-report-writer.md"),
-        // ai-flavor-detector + ai-flavor-rewriter 已删除（用户要求）
-        "academic-voice" => include_str!("agents_prompts/academic-voice.md"),
-        "style-anchor" => include_str!("agents_prompts/style-anchor.md"),
         _ => "",
     }
 }

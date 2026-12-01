@@ -234,6 +234,8 @@ pub async fn shell_whitelist_exec(
     let policy = crate::mcp::approval::load_policy(&data_dir);
     let full = crate::mcp::approval::effective_mode(&policy, &data_dir, None)
         == crate::mcp::ApprovalMode::Full;
+    // IPC 直调无会话上下文:不带取消与本轮预算
+    let ctl = crate::mcp::shell::ExecCtl::default();
     if full {
         if let Some(pattern) = crate::mcp::shell::dangerous_pattern(&cmd, &args)
             && !confirm_danger.unwrap_or(false)
@@ -245,9 +247,9 @@ pub async fn shell_whitelist_exec(
             ));
         }
         // 该命令由设置页直接触发,无会话上下文 → 走全局默认工作区根
-        crate::mcp::shell::run_unrestricted(&cmd, &args, cwd, None).await
+        crate::mcp::shell::run_unrestricted(&cmd, &args, cwd, None, ctl).await
     } else {
-        crate::mcp::shell::run(&cmd, &args, cwd, None).await
+        crate::mcp::shell::run(&cmd, &args, cwd, None, ctl).await
     }
     .map(|o| o.text)
 }

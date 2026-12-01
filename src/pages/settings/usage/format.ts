@@ -39,7 +39,11 @@ export function snapshotLines(raw: string | null): string[] {
   if (!raw) return [];
   try {
     const o = JSON.parse(raw) as Record<string, unknown>;
-    const p = (k: string) => (o[k] == null ? '—' : String(o[k]));
+    const p = (k: string) => {
+      const v = o[k];
+      if (v == null) return '—';
+      return typeof v === 'string' || typeof v === 'number' ? String(v) : JSON.stringify(v);
+    };
     return [
       `卡 id:${p('card_id')}`,
       `输入(命中):${p('input_hit')} 元/M · 输入(未命中):${p('input_miss')} 元/M`,

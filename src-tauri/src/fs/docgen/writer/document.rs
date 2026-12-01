@@ -136,8 +136,9 @@ pub fn render(req: &DocRequest, style: &DocStyle, base: &Path) -> Result<Vec<u8>
         let start = plan.last().map(|p| p.start).unwrap_or(1);
         docx = section::apply_final(docx, style, &req.header_line(), start);
         if !req.title.trim().is_empty() {
-            docx =
-                docx.even_header(Header::new().add_paragraph(even_header_para(style, &req.header_line())));
+            docx = docx.even_header(
+                Header::new().add_paragraph(even_header_para(style, &req.header_line())),
+            );
         }
     }
 

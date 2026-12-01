@@ -45,6 +45,24 @@ pub(crate) fn edit_text_in(
     if old.is_empty() {
         return Err("old 不能为空:请给出待替换的原文片段".into());
     }
+    let (path, text) = read_editable_text(root, rel)?;
+    let (updated, replaced) = replace_text(&text, rel, old, new, replace_all)?;
+    let backup_id = backup::snapshot_in(backup_base, root, &path, None, None)?;
+    write_atomic(&path, updated.as_bytes())?;
+    audit("fs_edit", rel, updated.len());
+    Ok(EditResult {
+        rel: rel.to_string(),
+        replaced,
+        bytes: updated.len() as u64,
+        lines: count_lines(&updated),
+        backup_id,
+    })
+}
+
+pub(crate) fn read_editable_text(
+    root: &Path,
+    rel: &str,
+) -> Result<(std::path::PathBuf, String), String> {
     let path = paths::resolve_guarded(root, rel)?;
     if !path.is_file() {
         return Err(format!(
@@ -56,9 +74,24 @@ pub(crate) fn edit_text_in(
         return Err(format!("`{rel}` 看起来是二进制文件,无法精确编辑"));
     }
     let text = std::str::from_utf8(&bytes)
-        .map_err(|_| format!("`{rel}` 不是合法 UTF-8 文本,无法精确替换;请用 fs_write 整体重写"))?;
+        .map_err(|_| format!("`{rel}` 不是合法 UTF-8 文本,无法精确替换;请用 fs_write 整体重写"))?
+        .to_string();
+    Ok((path, text))
+}
+
+/// 在内存文本上执行一次精确/宽松替换;文件 IO 与备份由调用方统一处理。
+pub(crate) fn replace_text(
+    text: &str,
+    rel: &str,
+    old: &str,
+    new: &str,
+    replace_all: bool,
+) -> Result<(String, usize), String> {
+    if old.is_empty() {
+        return Err("old 不能为空:请给出待替换的原文片段".into());
+    }
     let count = text.matches(old).count();
-    let (updated, replaced) = if count > 0 {
+    if count > 0 {
         if count > 1 && !replace_all {
             return Err(format!(
                 "待替换片段在 `{rel}` 中出现 {count} 次;请提供更长、更唯一的上下文,或设置 replace_all=true 全部替换"
@@ -69,40 +102,26 @@ pub(crate) fn edit_text_in(
         } else {
             text.replacen(old, new, 1)
         };
-        (updated, if replace_all { count } else { 1 })
-    } else {
-        // 精确匹配失败:退化为「整行宽松匹配」(忽略行尾空白/CRLF/弯引号/破折号差异),
-        // 避免模型因排版字符差异陷入反复重试。
-        let windows = fuzzy_windows(&text, old);
-        if windows.is_empty() {
-            return Err(format!(
-                "未在 `{rel}` 中找到待替换片段(区分大小写与空白);{}。请先用 fs_read 读取原文,再逐字给出完全一致的片段",
-                nearest_line_hint(&text, old)
-            ));
-        }
-        if windows.len() > 1 && !replace_all {
-            return Err(format!(
-                "待替换片段在 `{rel}` 中宽松匹配到 {} 处(行尾空白/引号/破折号差异已忽略);请提供更长、更唯一的上下文,或设置 replace_all=true",
-                windows.len()
-            ));
-        }
-        let picked: &[(usize, usize)] = if replace_all {
-            &windows
-        } else {
-            &windows[..1]
-        };
-        (splice_windows(&text, picked, new), picked.len())
-    };
-    let backup_id = backup::snapshot_in(backup_base, root, &path, None, None)?;
-    write_atomic(&path, updated.as_bytes())?;
-    audit("fs_edit", rel, updated.len());
-    Ok(EditResult {
-        rel: rel.to_string(),
-        replaced,
-        bytes: updated.len() as u64,
-        lines: count_lines(&updated),
-        backup_id,
-    })
+        return Ok((updated, if replace_all { count } else { 1 }));
+    }
+
+    // 精确匹配失败:退化为「整行宽松匹配」(忽略行尾空白/CRLF/弯引号/破折号差异),
+    // 避免模型因排版字符差异陷入反复重试。
+    let windows = fuzzy_windows(text, old);
+    if windows.is_empty() {
+        return Err(format!(
+            "未在 `{rel}` 中找到待替换片段(区分大小写与空白);{}。请先用 fs_read 读取原文,再逐字给出完全一致的片段",
+            nearest_line_hint(text, old)
+        ));
+    }
+    if windows.len() > 1 && !replace_all {
+        return Err(format!(
+            "待替换片段在 `{rel}` 中宽松匹配到 {} 处(行尾空白/引号/破折号差异已忽略);请提供更长、更唯一的上下文,或设置 replace_all=true",
+            windows.len()
+        ));
+    }
+    let picked: &[(usize, usize)] = if replace_all { &windows } else { &windows[..1] };
+    Ok((splice_windows(text, picked, new), picked.len()))
 }
 
 /// 行尾空白、CRLF、弯引号与破折号归一化(只用于宽松匹配,不回写归一化结果)。
@@ -165,9 +184,7 @@ fn fuzzy_windows(text: &str, old: &str) -> Vec<(usize, usize)> {
 /// 用 `new` 替换若干个已定位的区间(游标顺序拼接,兼容多窗口)。
 /// 原文区间是 CRLF 时,把 `new` 的换行也统一成 CRLF。
 fn splice_windows(text: &str, windows: &[(usize, usize)], new: &str) -> String {
-    let crlf = windows
-        .iter()
-        .any(|&(s, e)| text[s..e].contains("\r\n"));
+    let crlf = windows.iter().any(|&(s, e)| text[s..e].contains("\r\n"));
     let block = if crlf {
         new.replace("\r\n", "\n").replace('\n', "\r\n")
     } else {
@@ -184,7 +201,7 @@ fn splice_windows(text: &str, windows: &[(usize, usize)], new: &str) -> String {
     out
 }
 
-/// 匹配失败时给出最接近的行号与内容,减少模型盲试。
+/// 匹配失败时给出最接近的行号与前后各 5 行带行号原文,减少模型盲试。
 fn nearest_line_hint(text: &str, old: &str) -> String {
     let target = old
         .lines()
@@ -195,20 +212,34 @@ fn nearest_line_hint(text: &str, old: &str) -> String {
     let mut best: Option<(usize, usize, &str)> = None;
     for (i, line) in text.lines().enumerate() {
         let score = common_prefix_chars(&target, line.trim());
-        if best.map_or(true, |(_, b, _)| score > b) {
+        if best.is_none_or(|(_, b, _)| score > b) {
             best = Some((i + 1, score, line));
         }
     }
-    match best {
-        Some((n, score, line)) if score >= 3 => {
-            format!("最接近的是第 {n} 行:`{}`", truncate_chars(line.trim(), 80))
-        }
-        Some((n, _, line)) => format!(
-            "可先查看第 {n} 行附近:`{}`",
-            truncate_chars(line.trim(), 80)
+    let (summary, nearest) = match best {
+        Some((n, score, line)) if score >= 3 => (
+            format!("最接近的是第 {n} 行:`{}`", truncate_chars(line.trim(), 80)),
+            n,
         ),
-        None => "文件为空".into(),
-    }
+        Some((n, _, line)) => (
+            format!(
+                "可先查看最接近的第 {n} 行附近:`{}`",
+                truncate_chars(line.trim(), 80)
+            ),
+            n,
+        ),
+        None => return "文件为空".into(),
+    };
+    let lines: Vec<&str> = text.lines().collect();
+    let start = nearest.saturating_sub(5).max(1);
+    let end = (nearest + 5).min(lines.len());
+    let context = lines[start - 1..end]
+        .iter()
+        .enumerate()
+        .map(|(offset, line)| format!("{} | {}", start + offset, line))
+        .collect::<Vec<_>>()
+        .join("\n");
+    format!("{summary};附近原文(第 {start}-{end} 行,前后最多各 5 行):\n{context}")
 }
 
 fn common_prefix_chars(a: &str, b: &str) -> usize {

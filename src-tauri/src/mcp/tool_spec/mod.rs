@@ -16,11 +16,24 @@ use crate::provider::{ToolDef, ToolFunctionDef};
 
 mod media;
 mod meta;
+mod orchestration;
 mod readonly;
+mod test_run;
 mod write;
 
-pub use readonly::readonly_tool_defs;
-pub use write::write_tool_defs;
+pub fn readonly_tool_defs() -> Vec<ToolDef> {
+    let mut defs = readonly::readonly_tool_defs();
+    defs.push(meta::skill_load_def());
+    defs.extend(orchestration::readonly_orchestration_tool_defs());
+    defs
+}
+
+pub fn write_tool_defs() -> Vec<ToolDef> {
+    let mut defs = write::write_tool_defs();
+    defs.push(test_run::test_run_tool_def());
+    defs.extend(orchestration::write_orchestration_tool_defs());
+    defs
+}
 
 /// 全部内置工具名(只读 + 写入)。从 schema 定义单源派生,
 /// 避免 `mcp::builtin` 再维护一份硬编码名单。

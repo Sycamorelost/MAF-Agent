@@ -1,13 +1,13 @@
 use super::*;
 
 #[test]
-fn builtin_has_19_unique_agents() {
+fn builtin_has_16_unique_agents() {
     let list = builtin_templates();
-    assert_eq!(list.len(), 19);
+    assert_eq!(list.len(), 16);
     let mut ids: Vec<&str> = list.iter().map(|t| t.agent_id.as_str()).collect();
     ids.sort();
     ids.dedup();
-    assert_eq!(ids.len(), 19, "agent_id 必须唯一");
+    assert_eq!(ids.len(), 16, "agent_id 必须唯一");
     for t in &list {
         assert!(
             CATEGORIES.contains(&t.category.as_str()),
@@ -23,18 +23,18 @@ fn builtin_has_19_unique_agents() {
         );
         assert!(!t.input_hints.is_empty(), "{} 缺 input_hints", t.agent_id);
     }
-    // 删除 translator + ai-flavor-detector/rewriter 后:chat=3,doc=2(少了 ai-flavor-detector+rewriter),
-    // create=1(少了 translator),其他不变。总计 3+2+2+1+1+2+2+2+4=19
+    // 删除 translator / 去AI味 / 重叠报告类模板后:
+    // chat=3,doc=2,dev=3,create=1,ops=1,meta=1,study=2,work=1,academic=2 = 16
     let expect = [
         ("chat", 3),
         ("doc", 2),
-        ("dev", 2),
+        ("dev", 3),
         ("create", 1),
         ("ops", 1),
-        ("meta", 2),
+        ("meta", 1),
         ("study", 2),
-        ("work", 2),
-        ("academic", 4),
+        ("work", 1),
+        ("academic", 2),
     ];
     for (c, want) in expect {
         let n = list.iter().filter(|t| t.category == c).count();
@@ -62,35 +62,6 @@ fn builtin_prompts_match_templates() {
         crate::agents_prompts::prompt_for("diff-reader").is_empty(),
         "未注册的 diff-reader 不应再有提示词"
     );
-}
-
-/// R3 B4:去 AI 味 4 专用智能体,tool_policy/doc_pipeline 按 val.md §5.4 表。
-#[test]
-fn builtin_aiflavor_agents_policy() {
-    let list = builtin_templates();
-    let expect = [
-        // ai-flavor-detector + rewriter 已删除
-        ("academic-voice", vec!["fs_read"], "resident"),
-        ("style-anchor", vec![], "off"),
-    ];
-    for (id, tools, pipeline) in expect {
-        let t = list
-            .iter()
-            .find(|t| t.agent_id == id)
-            .unwrap_or_else(|| panic!("缺少 {id}"));
-        let want: Vec<String> = tools.iter().map(|s| s.to_string()).collect();
-        assert_eq!(
-            t.tool_policy.as_deref(),
-            Some(want.as_slice()),
-            "{id} tool_policy 不符"
-        );
-        assert_eq!(t.doc_pipeline, pipeline, "{id} doc_pipeline 不符");
-        assert_eq!(t.memory_strategy, "none");
-        assert!(!t.memory_write, "{id} 不应写记忆");
-        // v2 字段消费收口(R3-D):四个入口智能体必须有开场白与追问建议
-        assert!(!t.opening_message.trim().is_empty(), "{id} 缺少开场白");
-        assert!(!t.suggestions.is_empty(), "{id} 缺少追问建议");
-    }
 }
 
 /// 记忆读写矩阵:strategy=none 的模板不允许写记忆;full/summary 必须可写。
@@ -173,4 +144,24 @@ fn render_prompt_substitutes_known_vars() {
 #[test]
 fn render_prompt_without_vars_unchanged() {
     assert_eq!(render_prompt("普通提示词", "m"), "普通提示词");
+}
+
+#[test]
+fn orchestrator_prompt_defines_all_selection_rules() {
+    let prompt = crate::agents_prompts::orchestrator_prompt();
+    for pattern in [
+        "orchestrator-worker",
+        "pipeline",
+        "planner-executor-critic",
+        "map-reduce",
+        "≥3",
+        "高风险",
+        "通过/不通过",
+        "全库只读扫描",
+    ] {
+        assert!(
+            prompt.contains(pattern),
+            "编排提示词缺少选择规则：{pattern}"
+        );
+    }
 }

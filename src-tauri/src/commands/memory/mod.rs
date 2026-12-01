@@ -52,10 +52,10 @@ pub use diff::{
     read_memory_version, rollback_memory, snapshot_memory, unwatch_memory, watch_memory,
     write_memory,
 };
-pub use summarize::{SummarizeMemoryInput, summarize_memory};
 pub use longterm::{
     MemoryEntityInfo, MemoryGraphInfo, MemoryRelationInfo, mcp_clear_memory, mcp_memory_graph,
 };
+pub use summarize::{SummarizeMemoryInput, summarize_memory};
 
 #[cfg(test)]
 mod tests {

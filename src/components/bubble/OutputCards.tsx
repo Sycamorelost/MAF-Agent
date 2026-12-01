@@ -142,13 +142,13 @@ function ImageCard({ file, sessionId }: { file: CardFile; sessionId?: string }) 
   return (
     <div className="out-card">
       {url ? (
-        <img
-          className="out-thumb"
-          src={url}
-          alt={file.name}
-          title="点击放大"
+        <button
+          type="button"
+          style={{ display: 'block', flex: 'none', padding: 0, lineHeight: 0 }}
           onClick={() => setZoom(true)}
-        />
+        >
+          <img className="out-thumb" src={url} alt={file.name} title="点击放大" />
+        </button>
       ) : (
         <div className="out-thumb out-thumb-empty">{err ? '无法预览' : '…'}</div>
       )}

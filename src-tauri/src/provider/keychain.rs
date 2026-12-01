@@ -69,7 +69,12 @@ fn restrict_dir_permissions(dir: &std::path::Path) -> Result<(), String> {
     let user = std::env::var("USERNAME").map_err(|_| "缺少 USERNAME 环境变量".to_string())?;
     let status = std::process::Command::new("icacls")
         .arg(dir)
-        .args(["/inheritance:r", "/grant:r", &format!("{user}:(OI)(CI)F"), "/Q"])
+        .args([
+            "/inheritance:r",
+            "/grant:r",
+            &format!("{user}:(OI)(CI)F"),
+            "/Q",
+        ])
         .creation_flags(0x0800_0000)
         .status()
         .map_err(|e| format!("运行 icacls 失败: {e}"))?;
@@ -92,7 +97,9 @@ fn restrict_dir_permissions(dir: &std::path::Path) -> Result<(), String> {
 #[cfg(target_os = "windows")]
 fn grant_current_user(path: &std::path::Path) -> bool {
     use std::os::windows::process::CommandExt;
-    let Ok(user) = std::env::var("USERNAME") else { return false; };
+    let Ok(user) = std::env::var("USERNAME") else {
+        return false;
+    };
     std::process::Command::new("icacls")
         .arg(path)
         .args(["/inheritance:r", "/grant:r", &format!("{user}:F"), "/Q"])
@@ -132,100 +139,8 @@ fn secret_path(provider_id: &str) -> Result<PathBuf, String> {
 // ---------------- DPAPI(Windows) ----------------
 
 #[cfg(target_os = "windows")]
-mod dpapi {
-    use std::ffi::c_void;
-
-    #[repr(C)]
-    struct DataBlob {
-        cb_data: u32,
-        pb_data: *mut u8,
-    }
-
-    #[link(name = "crypt32")]
-    unsafe extern "system" {
-        fn CryptProtectData(
-            p_data_in: *const DataBlob,
-            sz_data_descr: *const u16,
-            p_optional_entropy: *const DataBlob,
-            pv_reserved: *mut c_void,
-            p_prompt_struct: *const c_void,
-            dw_flags: u32,
-            p_data_out: *mut DataBlob,
-        ) -> i32;
-        fn CryptUnprotectData(
-            p_data_in: *const DataBlob,
-            ppsz_data_descr: *mut *mut u16,
-            p_optional_entropy: *const DataBlob,
-            pv_reserved: *mut c_void,
-            p_prompt_struct: *const c_void,
-            dw_flags: u32,
-            p_data_out: *mut DataBlob,
-        ) -> i32;
-    }
-
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn LocalFree(h_mem: *mut c_void) -> *mut c_void;
-    }
-
-    /// DPAPI 加密:返回密文 blob。
-    pub fn protect(plain: &[u8]) -> Result<Vec<u8>, String> {
-        unsafe {
-            let input = DataBlob {
-                cb_data: plain.len() as u32,
-                pb_data: plain.as_ptr() as *mut u8,
-            };
-            let mut output = DataBlob {
-                cb_data: 0,
-                pb_data: std::ptr::null_mut(),
-            };
-            let ok = CryptProtectData(
-                &input,
-                std::ptr::null(),
-                std::ptr::null(),
-                std::ptr::null_mut(),
-                std::ptr::null(),
-                0,
-                &mut output,
-            );
-            if ok == 0 || output.pb_data.is_null() {
-                return Err("CryptProtectData 调用失败".into());
-            }
-            let out = std::slice::from_raw_parts(output.pb_data, output.cb_data as usize).to_vec();
-            LocalFree(output.pb_data as *mut c_void);
-            Ok(out)
-        }
-    }
-
-    /// DPAPI 解密。
-    pub fn unprotect(blob: &[u8]) -> Result<Vec<u8>, String> {
-        unsafe {
-            let input = DataBlob {
-                cb_data: blob.len() as u32,
-                pb_data: blob.as_ptr() as *mut u8,
-            };
-            let mut output = DataBlob {
-                cb_data: 0,
-                pb_data: std::ptr::null_mut(),
-            };
-            let ok = CryptUnprotectData(
-                &input,
-                std::ptr::null_mut(),
-                std::ptr::null(),
-                std::ptr::null_mut(),
-                std::ptr::null(),
-                0,
-                &mut output,
-            );
-            if ok == 0 || output.pb_data.is_null() {
-                return Err("CryptUnprotectData 调用失败(密钥不匹配或文件损坏)".into());
-            }
-            let out = std::slice::from_raw_parts(output.pb_data, output.cb_data as usize).to_vec();
-            LocalFree(output.pb_data as *mut c_void);
-            Ok(out)
-        }
-    }
-}
+#[path = "keychain/dpapi.rs"]
+mod dpapi;
 
 // ---------------- AES-GCM 回退(非 Windows / 旧格式兼容) ----------------
 
@@ -447,88 +362,8 @@ pub fn list_stored() -> Result<Vec<String>, String> {
 
 // ---------------- 通用值加解密(供 MCP headers 等非 provider 场景复用) ----------------
 
-/// 加密任意字符串值,返回带 `enc:` 前缀的密文(可安全写入配置文件)。
-/// Windows 走 DPAPI,其他平台走 AES-GCM(key 绑定用户名+主机名)。
-pub fn encrypt_value(plain: &str) -> Result<String, String> {
-    #[cfg(target_os = "windows")]
-    {
-        let blob = dpapi::protect(plain.as_bytes())?;
-        Ok(format!("{}{}", ENC_PREFIX, B64.encode(&blob)))
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        // 复用 AES-GCM,但用固定 aad "mcp-headers"(无 provider_id 语义)
-        aes_encrypt_with_aad("mcp-headers", plain)
-    }
-}
-
-/// 解密 `encrypt_value` 产出的密文。未带 `enc:` 前缀视为明文直接返回(兼容旧配置)。
-pub fn decrypt_value(encoded: &str) -> Result<String, String> {
-    let trimmed = encoded.trim();
-    if !trimmed.starts_with(ENC_PREFIX) {
-        return Ok(trimmed.to_string());
-    }
-    let b64 = &trimmed[ENC_PREFIX.len()..];
-    #[cfg(target_os = "windows")]
-    {
-        let blob = B64
-            .decode(b64)
-            .map_err(|e| format!("base64 decode failed: {e}"))?;
-        let bytes = dpapi::unprotect(&blob)?;
-        String::from_utf8(bytes).map_err(|e| format!("utf-8 decode failed: {e}"))
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        aes_decrypt_with_aad("mcp-headers", b64)
-    }
-}
-
-/// `enc:` 前缀,用于标识已加密的值(区别于明文)。
-const ENC_PREFIX: &str = "enc:";
-
-#[cfg(not(target_os = "windows"))]
-fn aes_encrypt_with_aad(aad: &str, plain: &str) -> Result<String, String> {
-    let key = derive_key();
-    let cipher = Aes256Gcm::new((&key).into());
-    let mut nonce_bytes = [0u8; 12];
-    rand::thread_rng().fill_bytes(&mut nonce_bytes);
-    let nonce = Nonce::from_slice(&nonce_bytes);
-    let ciphertext = cipher
-        .encrypt(
-            nonce,
-            Payload {
-                msg: plain.as_bytes(),
-                aad: aad.as_bytes(),
-            },
-        )
-        .map_err(|e| format!("encrypt failed: {e}"))?;
-    let mut blob = Vec::with_capacity(12 + ciphertext.len());
-    blob.extend_from_slice(&nonce_bytes);
-    blob.extend_from_slice(&ciphertext);
-    Ok(B64.encode(&blob))
-}
-
-#[cfg(not(target_os = "windows"))]
-fn aes_decrypt_with_aad(aad: &str, encoded: &str) -> Result<String, String> {
-    let blob = B64
-        .decode(encoded.trim())
-        .map_err(|e| format!("base64 decode failed: {e}"))?;
-    if blob.len() < 12 {
-        return Err("secret corrupted".into());
-    }
-    let (nonce_bytes, ciphertext) = blob.split_at(12);
-    let cipher = Aes256Gcm::new((&derive_key()).into());
-    let plain = cipher
-        .decrypt(
-            Nonce::from_slice(nonce_bytes),
-            Payload {
-                msg: ciphertext,
-                aad: aad.as_bytes(),
-            },
-        )
-        .map_err(|_| "decrypt failed (key mismatch or corrupted)".to_string())?;
-    String::from_utf8(plain).map_err(|e| format!("utf-8 decode failed: {e}"))
-}
+mod value;
+pub use value::{decrypt_value, encrypt_value};
 
 /// 防止模块未使用的死代码警告;db 模块在这里被引用来确保 data 目录初始化完成。
 #[allow(dead_code)]
@@ -537,119 +372,5 @@ fn _ensure_db_init() {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn roundtrip_encrypt_decrypt() {
-        let pid = "test_provider_roundtrip";
-        let key = "sk-test-1234567890abcdef";
-        store(pid, key).unwrap();
-        let got = load(pid).unwrap();
-        assert_eq!(got, Some(key.to_string()));
-        remove(pid).unwrap();
-        assert_eq!(load(pid).unwrap(), None);
-    }
-
-    #[test]
-    fn different_provider_different_file() {
-        store("p_a", "key_a").unwrap();
-        store("p_b", "key_b").unwrap();
-        assert_eq!(load("p_a").unwrap().unwrap(), "key_a");
-        assert_eq!(load("p_b").unwrap().unwrap(), "key_b");
-        remove("p_a").unwrap();
-        remove("p_b").unwrap();
-    }
-
-    #[test]
-    fn list_stored_returns_ids() {
-        store("p_list_1", "k1").unwrap();
-        store("p_list_2", "k2").unwrap();
-        let ids = list_stored().unwrap();
-        assert!(ids.contains(&"p_list_1".to_string()));
-        assert!(ids.contains(&"p_list_2".to_string()));
-        remove("p_list_1").unwrap();
-        remove("p_list_2").unwrap();
-    }
-
-    /// 多槽位:各槽位独立存储,互不影响;list_slots 精确枚举。
-    #[test]
-    fn slot_roundtrip_and_listing() {
-        let pid = "test_provider_slots";
-        store_slot(pid, 0, "k0").unwrap();
-        store_slot(pid, 1, "k1").unwrap();
-        store_slot(pid, 3, "k3").unwrap();
-        assert_eq!(load_slot(pid, 0).unwrap().unwrap(), "k0");
-        assert_eq!(load_slot(pid, 1).unwrap().unwrap(), "k1");
-        assert_eq!(load_slot(pid, 2).unwrap(), None);
-        assert_eq!(load_slot(pid, 3).unwrap().unwrap(), "k3");
-        assert_eq!(list_slots(pid).unwrap(), vec![0, 1, 3]);
-        delete_slot(pid, 1).unwrap();
-        assert_eq!(list_slots(pid).unwrap(), vec![0, 3]);
-        // remove 清空全部槽位
-        remove(pid).unwrap();
-        assert!(list_slots(pid).unwrap().is_empty());
-    }
-
-    /// list_stored 对多槽位 provider 去重后只出现一次。
-    #[test]
-    fn list_stored_dedupes_multislot() {
-        let pid = "p_multi_stored";
-        store_slot(pid, 0, "k0").unwrap();
-        store_slot(pid, 1, "k1").unwrap();
-        let ids = list_stored().unwrap();
-        assert_eq!(ids.iter().filter(|s| *s == pid).count(), 1);
-        remove(pid).unwrap();
-    }
-
-    /// 槽位路径同样拒绝路径遍历。
-    #[test]
-    fn slot_path_rejects_traversal() {
-        assert!(slot_path("../../evil", 1).is_err());
-        assert!(store_slot("a/b", 1, "k").is_err());
-        assert!(load_slot("a\\b", 1).is_err());
-        assert!(delete_slot("../../evil", 2).is_err());
-        assert!(list_slots("../evil").is_err());
-    }
-
-    /// H2 回归:路径遍历 provider_id 必须在 secret_path 被拒绝。
-    #[test]
-    fn secret_path_rejects_traversal() {
-        assert!(secret_path("../../evil").is_err());
-        assert!(secret_path("a/b").is_err());
-        assert!(secret_path("a\\b").is_err());
-        assert!(secret_path("").is_err());
-        // 入口层同步覆盖:store/load/remove 均应直接报错且不触盘
-        assert!(store("../../evil", "k").is_err());
-        assert!(load("../../evil").is_err());
-        assert!(remove("../../evil").is_err());
-    }
-
-    /// P2:secrets 目录权限收紧后不再继承父目录 ACL(Windows),Unix 为 0700。
-    #[cfg(unix)]
-    #[test]
-    fn secrets_dir_is_owner_only() {
-        use std::os::unix::fs::PermissionsExt;
-        ensure_secrets_dir().unwrap();
-        let mode = fs::metadata(secrets_dir()).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o700, "secrets 目录应仅所有者可访问");
-    }
-
-    /// P2:Windows 下用 icacls 断开继承,只保留当前用户。
-    #[cfg(target_os = "windows")]
-    #[test]
-    fn secrets_dir_drops_acl_inheritance() {
-        ensure_secrets_dir().unwrap();
-        let out = std::process::Command::new("icacls")
-            .arg(secrets_dir())
-            .output()
-            .expect("运行 icacls 失败");
-        let text = String::from_utf8_lossy(&out.stdout).to_string();
-        assert!(
-            !text.contains("(I)"),
-            "secrets 目录不应再继承父目录 ACL:\n{text}"
-        );
-        let user = std::env::var("USERNAME").unwrap();
-        assert!(text.contains(&user), "应保留当前用户权限:\n{text}");
-    }
-}
+#[path = "keychain_tests.rs"]
+mod tests;

@@ -3,7 +3,7 @@
 //! 归档只改 `sessions.archived` 标记,不改 updated、不动消息与记忆,
 //! 因此恢复后一切属性原样保留。列表主查询在 `db::sessions::list`。
 
-use crate::db::sessions::{self, SessionRow, SELECT_COLS};
+use crate::db::sessions::{self, SELECT_COLS, SessionRow};
 
 /// 已归档会话(侧栏「已归档」分组数据源)。
 ///

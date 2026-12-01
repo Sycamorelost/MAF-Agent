@@ -47,7 +47,6 @@ export default function ChatPage({ compactTools = false }: { compactTools?: bool
     sessionId ? s.streaming[sessionId] !== undefined : false,
   );
   const sessions = useSessionsStore((s) => s.sessions);
-  const setSessionAgent = useSessionsStore((s) => s.setAgent);
   const current = useProvidersStore((s) => s.current);
   // 单模型配置(迭代 D8):思考默认档与交接预选策略
   const modelConfig = useProvidersStore((s) => s.modelConfig);
@@ -75,7 +74,6 @@ export default function ChatPage({ compactTools = false }: { compactTools?: bool
     [],
   );
   const [modelSwitchOpen, setModelSwitchOpen] = useState(false);
-  const [agentPickerOpen, setAgentPickerOpen] = useState(false);
 
   // 已归档会话同样可打开查看/继续对话,查找时需覆盖归档列表
   const session =
@@ -282,7 +280,6 @@ export default function ChatPage({ compactTools = false }: { compactTools?: bool
             sessionId={sessionId}
             session={session}
             current={current}
-            agent={agent}
             compactTools={compactTools}
             composerText={composerText}
             setComposerText={setComposerText}
@@ -304,7 +301,6 @@ export default function ChatPage({ compactTools = false }: { compactTools?: bool
             setError={chat.setError}
             onResumeFollow={resumeFollow}
             onOpenModelSwitch={() => setModelSwitchOpen(true)}
-            onOpenAgentPicker={() => setAgentPickerOpen(true)}
             onSelectThinking={(sel) => setThinking(sessionId, sel)}
           />
           {/* 会话纲要:右缘贴边短横线(每条 = 一次回答),hover 展开完整浮层;两种模式都保留(P1) */}
@@ -321,8 +317,6 @@ export default function ChatPage({ compactTools = false }: { compactTools?: bool
       </div>
 
       <ChatDialogs
-        sessionId={sessionId}
-        sessionAgentId={session?.agent_id ?? null}
         memoryBody={memoryDto?.body ?? ''}
         modelSwitchOpen={modelSwitchOpen}
         onCloseModelSwitch={() => setModelSwitchOpen(false)}
@@ -330,16 +324,6 @@ export default function ChatPage({ compactTools = false }: { compactTools?: bool
         retryTarget={chat.retryTarget}
         onCloseRetryModel={() => chat.setRetryTarget(null)}
         onPickRetryModel={chat.onPickRetryModel}
-        agentPickerOpen={agentPickerOpen}
-        onCloseAgentPicker={() => setAgentPickerOpen(false)}
-        onSelectAgent={async (agentId) => {
-          setAgentPickerOpen(false);
-          try {
-            await setSessionAgent(sessionId, agentId);
-          } catch (e) {
-            chat.setError(`切换智能体失败:${e instanceof Error ? e.message : String(e)}`);
-          }
-        }}
         handoff={handoff}
         handoffDefaultStrategy={handoffDefaultStrategy}
         onHandoffConfirm={onHandoffConfirm}

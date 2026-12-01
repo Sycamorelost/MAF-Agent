@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use super::super::style::DocStyle;
 use super::super::style::HeadingNumbering;
 use super::super::style::brand::BrandTokens;
-use super::reference_docx;
 use super::super::templates;
+use super::reference_docx;
 
 /// 参数包格式版本。
 pub const SCHEMA_VERSION: u32 = 1;
@@ -152,9 +152,15 @@ impl StylePack {
         {
             return Err("style_pack.margins 不能为负".into());
         }
-        for size in [self.body_size, self.table_size, self.caption_size, self.meta_size, self.title_size]
-            .into_iter()
-            .flatten()
+        for size in [
+            self.body_size,
+            self.table_size,
+            self.caption_size,
+            self.meta_size,
+            self.title_size,
+        ]
+        .into_iter()
+        .flatten()
         {
             if !(8..=120).contains(&size) {
                 return Err(format!("style_pack 字号 {size} 超出 8..=120 半点范围"));

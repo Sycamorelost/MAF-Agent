@@ -5,7 +5,13 @@
 
 /// 画布尺寸(英寸,16:9)
 pub(super) const SLIDE_W_IN: f64 = 13.333;
-pub(super) const SLIDE_H_IN: f64 = 7.5;
+pub(super) const SLIDE_W_EMU: u32 = 12_191_695;
+pub(super) const SLIDE_H_EMU: u32 = 6_858_000;
+pub(super) const TEXT_W_IN: f64 = 9.0;
+pub(super) const TWO_COL_W_IN: f64 = 4.5;
+pub(super) const IMAGE_RIGHT_X_IN: f64 = 9.55;
+pub(super) const IMAGE_RIGHT_W_IN: f64 = 3.1;
+pub(super) const IMAGE_RIGHT_H_IN: f64 = 4.55;
 
 /// 版心:左右留白、内容起始/结束高度与宽度
 pub(super) const MARGIN_X_IN: f64 = 0.6;
@@ -222,7 +228,12 @@ pub(super) fn install_pack(raw: &str) -> Result<String, String> {
 /// 查找已登记的自定义主题包。
 pub(super) fn custom_pack(name: &str) -> Option<ThemePack> {
     let key = name.trim().to_ascii_lowercase();
-    CUSTOM_THEMES.read().ok()?.iter().find(|p| p.name == key).cloned()
+    CUSTOM_THEMES
+        .read()
+        .ok()?
+        .iter()
+        .find(|p| p.name == key)
+        .cloned()
 }
 
 /// 取生效颜色:自定义主题优先,否则用内置色板。

@@ -20,11 +20,11 @@ use migrate_v1::{
 };
 use v16::{
     MIGRATION_STUDY_P1, MIGRATION_V17_INDEX, MIGRATION_V18_INDEX, MIGRATION_V19_TODOS,
-    MIGRATION_V20_INDEX, MIGRATION_V21_AIFLAVOR, MIGRATION_V22_DOC_CHUNKS,
+    MIGRATION_V20_INDEX, MIGRATION_V21_AIFLAVOR, MIGRATION_V22_DOC_CHUNKS, MIGRATION_V43_INDEX,
 };
 
 /// 当前 schema 版本。每次结构变更 +1 并追加迁移 SQL。
-pub const SCHEMA_VERSION: i32 = 42;
+pub const SCHEMA_VERSION: i32 = 43;
 
 // V29(P8.1 项目化升级):folders → projects,加字段对齐 Cursor Projects 设计。
 // - 重命名 folders → projects(SQLite ALTER TABLE RENAME)
@@ -247,8 +247,9 @@ pub fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     ensure_column(&tx, "usage_record", "cached_tokens", "INTEGER")?;
     ensure_column(&tx, "usage_record", "cost_nano", "INTEGER")?;
     tx.execute_batch(MIGRATION_V17_INDEX)?;
-    // V18(维度复合索引):agent_id + created_at 覆盖 summary_by(agent) 查询。
+    // V18(维度复合索引)+ V43(会话级用量统计索引):agent_id / session_id 过滤。
     tx.execute_batch(MIGRATION_V18_INDEX)?;
+    tx.execute_batch(MIGRATION_V43_INDEX)?;
     // V19(harness 任务清单):todos 表。
     tx.execute_batch(MIGRATION_V19_TODOS)?;
     // V20(PERF-3):会话列表 / 附件列表的支撑索引。
@@ -341,7 +342,6 @@ pub fn migrate(conn: &Connection) -> rusqlite::Result<()> {
         )
         .unwrap_or(0)
         > 0;
-
     // sessions 的文件夹列:优先用 project_id,旧库可能还是 folder_id
     if !has_projects_col && !has_folders_col {
         ensure_column(&tx, "sessions", "folder_id", "TEXT")?;

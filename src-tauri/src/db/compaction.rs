@@ -62,9 +62,15 @@ pub fn save_on(
     Ok(())
 }
 
-pub fn save(session_id: &str, through_msg_id: i64, summary: &str) -> Result<(), String> {
-    let conn = crate::db::conn().lock().map_err(|e| e.to_string())?;
-    save_on(&conn, session_id, through_msg_id, summary)
+/// 对话热路径压缩落库:不在 tokio worker 上等待全局 SQLite 锁。
+pub async fn save_async(
+    session_id: &str,
+    through_msg_id: i64,
+    summary: &str,
+) -> Result<(), String> {
+    let sid = session_id.to_string();
+    let summary = summary.to_string();
+    crate::db::with_conn_blocking(move |conn| save_on(conn, &sid, through_msg_id, &summary)).await
 }
 
 /// 会话历史被清空/重写时丢弃旧摘要,避免水位线指向已不存在的消息。

@@ -12,6 +12,7 @@
 mod chunk;
 mod common;
 mod edit;
+mod edit_many;
 mod export;
 mod grep;
 mod io;
@@ -22,6 +23,7 @@ pub use chunk::{
 pub use common::{FileEntry, MAX_READ_CHARS, SheetInput, WriteResult};
 pub use edit::EditResult;
 pub use edit::edit_text;
+pub use edit_many::{EditManyItem, edit_many_text};
 pub use export::{export_docx_ext, export_xlsx};
 pub use grep::grep;
 pub use io::{delete, list, read_text, read_text_page, root, root_for_session, write_text};
@@ -32,6 +34,8 @@ pub(crate) use chunk::{
 };
 #[cfg(test)]
 pub(crate) use edit::edit_text_in;
+#[cfg(test)]
+pub(crate) use edit_many::edit_many_text_in;
 #[cfg(test)]
 pub(crate) use export::{export_docx_in, export_xlsx_in};
 #[cfg(test)]

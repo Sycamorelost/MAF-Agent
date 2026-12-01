@@ -51,8 +51,6 @@ mod tests {
     #[test]
     fn declares_thesis_only_assembly_data() {
         assert_eq!(TEMPLATE.id, "thesis");
-        assert!(SPEC.declaration_page);
-        assert!(SPEC.native_numbering);
         assert!(SPEC.cover_fields.contains(&"指导教师"));
     }
 

@@ -1,0 +1,152 @@
+/* 子代理列表:直接融入会话正文,不使用独立卡片、标题栏或边框。 */
+.subagent-tree {
+  margin: var(--space-2) 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--font-caption);
+  min-width: 0;
+}
+
+.subagent-tree > ul,
+.subagent-receipt ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.subagent-tree > ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.subagent-row {
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.subagent-main {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 3px 0;
+  line-height: 1.55;
+}
+
+.subagent-ic {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+  box-sizing: border-box;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  color: var(--text-4);
+}
+
+.subagent-ic.is-ok {
+  color: var(--ok);
+}
+.subagent-ic.is-err {
+  color: var(--err);
+}
+.subagent-ic.is-active {
+  color: var(--brand);
+  border-top-color: transparent;
+  animation: subagent-spin 0.8s linear infinite;
+}
+
+@keyframes subagent-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.subagent-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+  /* 默认严格单行;完整标题保留在 title,过程与回执由用户按需展开。 */
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subagent-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-4);
+  cursor: pointer;
+}
+
+.subagent-toggle:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.subagent-status {
+  flex: none;
+  color: var(--text-4);
+  font-size: var(--font-micro);
+  white-space: nowrap;
+}
+
+.subagent-details {
+  margin: 0 0 var(--space-2) 23px;
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--border);
+  color: var(--text-3);
+  font-size: var(--font-micro);
+  /* 展开内容限高滚动,长回执不把对话流整体撑长 */
+  max-height: 40vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.subagent-detail-meta {
+  margin: 0 0 2px;
+  color: var(--text-4);
+}
+.subagent-detail-action {
+  margin: 2px 0;
+}
+
+.subagent-history {
+  margin: var(--space-1) 0 0;
+  padding-left: 18px;
+  color: var(--text-3);
+}
+
+.subagent-receipt {
+  margin-top: var(--space-1);
+}
+.subagent-receipt p {
+  margin: 2px 0;
+}
+
+@media (max-width: 560px) {
+  .subagent-tree {
+    font-size: var(--font-micro);
+  }
+  .subagent-details {
+    margin-left: 19px;
+  }
+}

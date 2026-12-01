@@ -31,13 +31,10 @@ pub struct AppSettings {
     /// 首次启动引导是否已完成(R3 首次安装向导)
     #[serde(default)]
     pub first_run_completed: bool,
-    /// 用户自定义应用名称(空 = 使用 "myAgent",仅影响窗口标题/托盘/快捷方式)
-    #[serde(default)]
-    pub custom_app_name: Option<String>,
     /// 用户自定义应用图标路径(空 = 使用内置图标,仅影响窗口/托盘/快捷方式)
     #[serde(default)]
     pub custom_app_icon: Option<String>,
-    /// 用户自定义首页提示语(空 = 使用默认「myAgent | 向更美好的生活出发！」)
+    /// 用户自定义首页提示语(空 = 使用默认「Question For Truth」)
     #[serde(default)]
     pub home_prompt: Option<String>,
     /// 默认工作区根目录(空 = `<数据目录>/workspace`;环境变量 `MYAGENT_WORKSPACE` 仍优先)。
@@ -65,6 +62,12 @@ pub struct AppSettings {
     /// 默认 10 分钟;大工程可调大(上限 24 小时),到点后收口并保留已生成内容。
     #[serde(default = "default_chat_timeout_minutes")]
     pub chat_timeout_minutes: u32,
+    /// 单次主对话 run 的累计 token 上限；0 = 不限，不包含子代理整树预算。
+    #[serde(default)]
+    pub run_token_budget: i64,
+    /// 单次主对话 run 的累计费用上限（纳元）；0 = 不限。
+    #[serde(default)]
+    pub run_cost_budget_nano: i64,
 }
 
 /// 生成时长下限(分钟):低于 1 分钟无法完成一次正常请求。
@@ -145,7 +148,6 @@ impl Default for AppSettings {
             hidden_nav_items: Vec::new(),
             nav_order: Vec::new(),
             first_run_completed: false,
-            custom_app_name: None,
             custom_app_icon: None,
             home_prompt: None,
             workspace_root: None,
@@ -155,7 +157,17 @@ impl Default for AppSettings {
             attachment_session_max_files: default_attachment_session_max_files(),
             attachment_session_max_mb: default_attachment_session_max_mb(),
             chat_timeout_minutes: default_chat_timeout_minutes(),
+            run_token_budget: 0,
+            run_cost_budget_nano: 0,
         }
+    }
+}
+
+impl AppSettings {
+    fn normalized(mut self) -> Self {
+        self.run_token_budget = self.run_token_budget.max(0);
+        self.run_cost_budget_nano = self.run_cost_budget_nano.max(0);
+        self
     }
 }
 
@@ -169,7 +181,8 @@ pub fn load() -> AppSettings {
     let Ok(text) = fs::read_to_string(&p) else {
         return AppSettings::default();
     };
-    serde_json::from_str(&text).unwrap_or_default()
+    let parsed: AppSettings = serde_json::from_str(&text).unwrap_or_default();
+    parsed.normalized()
 }
 
 /// 保存设置(覆盖写)。
@@ -178,7 +191,8 @@ pub fn save(settings: &AppSettings) -> Result<(), String> {
     if let Some(dir) = p.parent() {
         fs::create_dir_all(dir).map_err(|e| format!("mkdir {} failed: {e}", dir.display()))?;
     }
-    let text = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
+    let text =
+        serde_json::to_string_pretty(&settings.clone().normalized()).map_err(|e| e.to_string())?;
     fs::write(&p, text).map_err(|e| format!("write {} failed: {e}", p.display()))
 }
 
@@ -188,6 +202,15 @@ pub fn chat_timeout_minutes() -> u32 {
     load()
         .chat_timeout_minutes
         .clamp(MIN_CHAT_TIMEOUT_MINUTES, MAX_CHAT_TIMEOUT_MINUTES)
+}
+
+/// 单次主对话 run 的 (token, 纳元费用) 上限；两项均为 0 = 不限。
+pub fn run_budget() -> (u64, i64) {
+    let s = load();
+    (
+        s.run_token_budget.max(0) as u64,
+        s.run_cost_budget_nano.max(0),
+    )
 }
 
 #[cfg(test)]
@@ -207,6 +230,20 @@ mod tests {
         assert_eq!(back.summarize_model.as_deref(), Some("deepseek-chat"));
         assert!(!back.minimize_to_tray);
         assert!(back.hidden_nav_items.is_empty());
+        assert_eq!(back.run_token_budget, 0);
+        assert_eq!(back.run_cost_budget_nano, 0);
+    }
+
+    #[test]
+    fn negative_run_budgets_are_clamped_and_nan_is_rejected() {
+        let back: AppSettings = serde_json::from_str::<AppSettings>(
+            r#"{"run_token_budget":-10,"run_cost_budget_nano":-2}"#,
+        )
+        .unwrap()
+        .normalized();
+        assert_eq!(back.run_token_budget, 0);
+        assert_eq!(back.run_cost_budget_nano, 0);
+        assert!(serde_json::from_str::<AppSettings>(r#"{"run_token_budget":NaN}"#).is_err());
     }
 
     #[test]

@@ -23,7 +23,7 @@ describe('gui invoke 参数组装', () => {
   beforeEach(() => mockInvoke.mockReset());
 
   it('读取 / 保存策略', async () => {
-    mockInvoke.mockResolvedValue(POLICY as never);
+    mockInvoke.mockResolvedValue(POLICY);
     const p = await guiGetPolicy();
     expect(mockInvoke).toHaveBeenCalledWith('gui_get_policy');
     expect(p).toEqual(POLICY);

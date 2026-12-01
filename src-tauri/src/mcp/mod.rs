@@ -6,6 +6,7 @@ pub mod approval;
 pub mod builtin;
 pub mod capability;
 pub mod config;
+mod dispatch_support;
 pub mod dispatcher;
 pub mod http;
 pub mod mcp_call;
@@ -17,6 +18,8 @@ pub mod runtime;
 pub mod safety;
 pub mod shell;
 pub mod time_tool;
+pub(crate) mod tool_log_writer;
+pub(crate) mod tool_runner;
 pub mod tool_spec;
 pub mod util;
 

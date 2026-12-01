@@ -38,7 +38,8 @@ pub struct SessionRow {
     pub archived: bool,
 }
 
-pub(crate) fn row_to_session(r: &rusqlite::Row) -> rusqlite::Result<SessionRow> {    Ok(SessionRow {
+pub(crate) fn row_to_session(r: &rusqlite::Row) -> rusqlite::Result<SessionRow> {
+    Ok(SessionRow {
         id: r.get(0)?,
         title: r.get(1)?,
         created: r.get(2)?,

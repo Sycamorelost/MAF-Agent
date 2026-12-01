@@ -92,12 +92,35 @@
 }
 .chat-head .hs-stop { color: var(--err); }
 .hs-more-wrap { position: relative; display: none; flex: none; }
+/* 状态详情浮层:按内容扩宽,模型名优先一行;达到最大宽度后值再换行 */
+.hs-more-pop {
+  right: 0;
+  top: calc(100% + 4px);
+  box-sizing: border-box;
+  width: max-content;
+  min-width: calc(168px * var(--ui-scale));
+  max-width: min(calc(280px * var(--ui-scale)), 80vw);
+}
 .hs-more-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
   padding: 6px 12px;
   font-size: var(--font-sub);
   color: var(--text-2);
-  white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+.hs-more-k {
+  flex: none;
+  min-width: calc(48px * var(--ui-scale));
+  color: var(--text-3);
+}
+.hs-more-v {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* 空间自适应(plan 5.2):会话列变窄时按 工具→Token→模型 依次藏入 ··· 菜单;
    容器即 ChatPage 中栏(containerType: inline-size),与纲要横线轨同一机制 */
