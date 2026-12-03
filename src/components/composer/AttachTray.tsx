@@ -1,11 +1,6 @@
 import type { AttachmentMeta } from '../../lib/ipc';
+import { formatBytes } from '../../lib/format';
 import { IconDoc, IconImage, IconX } from '../icons';
-
-function fmtSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes}B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}K`;
-  return `${(bytes / 1024 / 1024).toFixed(1)}M`;
-}
 
 interface Props {
   attachments: AttachmentMeta[];
@@ -20,7 +15,7 @@ export default function AttachTray({ attachments, onRemoveAttachment }: Props) {
         <span key={`${a.path}-${i}`} className="attach-chip" title={a.name}>
           {a.kind === 'image' ? <IconImage size={13} /> : <IconDoc size={13} />}
           <span className="attach-name">{a.name}</span>
-          <span className="attach-size">{fmtSize(a.size)}</span>
+          <span className="attach-size">{formatBytes(a.size)}</span>
           {onRemoveAttachment && (
             <button
               type="button"

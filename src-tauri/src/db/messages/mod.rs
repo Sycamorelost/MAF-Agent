@@ -10,6 +10,7 @@
 //! 拆分(§10.2.1):`crud` 负责写入/删除,`search` 负责链式读取;
 //! 本文件保留行结构与链 CTE,并再导出原 `crate::db::messages::*` 路径。
 
+mod attachments;
 mod crud;
 mod search;
 

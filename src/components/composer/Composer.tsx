@@ -47,8 +47,8 @@ interface Props {
   /** 思考控制(v1.9.0 工作块 I):null / enabled=false 时不渲染。
    *  levels=false 仅开关(四档不可用);can_disable=false 锁定为开。 */
   thinking?: ThinkingControl | null;
-  /** 本会话模型选择器(工具条右端,发送按钮前) */
-  model?: { name: string; ready: boolean; onOpen: () => void } | null;
+  /** 本会话模型选择器(工具条右端,发送按钮前);full = `provider/model` */
+  model?: { name: string; full: string; ready: boolean; onOpen: () => void } | null;
   /** 工具条芯片只保留图标(小窗紧凑模式) */
   iconOnlyTools?: boolean;
   /** 追加到工具条的自定义 chip(智能体 / 会话设置等) */

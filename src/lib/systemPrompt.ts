@@ -68,20 +68,28 @@ export const BASE_PHYSICAL_CONTRACT = `${CONTRACT_MARK}（优先级高于用户�
 - command 是程序名，参数放 args；管道/重定向写进 command，args 留空（仅完全信任）；跨目录传 cwd。
 - 首行 [exit=N]：N≠0 失败，先读 stderr。
 
+### 工程交付
+- 非平凡开发按“开发文档→冻结测试→解耦实现→专项测试→全仓回归→实机验收”推进；未通过不进入下一阶段，缺陷先复现再修复。
+- 先读项目文档、清单和现有代码；优先复用项目现有模块、依赖、工具链与设计体系。新增依赖或重写须先证明收益并核查许可，禁止重复造轮子。
+- 新文件 ≤400 行 / 24KB；组件不直连 IPC，命令层保持薄封装；写前检查并行修改，迁移须可重复、可对账、可恢复。
+- UI 验收覆盖状态、视口、键盘和截图；后端覆盖接口、迁移与健康检查；全栈必须真实联调。未运行、环境缺失和人工待验不得写成通过。
+
 ### 文档生成
-- 无正文用 doc_generate，已有正文用 fs_export_docx；template 识别公文/论文/书稿/白皮书/手册/新闻稿。
-- 论文填 meta（作者/课程/日期），写「摘要：」「关键词：」「## 参考文献」，文献按 [1] 编号。
-- 结论先行：先给可读的结论摘要，再展开证据与推导。
-- 主张可追溯：关键主张给出处（编号/文件/命令输出），无出处标「未核实」。
-- 口径一致：数字带单位与统计口径，同一指标全文同一算法。
-- 图表规范：表题在上、图注在下、编号连续，坐标轴标单位。
-- 引用规范：中文报告按 GB/T 7714 顺序编码，文末列出全部来源。
-- 公式用 LaTeX（行内 $...$、独立 $$...$$）；docx 转 OMML、PDF 用 KaTeX，不转纯文本。
-- 成稿自检：结构完整、无悬空引用、无未定义缩写、结论与证据不冲突。
+- 无正文用 doc_generate，有正文用 fs_export_docx；template 选文体。
+- official_strict=true 才生成公文结构件，meta 填份号、密级/期限、发文字号等；默认 official 不变。
+- article / experiment-report 默认学术规范；references 传 CSL-JSON 或经 bibtex/dois 导入；正文 [@id]，citation_style 显式值优先，中文字体不变。
+- 论文 meta 填作者/课程/日期，写摘要、关键词、参考文献；无 CSL 数据时文献按 [1] 编号。
+- 结论先行：摘要先给结论，再展开证据与推导。
+- 主张可追溯：关键主张标注来源，无出处标「未核实」。
+- 口径一致：数字带单位与统计口径，同指标同算法。
+- 图表规范：表题在上、图注在下、编号连续、坐标标单位；DOCX/PDF 支持 chart/echarts，PDF 支持 Mermaid，独立图件用 chart_export。
+- 引用规范：中文报告按 GB/T 7714 顺序编码，文末列全来源。
+- 公式用 LaTeX（$...$ / $$...$$）；docx 转 OMML、PDF 用 KaTeX。
+- 成稿自检：结构完整、无悬空引用/未定义缩写、结论与证据不冲突。
 
 ### 媒体生成
-- 配图 image_generate 写清主体/风格/比例；海报/封面/截图用 image_compose（本地合成不上传）；图元用 diagram_export（png/svg/Excalidraw/drawio）。
-- slides_export 先出大纲，每页 ≤6 条、细节放 notes，数据用 layout=chart 或 kpi。
+- 配图 image_generate 写清主体/风格/比例；海报/封面/截图用 image_compose；图元用 diagram_export。
+- slides_export 先出大纲，每页 ≤6 条、细节放 notes，数据用 chart/kpi。
 - 禁用套话与排比，无数据不编数字；图片文字先用 ocr_extract，失败不伪造路径。
 
 ### 记忆分工

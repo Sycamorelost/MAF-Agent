@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { sessionPath } from '../../lib/workbench';
+import { sessionOpenPath } from '../../lib/workspace/openSession';
 import { useSessionsStore } from '../../stores/sessions';
 import type { SessionRow } from '../../lib/ipc';
 import { IconSearch, IconX } from '../icons';
@@ -60,7 +61,7 @@ export default function SearchPalette({
       void nav(`${sessionPath(it.sessionId)}?msg=${it.messageId}`);
       return;
     }
-    void nav(sessionPath(it.sessionId));
+    void nav(sessionOpenPath(it.sessionId));
   };
 
   return (
@@ -113,7 +114,7 @@ export default function SearchPalette({
                 className="palette-item"
                 onClick={() => {
                   onClose();
-                  void nav(sessionPath(s.id));
+                  void nav(sessionOpenPath(s.id));
                 }}
               >
                 <span className="palette-item-title">{s.title || '(无标题)'}</span>

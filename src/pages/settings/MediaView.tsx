@@ -82,7 +82,7 @@ export function MediaView({
               ))}
             </datalist>
           </div>
-          <div className="set-hint" style={{ color: 'var(--text-dim)', fontSize: 12 }}>
+          <div className="set-hint" style={{ color: 'var(--text-dim)', fontSize: 'var(--font-caption)' }}>
             必须填服务商的图像生成模型:OpenAI 用 gpt-image-1 / dall-e-3,智谱用
             cogview-3-flash(免费)或 cogview-4。填文本模型(如 glm-5.3)会被服务商拒绝。
             改完点下方「保存媒体设置」生效。
@@ -92,13 +92,13 @@ export function MediaView({
               className="set-hint"
               style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}
             >
-              <span style={{ color: 'var(--text-dim)', fontSize: 12 }}>该服务商可用的图像模型:</span>
+              <span style={{ color: 'var(--text-dim)', fontSize: 'var(--font-caption)' }}>该服务商可用的图像模型:</span>
               {imageLike.map((m) => (
                 <button
                   key={m}
                   type="button"
                   className="btn-ghost"
-                  style={{ fontSize: 12, padding: '2px 8px' }}
+                  style={{ fontSize: 'var(--font-caption)', padding: '2px 8px' }}
                   disabled={m === cur}
                   onClick={() => onPatchSettings({ image_model: m })}
                 >
@@ -119,7 +119,7 @@ export function MediaView({
       <div className="set-card">
         <div className="set-card-h">图片文字识别(OCR)</div>
         <div className="set-card-b">
-          <div className="set-hint" style={{ color: 'var(--text-dim)', fontSize: 12 }}>
+          <div className="set-hint" style={{ color: 'var(--text-dim)', fontSize: 'var(--font-caption)' }}>
             使用 Windows 内置 OCR 组件,无需配置或下载模型。识别语言取决于系统已安装的语言包
             (设置 → 时间和语言 → 语言 → 可选功能中的「光学字符识别」)。
           </div>

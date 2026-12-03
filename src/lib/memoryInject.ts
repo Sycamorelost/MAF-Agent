@@ -35,7 +35,7 @@ export function extractSections(body: string, wanted: string[]): string {
  * 按策略计算实际注入的记忆正文:
  *   full    — 全文
  *   summary — 仅「会话摘要」节
- *   hybrid  — 「会话摘要」+「关键事实与结论」+「待办」+「文档摘要」
+ *   hybrid  — 「会话摘要」+「关键事实与结论」+「用户偏好与约束」+「待办」+「文档摘要」
  *   none    — 不注入
  * 摘要类策略提取不到任何章节时回退全文,避免模型完全丢失上下文。
  */
@@ -45,7 +45,7 @@ export function injectByStrategy(body: string, strategy: MemoryStrategy): string
   const wanted =
     strategy === 'summary'
       ? ['会话摘要']
-      : ['会话摘要', '关键事实与结论', '待办', '文档摘要'];
+      : ['会话摘要', '关键事实与结论', '用户偏好与约束', '待办', '文档摘要'];
   const picked = extractSections(body, wanted);
   return picked || body;
 }
@@ -53,16 +53,63 @@ export function injectByStrategy(body: string, strategy: MemoryStrategy): string
 /** 截断提示标记:预留其长度,保证截断后总长不超过预算。 */
 const TRUNC_MARK = '\n\n…(记忆过长,已截断)';
 
+type BudgetSection = { text: string; dropRank: number | null };
+
+function dropRank(title: string | null): number | null {
+  if (!title || title.startsWith('会话摘要') || title.startsWith('关键事实与结论')) return null;
+  if (title.startsWith('资料')) return 0;
+  if (title.startsWith('文档摘要')) return 1;
+  if (title.startsWith('用户偏好与约束')) return 2;
+  if (title.startsWith('待办')) return 3;
+  return -1; // 自定义节先于标准低优先级节丢弃
+}
+
+function splitBudgetSections(body: string): BudgetSection[] {
+  const chunks: string[][] = [[]];
+  const ranks: Array<string | null> = [null];
+  for (const line of body.split('\n')) {
+    const heading = /^#{1,3}\s+(.*)$/.exec(line.trim());
+    if (heading && chunks[chunks.length - 1].length > 0) {
+      chunks.push([]);
+      ranks.push(heading[1].trim());
+    } else if (heading && ranks.length === 1 && chunks[0].length === 0) {
+      ranks[0] = heading[1].trim();
+    }
+    chunks[chunks.length - 1].push(line);
+  }
+  return chunks.map((lines, index) => ({
+    text: lines.join('\n'),
+    dropRank: dropRank(ranks[index]),
+  }));
+}
+
+function hardTruncate(injected: string): string {
+  const limit = MEMORY_BUDGET_TOKENS * 2;
+  let keep = Math.max(0, limit - TRUNC_MARK.length);
+  const last = keep > 0 ? injected.charCodeAt(keep - 1) : 0;
+  if (last >= 0xd800 && last <= 0xdbff) keep -= 1;
+  return `${injected.slice(0, keep)}${TRUNC_MARK}`;
+}
+
 /**
- * 注入前预算护栏:超限则硬截断并追加标记(自动压缩失败时的兜底)。
+ * 注入前预算护栏:先按「自定义节 → 资料 → 文档摘要 → 偏好 → 待办」
+ * 的顺序丢节,始终保留摘要与关键事实;仍超限才硬截断。
  * 截断后总长(含标记)不超过 MEMORY_BUDGET_TOKENS * 2 字符,
  * 且不会把代理对(emoji 等)切成孤立的高位字符。
  */
 export function enforceBudget(injected: string): string {
   const limit = MEMORY_BUDGET_TOKENS * 2;
   if (injected.length <= limit) return injected;
-  let keep = Math.max(0, limit - TRUNC_MARK.length);
-  const last = keep > 0 ? injected.charCodeAt(keep - 1) : 0;
-  if (last >= 0xd800 && last <= 0xdbff) keep -= 1;
-  return `${injected.slice(0, keep)}${TRUNC_MARK}`;
+  const sections = splitBudgetSections(injected);
+  for (const rank of [-1, 0, 1, 2, 3]) {
+    while (sections.some((section) => section.dropRank === rank)) {
+      const index = sections.findIndex((section) => section.dropRank === rank);
+      sections.splice(index, 1);
+      const candidate = sections.map((section) => section.text).join('\n');
+      if (candidate.length + TRUNC_MARK.length <= limit) {
+        return `${candidate}${TRUNC_MARK}`;
+      }
+    }
+  }
+  return hardTruncate(sections.map((section) => section.text).join('\n'));
 }

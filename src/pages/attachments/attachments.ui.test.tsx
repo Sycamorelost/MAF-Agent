@@ -4,28 +4,44 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { AttachmentsHeader } from './AttachmentsHeader';
 import { AttachmentCard } from './AttachmentCard';
 import { RejectLogModal } from './RejectLogModal';
-import { ConfirmBatchModal, TextPreviewModal } from './AttachmentModals';
+import { AttachmentPreviewModal, ConfirmBatchModal } from './AttachmentModals';
 import type { AttachmentEntry, AttachmentRejectList } from '../../lib/ipc';
 
 // 仅验证渲染分支(node 环境用 renderToStaticMarkup,不需要 DOM)
 
-const entry = (over: Partial<AttachmentEntry> = {}, meta: Partial<AttachmentEntry['meta']> = {}): AttachmentEntry =>
-  ({
-    message_id: 1,
-    session_id: 's1',
-    session_title: '会话一',
-    branch_id: 'main',
-    created: '2026-11-01T10:00:00Z',
-    meta: {
-      name: 'a.pdf',
-      path: 'D:\\att\\s1\\a.pdf',
-      kind: 'pdf',
-      size: 2048,
-      extracted_text: null,
-      ...meta,
+const entry = (
+  over: Partial<AttachmentEntry> = {},
+  meta: Partial<AttachmentEntry['meta']> = {},
+): AttachmentEntry => ({
+  message_id: 1,
+  session_id: 's1',
+  session_title: '会话一',
+  branch_id: 'main',
+  created: '2026-11-01T10:00:00Z',
+  asset_id: 'sha-a',
+  reference_count: 1,
+  available: true,
+  references: [
+    {
+      id: 'ref-1',
+      message_id: 1,
+      session_id: 's1',
+      session_title: '会话一',
+      branch_id: 'main',
+      display_name: 'a.pdf',
+      created: '2026-11-01T10:00:00Z',
     },
-    ...over,
-  });
+  ],
+  meta: {
+    name: 'a.pdf',
+    path: 'D:\\att\\s1\\a.pdf',
+    kind: 'pdf',
+    size: 2048,
+    extracted_text: null,
+    ...meta,
+  },
+  ...over,
+});
 
 const header = (over: Partial<Parameters<typeof AttachmentsHeader>[0]> = {}) =>
   renderToStaticMarkup(
@@ -34,6 +50,11 @@ const header = (over: Partial<Parameters<typeof AttachmentsHeader>[0]> = {}) =>
       onQuery: () => {},
       kind: 'all',
       onKind: () => {},
+      sessionId: 'all',
+      onSession: () => {},
+      sessions: [],
+      view: 'table',
+      onView: () => {},
       batchMode: false,
       selectedCount: 0,
       shownCount: 0,
@@ -70,6 +91,50 @@ describe('附件中心顶栏', () => {
 });
 
 describe('附件卡片', () => {
+  it('一个资产展示引用数，删除操作明确只移除最近引用', () => {
+    const html = renderToStaticMarkup(
+      createElement(AttachmentCard, {
+        entry: entry({
+          reference_count: 2,
+          references: [
+            {
+              id: 'r1',
+              message_id: 1,
+              session_id: 's1',
+              session_title: '会话一',
+              branch_id: 'main',
+              display_name: 'a.pdf',
+              created: '2026-11-01T10:00:00Z',
+            },
+            {
+              id: 'r2',
+              message_id: 2,
+              session_id: 's2',
+              session_title: '会话二',
+              branch_id: 'main',
+              display_name: '别名.pdf',
+              created: '2026-11-02T10:00:00Z',
+            },
+          ],
+        }),
+        selectMode: false,
+        selected: false,
+        confirming: false,
+        retrying: false,
+        onPreview: () => {},
+        onInsert: () => {},
+        onLocate: () => {},
+        onDelete: () => {},
+        onToggleSelect: () => {},
+        onRetry: () => {},
+      }),
+    );
+    expect(html).toContain('2 条引用');
+    expect(html).toContain('删除最近引用，保留其他 1 条');
+    expect(html).toContain('会话二');
+    expect(html).toContain('别名.pdf');
+  });
+
   it('提取失败显示原因与重试按钮', () => {
     const html = renderToStaticMarkup(
       createElement(AttachmentCard, {
@@ -111,6 +176,44 @@ describe('附件卡片', () => {
     expect(html).not.toContain('att-retry');
     // 图片即便有 note 也不展示重试行
     expect(html).not.toContain('att-warn');
+  });
+
+  it('音频附件按扩展名提供预览入口', () => {
+    const html = renderToStaticMarkup(
+      createElement(AttachmentCard, {
+        entry: entry({}, { name: 'tone440.wav', kind: 'other', extracted_text: null }),
+        selectMode: false,
+        selected: false,
+        confirming: false,
+        retrying: false,
+        onPreview: () => {},
+        onInsert: () => {},
+        onLocate: () => {},
+        onDelete: () => {},
+        onToggleSelect: () => {},
+        onRetry: () => {},
+      }),
+    );
+    expect(html).toContain('预览');
+  });
+
+  it('ZIP 附件即使没有提取文本也提供预览入口', () => {
+    const html = renderToStaticMarkup(
+      createElement(AttachmentCard, {
+        entry: entry({}, { name: '包.zip', kind: 'other', extracted_text: null }),
+        selectMode: false,
+        selected: false,
+        confirming: false,
+        retrying: false,
+        onPreview: () => {},
+        onInsert: () => {},
+        onLocate: () => {},
+        onDelete: () => {},
+        onToggleSelect: () => {},
+        onRetry: () => {},
+      }),
+    );
+    expect(html).toContain('预览');
   });
 
   it('批量态隐藏操作行并显示勾选控件', () => {
@@ -231,12 +334,30 @@ describe('浮层', () => {
     expect(html).toContain('disabled');
   });
 
-  it('文本预览渲染完整长文本', () => {
+  it('无 asset_id 时预览退回完整已解析文本', () => {
     const text = '正文段落。'.repeat(5000);
     const html = renderToStaticMarkup(
-      createElement(TextPreviewModal, { name: 'long.txt', text, onClose: () => {} }),
+      createElement(AttachmentPreviewModal, {
+        name: 'long.txt',
+        target: null,
+        fallbackText: text,
+        onClose: () => {},
+      }),
     );
     expect(html).toContain('long.txt');
     expect(html).toContain(text);
+  });
+
+  it('既无 asset_id 也无解析文本时给出明确空态', () => {
+    const html = renderToStaticMarkup(
+      createElement(AttachmentPreviewModal, {
+        name: 'broken.bin',
+        target: null,
+        fallbackText: null,
+        onClose: () => {},
+      }),
+    );
+    expect(html).toContain('broken.bin');
+    expect(html).toContain('没有可预览的内容');
   });
 });

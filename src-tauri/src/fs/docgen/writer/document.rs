@@ -10,11 +10,13 @@ use docx_rs::*;
 
 use super::super::DocRequest;
 use super::super::markdown::Block;
-use super::super::refs;
 use super::super::style::DocStyle;
 use super::super::templates::{self, numbering};
 use super::body::{self, Ctx};
-use super::front_matter::{add_cover, even_header_para, footer_para, header_para};
+use super::front_matter::{
+    add_cover, add_official_closing, add_official_imprint, add_official_opening, even_header_para,
+    footer_para, has_official_imprint, header_para,
+};
 use super::numbering::{self as native, NumberingIds};
 use super::section;
 use super::styles::styles_for;
@@ -22,28 +24,16 @@ use super::styles::styles_for;
 pub fn render(req: &DocRequest, style: &DocStyle, base: &Path) -> Result<Vec<u8>, String> {
     let template = req.effective_template();
     let spec = templates::spec_of(template.id);
-    let body_src = if spec.endnotes {
-        super::super::notes_index::transform(&req.body)
-    } else {
-        req.body.clone()
-    };
-    let blocks = super::super::markdown::parse(&body_src);
-
-    // 第一遍:标签编号;第二遍:交叉引用替换
-    let scan = refs::scan(&blocks, style.numbering);
-    for d in scan.diagnostics() {
-        log::warn!("docgen 引用诊断 [{}] {}", d.code, d.message);
-    }
-    let (blocks, ref_diags) = refs::resolve_blocks(&blocks, &scan);
-    for d in ref_diags {
-        log::warn!("docgen 引用诊断 [{}] {}", d.code, d.message);
+    let (blocks, scan, content_warnings) = super::super::prepare_blocks(req, style.numbering);
+    for warning in content_warnings {
+        log::warn!("docgen 内容提示: {warning}");
     }
 
-    let cover = req.has_cover();
+    let cover = req.has_cover() && !req.official_strict;
     let has_headings = blocks
         .iter()
         .any(|b| matches!(b, Block::Heading { level, .. } if *level <= 3));
-    let toc = req.want_toc() && has_headings;
+    let toc = !req.official_strict && req.want_toc() && has_headings;
     let appendix_at = blocks.iter().position(
         |b| matches!(b, Block::Heading { text, .. } if section::is_appendix_heading(text)),
     );
@@ -58,9 +48,13 @@ pub fn render(req: &DocRequest, style: &DocStyle, base: &Path) -> Result<Vec<u8>
 
     let mut docx = Docx::new()
         .page_size(style.page_w, style.page_h)
-        .page_margin(super::section::margin(style))
+        .page_margin(if req.official_strict {
+            super::section::official_margin(style)
+        } else {
+            super::section::margin(style)
+        })
         .styles(styles_for(style));
-    if !spec.sectioned {
+    if !spec.sectioned && !req.official_strict {
         // 单节模板:文档级页脚只设置一次;分节模板由 section::apply_final 统一设置
         docx = docx.footer(Footer::new().add_paragraph(footer_para()));
     }
@@ -72,7 +66,7 @@ pub fn render(req: &DocRequest, style: &DocStyle, base: &Path) -> Result<Vec<u8>
         (docx, NumberingIds::none())
     };
 
-    if !spec.sectioned {
+    if !spec.sectioned && !req.official_strict {
         // 既有模板:单节 + 首节页眉页脚(保持原行为)
         if !req.title.trim().is_empty() {
             docx = docx.header(Header::new().add_paragraph(header_para(style, &req.header_line())));
@@ -105,6 +99,10 @@ pub fn render(req: &DocRequest, style: &DocStyle, base: &Path) -> Result<Vec<u8>
         }
     }
 
+    if req.official_strict {
+        docx = add_official_opening(docx, req, style);
+    }
+
     let prefixes = numbering::heading_prefixes(&blocks, style.numbering);
     let ctx = Ctx {
         style,
@@ -112,7 +110,7 @@ pub fn render(req: &DocRequest, style: &DocStyle, base: &Path) -> Result<Vec<u8>
         ids,
         native: spec.native_numbering,
     };
-    let mut need_break = !spec.sectioned && (cover || toc);
+    let mut need_break = !spec.sectioned && !req.official_strict && (cover || toc);
     for (idx, block) in blocks.iter().enumerate() {
         // 附录边界:关闭正文节,剩余内容进入附录节
         if appendix_at == Some(idx)
@@ -130,6 +128,16 @@ pub fn render(req: &DocRequest, style: &DocStyle, base: &Path) -> Result<Vec<u8>
             prefixes[idx].as_deref(),
             &scan.labels_at(idx),
         );
+    }
+
+    if req.official_strict {
+        docx = add_official_closing(docx, req, style);
+        let imprint = has_official_imprint(req);
+        if imprint {
+            docx = docx.add_section(section::official_body_section(style));
+            docx = add_official_imprint(docx, req, style);
+        }
+        docx = section::apply_official_final(docx, style, imprint);
     }
 
     if spec.sectioned {

@@ -44,9 +44,6 @@ const LEGACY: Record<string, number> = {
   'src-tauri/src/db/sessions.rs': 412,
   'src/pages/NotesPage.tsx': 404,
   'src-tauri/src/commands/memory/crud.rs': 403,
-  // 2026-11-30 统一执行 cargo fmt 后函数签名换行展开:仅空白变化,+4 行。
-  // 该文件已超限,后续只能继续下降,不得再以上调收尾。
-  'src-tauri/src/commands/attachment/center.rs': 425,
 };
 
 const SCAN: { dir: string; exts: string[] }[] = [

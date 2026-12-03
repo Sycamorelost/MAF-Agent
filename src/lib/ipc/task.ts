@@ -46,26 +46,8 @@ export function parseTaskPlan(plan: string | null): TaskStep[] {
   }
 }
 
-export const taskCreate = (sessionId: string, title: string, goal?: string, priority?: TaskPriority) =>
-  invoke<Task>('task_create', { sessionId, title, goal: goal ?? null, priority: priority ?? null });
-
 export const taskList = (sessionId: string) => invoke<Task[]>('task_list', { sessionId });
-
-/** 部分更新(不传 = 不变)。 */
-export const taskUpdate = (
-  id: string,
-  patch: { title?: string; goal?: string; status?: TaskStatus; priority?: TaskPriority },
-) =>
-  invoke<void>('task_update', {
-    id,
-    title: patch.title ?? null,
-    goal: patch.goal ?? null,
-    status: patch.status ?? null,
-    priority: patch.priority ?? null,
-  });
 
 /** 写回计划步骤(null 清除)。 */
 export const taskSetPlan = (id: string, steps: TaskStep[] | null) =>
   invoke<void>('task_set_plan', { id, plan: steps ? JSON.stringify({ steps }) : null });
-
-export const taskDelete = (id: string) => invoke<void>('task_delete', { id });

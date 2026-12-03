@@ -1,0 +1,44 @@
+/* 原生 <select> 全局主题化:统一高度 / 边框 / 字号,并用自绘箭头替换原生外观。
+   背景图不支持 currentColor,箭头固定用中性灰 %236b7280(深浅主题下均可见);
+   带 .input 等类名的下拉仍有各自更高优先级的覆盖,不受影响。 */
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  height: var(--ctl-h);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 calc(24px * var(--ui-scale)) 0 var(--space-2);
+  border: 1px solid var(--btn-border);
+  border-radius: var(--radius-s);
+  background-color: var(--bg-surface);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right calc(8px * var(--ui-scale)) center;
+  background-size: calc(12px * var(--ui-scale));
+  color: var(--text-1);
+  font-family: var(--font);
+  font-size: var(--font-caption);
+  line-height: 1;
+  cursor: pointer;
+}
+
+select:hover { border-color: var(--border-strong); }
+
+select:focus-visible {
+  outline: 2px solid var(--brand-line);
+  outline-offset: 1px;
+  border-color: var(--brand);
+}
+
+select:disabled {
+  color: var(--text-4);
+  cursor: not-allowed;
+}
+
+/* 展开项跟随主题,避免深色主题下白底黑字 */
+select option {
+  background: var(--bg-surface);
+  color: var(--text-1);
+}

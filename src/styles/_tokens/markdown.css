@@ -69,28 +69,6 @@
   .cards{gap:var(--space-2)}
   .composer-bar{padding:var(--space-2) var(--space-3) var(--space-3)}
 }
-/* 极窄窗(380-420px):压低内边距/字号/标题栏高度,组件缩成图标按钮 */
-@media (max-width:420px){
-  :root{
-    --pad-x:var(--space-3);
-    --pad-x-narrow:var(--space-2);
-    --titlebar-h:calc(32px * var(--ui-scale));
-    --font-h1:calc(16px * var(--ui-scale));
-    --font-display:calc(19px * var(--ui-scale));
-    --font-h3:calc(13px * var(--ui-scale));
-    --font-body:calc(12.5px * var(--ui-scale));
-    --font-sub:calc(11.5px * var(--ui-scale));
-    --font-caption:calc(10.5px * var(--ui-scale));
-    --font-micro:calc(9.5px * var(--ui-scale));
-    --font-read:calc(13px * var(--ui-scale));
-  }
-  .titlebar{gap:var(--space-1)}
-  .menu-btn{width:calc(28px * var(--ui-scale));height:calc(28px * var(--ui-scale))}
-  .tb-pill{padding: 4px;gap: 4px}
-  .tb-pill-btn{width:calc(24px * var(--ui-scale));height:calc(22px * var(--ui-scale))}
-  .tb-pill-btn svg{width:13px;height:13px}
-  .win-btn{width:calc(28px * var(--ui-scale))}
-}
 /* 宽窗:卡片列放宽;正文/输入框宽度由「外观与首页 → 正文宽度」统一控制 */
 @media (min-width:1600px){
   .cards{max-width:960px}
@@ -102,14 +80,12 @@
     /* 窄窗口基准字号下移,仍乘以用户设置的 --ui-scale */
     --font-hero:calc(23px * var(--ui-scale)); --font-h1:calc(17px * var(--ui-scale)); --font-display:calc(20px * var(--ui-scale)); --font-h2:calc(15px * var(--ui-scale)); --font-h3:calc(14px * var(--ui-scale));
     --font-body:calc(13px * var(--ui-scale)); --font-body-em:calc(13px * var(--ui-scale)); --font-sub:calc(12px * var(--ui-scale));
-    --font-caption:calc(11px * var(--ui-scale)); --font-micro:calc(10px * var(--ui-scale));
+    --font-caption:calc(11px * var(--ui-scale)); --font-micro:calc(10px * var(--ui-scale)); --font-mini:calc(10px * var(--ui-scale));
     --font-read:calc(13.5px * var(--ui-scale));
     --titlebar-h:calc(34px * var(--ui-scale));
   }
-  .btn-primary,.btn-brand{padding:var(--space-1) var(--space-3)}
-  .btn-ghost{padding:var(--space-1) var(--space-2)}
   .pill{padding: 8px 12px}
-  .chat-head{height:40px}
+  .chat-head{height:calc(40px * var(--ui-scale))}
 }
 @media (min-width:1600px){
   :root{
@@ -120,9 +96,37 @@
     --font-read:calc(16px * var(--ui-scale));
     --titlebar-h:calc(42px * var(--ui-scale));
   }
-  .btn-primary,.btn-brand{padding:var(--space-3) var(--space-5)}
-  .btn-ghost{padding:var(--space-2) var(--space-3)}
   .pill{padding: 12px 20px}
-  .chat-head{height:52px}
+  .chat-head{height:calc(52px * var(--ui-scale))}
+}
+
+/* 极窄窗(小窗 320–420px):最小字号阶梯 + 紧凑标题栏。
+   必须写在所有 max-width 块之后:同级 :root 覆盖以后写者为准。 */
+@media (max-width:420px){
+  :root{
+    --pad-x:var(--space-3);
+    --pad-x-narrow:var(--space-2);
+    --titlebar-h:calc(32px * var(--ui-scale));
+    --ctl-h:calc(24px * var(--ui-scale));
+    --ctl-pad:calc(8px * var(--ui-scale));
+    --font-hero:calc(20px * var(--ui-scale));
+    --font-h1:calc(16px * var(--ui-scale));
+    --font-display:calc(19px * var(--ui-scale));
+    --font-h2:calc(14px * var(--ui-scale));
+    --font-h3:calc(13px * var(--ui-scale));
+    --font-body:calc(12.5px * var(--ui-scale));
+    --font-body-em:calc(12.5px * var(--ui-scale));
+    --font-sub:calc(11.5px * var(--ui-scale));
+    --font-caption:calc(10.5px * var(--ui-scale));
+    --font-micro:calc(9.5px * var(--ui-scale));
+    --font-mini:calc(9px * var(--ui-scale));
+    --font-read:calc(13px * var(--ui-scale));
+  }
+  .titlebar{gap:var(--space-1)}
+  .menu-btn{width:calc(28px * var(--ui-scale));height:calc(28px * var(--ui-scale))}
+  .tb-pill{padding: 4px;gap: 4px}
+  .tb-pill-btn{width:calc(24px * var(--ui-scale));height:calc(22px * var(--ui-scale))}
+  .tb-pill-btn svg{width:13px;height:13px}
+  .win-btn{width:calc(28px * var(--ui-scale))}
 }
 

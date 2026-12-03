@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import * as ipc from '../lib/ipc';
+import { forgetSessionLayout } from '../lib/workspace/sessionMemory';
 
 interface SessionsState {
   sessions: ipc.SessionRow[];
@@ -82,6 +83,7 @@ export const useSessionsStore = create<SessionsState>((set, get) => ({
 
   removeMany: async (ids) => {
     await ipc.deleteSessions(ids);
+    ids.forEach(forgetSessionLayout);
     await get().refresh();
   },
 
@@ -98,6 +100,7 @@ export const useSessionsStore = create<SessionsState>((set, get) => ({
 
   remove: async (id) => {
     await ipc.deleteSession(id);
+    forgetSessionLayout(id);
     await get().refresh();
   },
 
@@ -160,6 +163,7 @@ export const useSessionsStore = create<SessionsState>((set, get) => ({
   removeIfEmpty: async (id) => {
     const deleted = await ipc.deleteSessionIfEmpty(id);
     if (deleted) {
+      forgetSessionLayout(id);
       set((s) => ({ sessions: s.sessions.filter((x) => x.id !== id) }));
     }
     return deleted;
@@ -168,6 +172,7 @@ export const useSessionsStore = create<SessionsState>((set, get) => ({
   pruneEmpty: async (graceSecs) => {
     const ids = await ipc.pruneEmptySessions(graceSecs);
     if (ids.length > 0) {
+      ids.forEach(forgetSessionLayout);
       set((s) => ({ sessions: s.sessions.filter((x) => !ids.includes(x.id)) }));
     }
   },

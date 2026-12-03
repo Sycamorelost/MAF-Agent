@@ -147,6 +147,25 @@ fn render_prompt_without_vars_unchanged() {
 }
 
 #[test]
+fn coder_prompt_enforces_project_engineering_gates() {
+    let prompt = crate::agents_prompts::prompt_for("coder");
+    for pattern in [
+        "开发文档 → 冻结测试集 → 解耦实现 → 专项测试 → 全仓回归 → 实机验收",
+        "优先复用现有模块、依赖、工具链与设计体系",
+        "禁止重复造轮子",
+        "400 行 / 24KB",
+        "并行修改",
+        "未运行",
+        "人工待验",
+    ] {
+        assert!(
+            prompt.contains(pattern),
+            "编程智能体缺少工程门禁：{pattern}"
+        );
+    }
+}
+
+#[test]
 fn orchestrator_prompt_defines_all_selection_rules() {
     let prompt = crate::agents_prompts::orchestrator_prompt();
     for pattern in [

@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import StreamingBubble from '../../components/StreamingBubble';
 import OutlinePanel from '../../components/OutlinePanel';
-import { Inspector } from '../../components/inspector/Inspector';
 import { WorkbenchChromeContext } from '../../lib/workbenchChrome';
 
 import { useMessagesStore } from '../../stores/messages';
@@ -22,30 +21,48 @@ import { ChatTodos } from './ChatTodos';
 import { useChatSend } from './useChatSend';
 import { resumeChatRun } from './chatRuntime';
 import { useDraftHandoff } from './useDraftHandoff';
-import { useChatInspector } from './useChatInspector';
+import { useComposerDraftSync } from './useComposerDraftSync';
+import { useInspectorChrome } from './useInspectorChrome';
 import { ChatBanners } from './ChatBanners';
 import { ChatEmptyState } from './ChatEmptyState';
 import { ChatComposerArea } from './ChatComposerArea';
 import { ChatDialogs } from './ChatDialogs';
 import { useChatPageScroll } from './useChatPageScroll';
 import { useChatSelectionToolbar, type ChatSelectionTool } from './useChatSelectionToolbar';
+import { useDevPlanBridge } from './useDevPlanBridge';
 import { ChatSelectionToolbar } from './ChatSelectionToolbar';
 import { useChatSessionEffects } from './useChatSessionEffects';
+import { useEffectiveModel } from './useEffectiveModel';
+import { readComposerDraft, writeComposerDraft } from '../../stores/composerDrafts';
+import { loadAttachmentImages } from './attachments';
 
 /** 稳定空数组:避免 `?? []` 每次渲染生成新引用导致 MessageList memo 失效。 */
 const EMPTY_MESSAGES: MessageRow[] = [];
 
-export default function ChatPage({ compactTools = false }: { compactTools?: boolean }) {
-  const { id: sessionId } = useParams<{ id: string }>();
-  const { bySession, load } = useMessagesStore();
+export default function ChatPage({
+  compactTools = false,
+  sessionIdOverride,
+  inspectorOpen = false,
+  onToggleInspector,
+}: {
+  compactTools?: boolean;
+  /** 多会话窗口:每格直接指定会话,不依赖路由参数 */
+  sessionIdOverride?: string;
+  /** 该会话是否已有检查器分屏(会话头按钮高亮) */
+  inspectorOpen?: boolean;
+  /** 工作区分屏内由父面板提供;单会话页缺省时进入工作区打开 */
+  onToggleInspector?: () => void;
+}) {
+  const { id: routeSessionId } = useParams<{ id: string }>();
+  const sessionId = sessionIdOverride ?? routeSessionId;
+  const bySession = useMessagesStore((s) => s.bySession);
+  const load = useMessagesStore((s) => s.load);
   /** P15:引用卡片映射(按消息 id 查 quotes) */
   const quotesByMessageId = useMessagesStore((s) => s.quotesByMessageId);
   const hasMore = useMessagesStore((s) => (sessionId ? s.hasMore[sessionId] === true : false));
   const loadOlder = useMessagesStore((s) => s.loadOlder);
   // 流式状态用 boolean selector:只在开始/结束变化两次,ChatPage 不随 50ms 去抖重渲染
-  const hasStreaming = useMessagesStore((s) =>
-    sessionId ? s.streaming[sessionId] !== undefined : false,
-  );
+  const hasStreaming = useMessagesStore((s) => (sessionId ? s.streaming[sessionId] !== undefined : false));
   const sessions = useSessionsStore((s) => s.sessions);
   const current = useProvidersStore((s) => s.current);
   // 单模型配置(迭代 D8):思考默认档与交接预选策略
@@ -54,16 +71,49 @@ export default function ChatPage({ compactTools = false }: { compactTools?: bool
   const memoryDto = useMemoryStore((s) => (sessionId ? s.bySession[sessionId] : undefined));
   const loadMemory = useMemoryStore((s) => s.load);
   const loadDeliverables = useDeliverablesStore((s) => s.load);
-  const { templates: agentTemplates, load: loadAgents } = useAgentsStore();
+  const agentTemplates = useAgentsStore((s) => s.templates);
+  const loadAgents = useAgentsStore((s) => s.load);
   const initThinking = useThinkingStore((s) => s.init);
   const setThinking = useThinkingStore((s) => s.set);
   const thinkingSel = useThinkingStore((s) => (sessionId ? s.bySession[sessionId] : undefined));
 
-  const [composerText, setComposerText] = useState('');
-  const [pendingAttachments, setPendingAttachments] = useState<AttachmentMeta[]>([]);
+  const draftAtMount = readComposerDraft(sessionId);
+  const [composerText, setComposerText] = useState(draftAtMount.text);
+  const [pendingAttachments, setPendingAttachments] = useState<AttachmentMeta[]>(draftAtMount.attachments);
   const [pendingImages, setPendingImages] = useState<Record<string, string>>({});
   /** 引用条:完整原文留在 state,输入框只显示摘要;发送时作为独立上下文注入 */
   const [quotes, setQuotes] = useState<QuoteRef[]>([]);
+  // ---------- 输入框草稿:路由切换/换会话后仍保留 ----------
+  // 图片 data URL 可能很大,不放进草稿;恢复附件后按需重读。
+  const draftSidRef = useRef<string | undefined>(sessionId);
+  useEffect(() => {
+    writeComposerDraft(draftSidRef.current, { text: composerText, attachments: pendingAttachments });
+  }, [composerText, pendingAttachments]);
+  useEffect(() => {
+    if (draftSidRef.current === sessionId) return;
+    draftSidRef.current = sessionId;
+    const d = readComposerDraft(sessionId);
+    setComposerText(d.text);
+    setPendingAttachments(d.attachments);
+    setPendingImages({});
+    if (!d.attachments.some((m) => m.kind === 'image')) return;
+    let alive = true;
+    void loadAttachmentImages(d.attachments)
+      .then((imgs) => {
+        if (alive) setPendingImages(imgs);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [sessionId]);
+  useComposerDraftSync(
+    sessionId,
+    setComposerText,
+    setPendingAttachments,
+    setPendingImages,
+    loadAttachmentImages,
+  );
   /** 引用消息(选区优先):最多保留 3 条,超出替换最早一条 */
   const handleQuote = useCallback(
     (content: string, meta?: { role?: string; createdAt?: string }) => {
@@ -80,9 +130,11 @@ export default function ChatPage({ compactTools = false }: { compactTools?: bool
     sessions.find((s) => s.id === sessionId) ??
     useSessionsStore.getState().archived.find((s) => s.id === sessionId);
   const messages = sessionId ? (bySession[sessionId] ?? EMPTY_MESSAGES) : EMPTY_MESSAGES;
+  // 本会话模型:优先会话记录,缺失/失效时回退全局;多面板并行互不覆盖。
+  const effectiveModel = useEffectiveModel(session?.model_id ?? null);
 
-  // ---------- 检查器(P3-1:工作台能力永久开启,检查器默认开) ----------
-  const { chatInspectorOpen, toggleChatInspector, chromeValue } = useChatInspector();
+  // ---------- 检查器:统一为工作区分屏面板 ----------
+  const chromeValue = useInspectorChrome(sessionId, inspectorOpen, onToggleInspector);
 
   // ---------- 滚动/定位与划词工具栏 ----------
   const [searchParams, setSearchParams] = useSearchParams();
@@ -91,6 +143,9 @@ export default function ChatPage({ compactTools = false }: { compactTools?: bool
     onLoadOlder, onScrollFollow, onOutlineJump, resumeFollow,
   } = useChatPageScroll({ sessionId, messages, hasMore, loadOlder, searchParams, setSearchParams });
   const { selTool, setSelTool } = useChatSelectionToolbar(listWrapRef);
+
+  // ---------- M4:DevPlan 接入当前 ChatRun(计划摄取 / 批准后归因) ----------
+  useDevPlanBridge(sessionId ?? '');
 
   // ---------- B2:当前会话绑定的 Agent ----------
   const agent = useMemo(
@@ -118,7 +173,7 @@ export default function ChatPage({ compactTools = false }: { compactTools?: bool
   const chat = useChatSend({
     sessionId,
     session,
-    current,
+    current: effectiveModel,
     agent,
     messages,
     memoryBody: memoryDto?.body ?? '',
@@ -141,7 +196,7 @@ export default function ChatPage({ compactTools = false }: { compactTools?: bool
 
   // 会话数据加载、分支重载、智能体模板/模型配置加载与思考档初始化
   useChatSessionEffects({
-    sessionId, session, current, agent, agentTemplates, modelConfig, activeBranch,
+    sessionId, session, current: effectiveModel, agent, agentTemplates, modelConfig, activeBranch,
     load, loadMemory, loadDeliverables, loadAgents, loadModelConfig, initThinking,
   });
 
@@ -173,26 +228,22 @@ export default function ChatPage({ compactTools = false }: { compactTools?: bool
     [messages],
   );
 
-  /** 划词「追问」:用来源消息的原始 Markdown content 构建引用,
-   *  而不是选区渲染后纯文本(公式等会丢失定界符)。 */
+  /** 划词「追问」只引用实际选区;来源消息仅提供角色与时间元数据。 */
   const handleSelectionQuote = useCallback(
     (selection: ChatSelectionTool) => {
       const srcMsg = selection.msgId != null
         ? messages.find((m) => m.id === selection.msgId)
         : undefined;
-      const quoteText = srcMsg?.content?.trim() || selection.text;
       const quoteRole = srcMsg?.role ?? 'assistant';
       setQuotes((prev) => [
         ...prev,
-        buildQuote(quoteText, quoteRole, srcMsg?.created),
+        buildQuote(selection.text, quoteRole, srcMsg?.created),
       ].slice(-3));
       setSelTool(null);
     },
     [messages, setSelTool],
   );
-
   if (!sessionId) return null;
-
   return (
     <WorkbenchChromeContext.Provider value={chromeValue}>
       {/* 作为 .wb-main / .main 的 flex 项:必须 minWidth:0,否则长代码行等内容的最小内容宽度会撑破中栏 */}
@@ -208,14 +259,14 @@ export default function ChatPage({ compactTools = false }: { compactTools?: bool
             containerType: 'inline-size',
           }}
         >
-          {/* 会话头部:标题 + 右侧本会话模型选择(每个对话可自定义模型) */}
-          {/* 小窗紧凑态不渲染会话头(标题/分支/导出/检查器等工具条整组移除) */}
+          {/* 会话头部:标题 + 模型选择;小窗紧凑态整组移除 */}
           {!compactTools && (
             <ChatHeader
               title={session?.title ?? '对话'}
               sessionId={sessionId}
               activeBranch={activeBranch}
               branchRefresh={branchRefresh}
+              modelName={effectiveModel?.model}
               onError={chat.setError}
             />
           )}
@@ -256,7 +307,7 @@ export default function ChatPage({ compactTools = false }: { compactTools?: bool
                 />
               </div>
               {hasStreaming && sessionId && (
-                <StreamingBubble sessionId={sessionId} modelId={current?.model ?? null} />
+                <StreamingBubble sessionId={sessionId} modelId={effectiveModel?.model ?? null} />
               )}
               {chat.error && (
                 <div
@@ -279,7 +330,7 @@ export default function ChatPage({ compactTools = false }: { compactTools?: bool
           <ChatComposerArea
             sessionId={sessionId}
             session={session}
-            current={current}
+            current={effectiveModel}
             compactTools={compactTools}
             composerText={composerText}
             setComposerText={setComposerText}
@@ -306,14 +357,6 @@ export default function ChatPage({ compactTools = false }: { compactTools?: bool
           {/* 会话纲要:右缘贴边短横线(每条 = 一次回答),hover 展开完整浮层;两种模式都保留(P1) */}
           <OutlinePanel messages={messages} onJump={onOutlineJump} />
         </div>
-        {/* 检查器(P3-1:两态通用;小窗紧凑态不渲染) */}
-        {!compactTools && (
-          <Inspector
-            sessionId={sessionId}
-            collapsed={!chatInspectorOpen}
-            onToggleCollapse={toggleChatInspector}
-          />
-        )}
       </div>
 
       <ChatDialogs

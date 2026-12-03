@@ -10,34 +10,55 @@ import { useNavigate } from 'react-router-dom';
 import {
   deleteAttachment,
   importAttachmentFromCenter,
-  readAttachmentData,
+  listProjects,
   retryAttachmentExtract,
   type AttachmentEntry,
+  type ProjectRow,
 } from '../lib/ipc';
 import { uiConfirm } from '../components/confirmService';
 import { useSessionsStore } from '../stores/sessions';
 import { useAttachmentInsertStore } from '../stores/attachmentInsert';
 import { sessionPath } from '../lib/workbench';
-import { quotaLabel, quotaTone } from '../lib/attachmentQuota';
-import { IconAttach, IconChat, IconCheck, IconSearch } from '../components/icons';
+import { sessionOpenPath } from '../lib/workspace/openSession';
+import { IconAttach, IconSearch } from '../components/icons';
 import { AttachmentsHeader } from './attachments/AttachmentsHeader';
-import { AttachmentCard } from './attachments/AttachmentCard';
+import { AttachmentGroups } from './attachments/AttachmentGroups';
+import { SessionScope } from './attachments/SessionScope';
+import { FileTable } from './attachments/FileTable';
+import { MetadataPanel } from './attachments/MetadataPanel';
+import { filterEntries, scopeGroups, sessionOptions, sortEntries, type SortDir, type SortKey } from '../lib/attachments/filter';
 import { RejectLogModal } from './attachments/RejectLogModal';
-import { ConfirmBatchModal, ImageLightbox, TextPreviewModal } from './attachments/AttachmentModals';
+import { ConfirmBatchModal, AttachmentPreviewModal } from './attachments/AttachmentModals';
 import { useAttachmentsData } from './attachments/useAttachmentsData';
 import { useAttachmentBatch } from './attachments/useAttachmentBatch';
 import { delKey, type Kind } from './attachments/shared';
+import type { PreviewTarget } from '../lib/preview/types';
 
 export default function AttachmentsPage() {
   const nav = useNavigate();
   const sessions = useSessionsStore((s) => s.sessions);
+  const archived = useSessionsStore((s) => s.archived);
   const setActiveBranch = useSessionsStore((s) => s.setActiveBranch);
   const enqueue = useAttachmentInsertStore((s) => s.enqueue);
 
   const [q, setQ] = useState('');
   const [kind, setKind] = useState<'all' | Kind>('all');
-  const [lightbox, setLightbox] = useState<string | null>(null);
-  const [textPreview, setTextPreview] = useState<{ name: string; text: string } | null>(null);
+  const [sessionId, setSessionId] = useState<string>('all');
+  const [view, setView] = useState<'table' | 'card'>(() => {
+    try {
+      return localStorage.getItem('att-view') === 'card' ? 'card' : 'table';
+    } catch {
+      return 'table';
+    }
+  });
+  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: 'time', dir: 'desc' });
+  /** 表格中单击选中的文件(右侧展示解析元数据,不打开完整预览) */
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{
+    name: string;
+    target: PreviewTarget | null;
+    text: string | null;
+  } | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [status, setStatus] = useState('');
   const [retrying, setRetrying] = useState<Set<string>>(new Set());
@@ -61,16 +82,16 @@ export default function AttachmentsPage() {
     clearingRejects,
     refreshRejects,
     clearRejects,
+    refreshEntries,
   } = useAttachmentsData(flash);
-  const batch = useAttachmentBatch(entries, setEntries, flash);
+  const batch = useAttachmentBatch(entries, flash, refreshEntries);
   const { setConfirmBatch } = batch;
 
   /** Esc 关闭所有浮层(预览 / 批量确认 / 拒绝记录) */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      setLightbox(null);
-      setTextPreview(null);
+      setPreview(null);
       setRejectsOpen(false);
       setConfirmBatch(false);
     };
@@ -85,14 +106,49 @@ export default function AttachmentsPage() {
     return () => window.clearTimeout(t);
   }, [confirmDel]);
 
-  const shown = useMemo(() => {
-    if (!entries) return [];
-    const kw = q.trim().toLowerCase();
-    return entries.filter(
-      (e) =>
-        (kind === 'all' || e.meta.kind === kind) && (!kw || e.meta.name.toLowerCase().includes(kw)),
+  /** 左侧会话范围的项目列表(失败静默降级为空,不影响会话筛选)。 */
+  const [projects, setProjects] = useState<ProjectRow[]>([]);
+  useEffect(() => {
+    let alive = true;
+    listProjects().then((list) => alive && setProjects(list)).catch(() => alive && setProjects([]));
+    return () => { alive = false; };
+  }, []);
+
+  /** sessionId → project_id(含已归档会话,附件仍会聚合展示)。 */
+  const projectOf = useMemo(() => {
+    const map = new Map<string, string | null>();
+    for (const s of [...sessions, ...archived]) map.set(s.id, s.project_id ?? null);
+    return (sessionId: string) => map.get(sessionId) ?? null;
+  }, [sessions, archived]);
+
+  const sessionOpts = useMemo(() => sessionOptions(entries ?? [], projectOf), [entries, projectOf]);
+  const scope = useMemo(() => scopeGroups(sessionOpts, projects), [sessionOpts, projects]);
+
+  /** 会话 + 类型 + 关键字 → 排序后的可见列表。 */
+  const shown = useMemo(
+    () => sortEntries(filterEntries(entries ?? [], { q, sessionId, kind }), sort.key, sort.dir),
+    [entries, q, sessionId, kind, sort],
+  );
+
+  const selected = useMemo(
+    () => shown.find((e) => delKey(e) === selectedKey) ?? null,
+    [shown, selectedKey],
+  );
+
+  const onSort = (key: SortKey) => {
+    setSort((prev) =>
+      prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'desc' },
     );
-  }, [entries, q, kind]);
+  };
+
+  const onView = (v: 'table' | 'card') => {
+    setView(v);
+    try {
+      localStorage.setItem('att-view', v);
+    } catch {
+      /* 隐私模式忽略 */
+    }
+  };
 
   /** 按会话分组(保持条目倒序,组序跟随首条出现顺序 = 最新组在前)。 */
   const groups = useMemo(() => {
@@ -108,20 +164,18 @@ export default function AttachmentsPage() {
     return [...map.values()];
   }, [shown]);
 
+  /** 预览统一走 PreviewHost;没有 asset_id 的老数据才退回已解析文本。 */
   const onPreview = (e: AttachmentEntry) => {
-    if (e.meta.kind === 'image') {
-      const cached = imgUrls[e.meta.path];
-      if (cached) {
-        setLightbox(cached);
-      } else {
-        // 缩略尚未就绪时兜底读取大图
-        readAttachmentData(e.meta.path)
-          .then(setLightbox)
-          .catch(() => flash('图片读取失败'));
-      }
-    } else if (e.meta.extracted_text) {
-      setTextPreview({ name: e.meta.name, text: e.meta.extracted_text });
-    }
+    const target: PreviewTarget | null = e.asset_id
+      ? {
+          source: 'attachment',
+          asset_id: e.asset_id,
+          session_id: e.session_id,
+          display_name: e.meta.name,
+          requested_mode: 'auto',
+        }
+      : null;
+    setPreview({ name: e.meta.name, target, text: e.meta.extracted_text ?? null });
   };
 
   /** 插入「当前会话」= 最近更新的会话;经队列交给 ChatPage 输入框。
@@ -135,14 +189,14 @@ export default function AttachmentsPage() {
     }
     const ok = await uiConfirm({
       title: '插入附件',
-      message: `将把《${e.meta.name}》插入会话「${target.title || target.id}」。\n已解析的文档会复用现有解析结果，不会重新读取源文件。\n\n是否继续？`,
+      message: `将把《${e.meta.name}》插入会话「${target.title || target.id}」。\n只添加资产引用，不复制文件；已解析的文档会复用现有解析结果。\n\n是否继续？`,
       confirmText: '插入',
     });
     if (!ok) return;
     const key = delKey(e);
     setInserting(key);
     try {
-      const meta = await importAttachmentFromCenter(target.id, e.message_id, e.meta.path);
+      const meta = await importAttachmentFromCenter(target.id, e.message_id, e.asset_id);
       enqueue(target.id, [meta]);
       void nav(sessionPath(target.id));
     } catch (err) {
@@ -172,13 +226,13 @@ export default function AttachmentsPage() {
     setConfirmDel(null);
     try {
       await deleteAttachment(e.message_id, e.meta.path);
-      setEntries(
-        (prev) =>
-          prev?.filter((x) => !(x.message_id === e.message_id && x.meta.path === e.meta.path)) ??
-          null,
-      );
+      await refreshEntries();
       batch.dropKey(key);
-      flash('已删除');
+      flash(
+        e.reference_count > 1
+          ? `已删除一条引用，其他 ${e.reference_count - 1} 条仍保留`
+          : '已删除最后引用和资产文件',
+      );
     } catch (err) {
       flash('删除失败: ' + String(err));
     }
@@ -216,6 +270,11 @@ export default function AttachmentsPage() {
         onQuery={setQ}
         kind={kind}
         onKind={setKind}
+        sessionId={sessionId}
+        onSession={setSessionId}
+        sessions={sessionOpts}
+        view={view}
+        onView={onView}
         batchMode={batch.batchMode}
         selectedCount={batch.selected.size}
         shownCount={shown.length}
@@ -231,7 +290,14 @@ export default function AttachmentsPage() {
         }}
       />
 
-      <div className="att-body">
+      <div className="att-center">
+        <SessionScope
+          groups={scope}
+          total={entries?.length ?? 0}
+          value={sessionId}
+          onChange={setSessionId}
+        />
+        <div className="att-main">
         {entries === null && <div className="att-empty">加载中…</div>}
         {entries !== null && entries.length === 0 && (
           <div className="att-empty">
@@ -245,70 +311,60 @@ export default function AttachmentsPage() {
             <span>没有匹配的附件</span>
           </div>
         )}
-        {groups.map((g) => {
-          const usage = usageMap.get(g.sessionId) ?? { files: 0, bytes: 0 };
-          const tone = quotaTone(usage, quota.maxFiles, quota.maxMb);
-          const allSelected = batch.groupAllSelected(g.items);
-          return (
-            <div key={g.sessionId} className="att-group">
-              <div className="att-group-head">
-                {batch.batchMode && (
-                  <button
-                    className={`att-select small${allSelected ? ' on' : ''}`}
-                    title={allSelected ? '取消本组选择' : '选择本组全部'}
-                    onClick={() => batch.toggleGroup(g.items)}
-                  >
-                    {allSelected && <IconCheck size={11} strokeWidth={2} />}
-                  </button>
-                )}
-                <button
-                  className="att-group-title"
-                  onClick={() => nav(sessionPath(g.sessionId))}
-                  title="打开会话"
-                >
-                  <IconChat size={14} />
-                  <span className="t">{g.title}</span>
-                  <span className="n">{g.items.length}</span>
-                </button>
-                <span
-                  className={`att-quota-chip ${tone}`}
-                  title="本会话附件配额(可在设置 · 存储位置 · 附件中调整)"
-                >
-                  {quotaLabel(usage, quota.maxFiles, quota.maxMb)}
-                </span>
-              </div>
-              <div className="att-grid">
-                {g.items.map((e) => (
-                  <AttachmentCard
-                    key={delKey(e)}
-                    entry={e}
-                    thumb={e.meta.kind === 'image' ? imgUrls[e.meta.path] : undefined}
-                    selectMode={batch.batchMode}
-                    selected={batch.selected.has(delKey(e))}
-                    confirming={confirmDel === delKey(e)}
-                    retrying={retrying.has(delKey(e))}
-                    inserting={inserting === delKey(e)}
-                    onPreview={onPreview}
-                    onInsert={onInsert}
-                    onLocate={onLocate}
-                    onDelete={onDelete}
-                    onToggleSelect={batch.toggleSelect}
-                    onRetry={(x) => void onRetry(x)}
-                  />
-                ))}
-              </div>
-            </div>
-          );
-        })}
+        {view === 'table' ? (
+          <FileTable
+            entries={shown}
+            selectedKey={selectedKey}
+            batchMode={batch.batchMode}
+            selectedKeys={batch.selected}
+            sort={sort}
+            onSort={onSort}
+            onSelect={(e) => setSelectedKey(delKey(e))}
+            onPreview={onPreview}
+            onToggleSelect={batch.toggleSelect}
+          />
+        ) : (
+          <AttachmentGroups
+            groups={groups}
+            batchMode={batch.batchMode}
+            selected={batch.selected}
+            imgUrls={imgUrls}
+            quota={quota}
+            usageMap={usageMap}
+            confirmDel={confirmDel}
+            retrying={retrying}
+            inserting={inserting}
+            groupAllSelected={batch.groupAllSelected}
+            onToggleGroup={batch.toggleGroup}
+            onToggleSelect={batch.toggleSelect}
+            onPreview={onPreview}
+            onInsert={onInsert}
+            onLocate={onLocate}
+            onDelete={onDelete}
+            onRetry={(x) => void onRetry(x)}
+            onOpenSession={(sid) => nav(sessionOpenPath(sid))}
+          />
+        )}
+        </div>
+        {selected && (
+          <MetadataPanel
+            entry={selected}
+            inserting={inserting === delKey(selected)}
+            retrying={retrying.has(delKey(selected))}
+            onPreview={onPreview}
+            onInsert={onInsert}
+            onLocate={onLocate}
+            onRetry={(x) => void onRetry(x)}
+          />
+        )}
       </div>
 
-      {lightbox && <ImageLightbox src={lightbox} onClose={() => setLightbox(null)} />}
-
-      {textPreview && (
-        <TextPreviewModal
-          name={textPreview.name}
-          text={textPreview.text}
-          onClose={() => setTextPreview(null)}
+      {preview && (
+        <AttachmentPreviewModal
+          name={preview.name}
+          target={preview.target}
+          fallbackText={preview.text}
+          onClose={() => setPreview(null)}
         />
       )}
 

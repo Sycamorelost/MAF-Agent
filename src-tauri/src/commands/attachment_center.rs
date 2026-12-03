@@ -4,11 +4,11 @@
 //! 逐条返回结果(失败不影响其他条目);重试则重新读取磁盘文件并刷新元数据。
 
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::commands::attachment::{
-    AttachmentMeta, MAX_ATTACHMENT_BYTES, count_doc_id_refs_on, delete_one_on,
-    display_name_from_path, ensure_in_attachments_dir, extract_and_index,
+    AttachmentMeta, MAX_ATTACHMENT_BYTES, count_doc_id_refs_on, delete_with_file_on,
+    ensure_in_attachments_dir, extract_and_index, find_meta_on,
 };
 
 /// 批量删除请求条目
@@ -42,51 +42,27 @@ pub async fn delete_attachments_batch(
         ));
     }
     let mut outcomes: Vec<BatchDeleteOutcome> = Vec::with_capacity(items.len());
-    let mut to_remove: Vec<PathBuf> = Vec::new();
     let mut seen: HashSet<(i64, String)> = HashSet::new();
-    {
-        let conn = crate::db::conn().lock().map_err(|e| e.to_string())?;
-        for item in &items {
-            // 同一条目重复提交时只处理一次(前端已去重,这里做防御)
-            if !seen.insert((item.message_id, item.path.clone())) {
-                continue;
-            }
-            let p = Path::new(&item.path);
-            let result = ensure_in_attachments_dir(p)
-                .and_then(|_| delete_one_on(&conn, item.message_id, &item.path));
-            match result {
-                Ok(refs) => {
-                    if refs == 0 {
-                        to_remove.push(p.to_path_buf());
-                    }
-                    outcomes.push(BatchDeleteOutcome {
-                        message_id: item.message_id,
-                        path: item.path.clone(),
-                        ok: true,
-                        error: None,
-                    });
-                }
-                Err(error) => outcomes.push(BatchDeleteOutcome {
-                    message_id: item.message_id,
-                    path: item.path.clone(),
-                    ok: false,
-                    error: Some(error),
-                }),
-            }
-        }
-    }
-    // 释放连接后再动磁盘,避免文件删除耗时占住 DB 锁
-    for p in to_remove {
-        if !p.exists() {
+    let conn = crate::db::conn().lock().map_err(|e| e.to_string())?;
+    for item in &items {
+        if !seen.insert((item.message_id, item.path.clone())) {
             continue;
         }
-        if let Err(e) = std::fs::remove_file(&p) {
-            let msg = format!("删除磁盘文件失败: {e}");
-            let path_str = p.to_string_lossy().to_string();
-            if let Some(out) = outcomes.iter_mut().find(|o| o.ok && o.path == path_str) {
-                out.ok = false;
-                out.error = Some(msg);
-            }
+        let result = ensure_in_attachments_dir(Path::new(&item.path))
+            .and_then(|_| delete_with_file_on(&conn, item.message_id, &item.path));
+        match result {
+            Ok(_) => outcomes.push(BatchDeleteOutcome {
+                message_id: item.message_id,
+                path: item.path.clone(),
+                ok: true,
+                error: None,
+            }),
+            Err(error) => outcomes.push(BatchDeleteOutcome {
+                message_id: item.message_id,
+                path: item.path.clone(),
+                ok: false,
+                error: Some(error),
+            }),
         }
     }
     Ok(outcomes)
@@ -146,16 +122,16 @@ pub async fn retry_attachment_extract(
     if fs_meta.len() > MAX_ATTACHMENT_BYTES {
         return Err("附件超过 20MB 上限".into());
     }
-    let session_id: String = {
+    let (session_id, previous) = {
         let conn = crate::db::conn().lock().map_err(|e| e.to_string())?;
-        conn.query_row(
-            "SELECT session_id FROM messages WHERE id=?1",
-            rusqlite::params![message_id],
-            |r| r.get(0),
-        )
-        .map_err(|e| format!("消息不存在: {e}"))?
+        let (session_id, previous) = find_meta_on(&conn, message_id, &path)?;
+        if let Some(asset_id) = previous.asset_id.as_deref() {
+            let asset = crate::attachment_assets::get_asset_on(&conn, asset_id)?;
+            crate::attachment_assets::verify_asset_on(&conn, &asset)?;
+        }
+        (session_id, previous)
     };
-    let name = display_name_from_path(p);
+    let name = previous.name;
     let kind = crate::attachment::classify(&name);
     if matches!(
         kind,
@@ -175,6 +151,8 @@ pub async fn retry_attachment_extract(
         summary,
         doc_id,
         extract_note,
+        asset_id: previous.asset_id,
+        reference_id: previous.reference_id,
     };
     // 仍失败时不改写元数据,避免把已有的可用旧数据冲掉
     if meta.extracted_text.is_some() {
@@ -198,6 +176,7 @@ pub async fn retry_attachment_extract(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::commands::attachment::delete_one_on;
 
     fn setup_db() -> rusqlite::Connection {
         let conn = rusqlite::Connection::open_in_memory().unwrap();
@@ -222,6 +201,8 @@ mod tests {
             chunk_count: None,
             summary: None,
             extract_note: Some("提取失败".into()),
+            asset_id: None,
+            reference_id: None,
         }
     }
 

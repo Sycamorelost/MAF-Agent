@@ -89,6 +89,13 @@ describe('injectByStrategy', () => {
     expect(out).not.toContain('无关内容。');
   });
 
+  it('hybrid 策略纳入用户偏好与约束', () => {
+    const body = `${BODY}\n# 用户偏好与约束\n输出使用中文。`;
+    const out = injectByStrategy(body, 'hybrid');
+    expect(out).toContain('输出使用中文。');
+    expect(out).not.toContain('无关内容。');
+  });
+
   it('summary 策略不注入文档摘要', () => {
     const out = injectByStrategy(BODY, 'summary');
     expect(out).not.toContain('文档一:讲多智能体协作。');
@@ -119,6 +126,60 @@ describe('enforceBudget', () => {
     expect(out).toContain('…(记忆过长,已截断)');
     expect(out.length).toBeLessThanOrEqual(limit);
     expect(out.length).toBeGreaterThan(limit - 30);
+  });
+
+  it('超预算优先丢资料并保留摘要、关键事实和待办', () => {
+    const body = [
+      '# 会话摘要',
+      '摘'.repeat(900),
+      '# 关键事实与结论',
+      '实'.repeat(900),
+      '# 资料',
+      '资'.repeat(1_500),
+      '# 待办 / 未决问题',
+      '办'.repeat(900),
+    ].join('\n');
+    const out = enforceBudget(body);
+    expect(out).toContain('摘'.repeat(20));
+    expect(out).toContain('实'.repeat(20));
+    expect(out).toContain('办'.repeat(20));
+    expect(out).not.toContain('# 资料');
+    expect(out.length).toBeLessThanOrEqual(MEMORY_BUDGET_TOKENS * 2);
+  });
+
+  it('自定义节先于资料丢弃,文档摘要先于偏好与待办丢弃', () => {
+    const customFirst = [
+      '# 会话摘要',
+      '摘'.repeat(500),
+      '# 关键事实与结论',
+      '实'.repeat(500),
+      '# 自定义资料',
+      '定'.repeat(1_200),
+      '# 资料',
+      '资'.repeat(1_200),
+      '# 待办',
+      '办'.repeat(800),
+    ].join('\n');
+    const out = enforceBudget(customFirst);
+    expect(out).not.toContain('# 自定义资料');
+    expect(out).toContain('# 资料');
+
+    const docsFirst = [
+      '# 会话摘要',
+      '摘'.repeat(300),
+      '# 关键事实与结论',
+      '实'.repeat(300),
+      '# 文档摘要',
+      '文'.repeat(1_200),
+      '# 用户偏好与约束',
+      '偏'.repeat(1_200),
+      '# 待办',
+      '办'.repeat(1_200),
+    ].join('\n');
+    const docsOut = enforceBudget(docsFirst);
+    expect(docsOut).not.toContain('# 文档摘要');
+    expect(docsOut).toContain('# 用户偏好与约束');
+    expect(docsOut).toContain('# 待办');
   });
 
   it('不会把代理对切成孤立字符', () => {

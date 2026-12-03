@@ -40,7 +40,7 @@ export function useChatSelectionToolbar(listWrapRef: RefObject<HTMLDivElement | 
         node = node.parentNode;
       }
       setSelTool({
-        text: text.slice(0, 500), // 截断防极长
+        text, // 保留完整选区;摘要截断由 QuoteRef 统一处理
         x: rect.left + rect.width / 2,
         y: rect.top - 8,
         msgId,

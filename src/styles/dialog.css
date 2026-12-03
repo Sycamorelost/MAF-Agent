@@ -46,6 +46,23 @@
   background: var(--bg-side);
 }
 .dialog-foot .sp { flex: 1; }
+
+/* 「记住我的选择」复选框:确认框正文下方,默认不勾选 */
+.dialog-remember {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  color: var(--text-3);
+  font-size: var(--font-caption);
+  cursor: pointer;
+  user-select: none;
+}
+.dialog-remember input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--brand);
+}
+
 /* 弹窗底部按钮:统一 chip 高度,禁止中文行盒撑破固定高 */
 .dialog-foot .btn {
   height: var(--ctl-h);
@@ -147,7 +164,7 @@
   font-size: var(--font-caption); line-height: 1; white-space: nowrap; flex: 0 0 auto;
   border: 1px solid var(--border); border-radius: var(--radius-s);
   background: var(--bg-main); color: var(--text-2);
-  cursor: pointer; transition: background .12s;
+  cursor: pointer; transition: background var(--motion-fast) var(--ease-out);
 }
 .provider-head .tool-chip:hover:not(:disabled) {
   background: var(--bg-hover); color: var(--text-1);
@@ -169,7 +186,7 @@
   font-size: var(--font-body); line-height: 1.4; text-align: left; color: var(--text-1);
   background: var(--bg-main); border: 1px solid var(--border);
   border-radius: var(--radius-s); cursor: pointer;
-  transition: background .12s, border-color .12s, color .12s;
+  transition: background var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .model-chip:hover {

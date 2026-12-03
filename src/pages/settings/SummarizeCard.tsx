@@ -64,7 +64,7 @@ export function SummarizeCard({
           >
             <option value="">{pid ? '跟随 Provider 默认模型' : '跟随当前会话模型'}</option>
             {opts.map((m) => (
-              <option key={m} value={m}>
+              <option key={m} value={m} title={m}>
                 {m}
               </option>
             ))}

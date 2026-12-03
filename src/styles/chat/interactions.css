@@ -24,7 +24,7 @@
   color: var(--text-2);
   font-size: var(--font-caption);
   text-align: left;
-  transition: background 0.12s;
+  transition: background var(--motion-fast) var(--ease-out);
   border-bottom: 1px solid var(--border);
 }
 .out-list-row:last-child {
@@ -41,7 +41,7 @@
 .out-list-more {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 0.22s ease;
+  transition: grid-template-rows var(--motion-slow) var(--ease-out);
 }
 .out-list-more.open {
   grid-template-rows: 1fr;
@@ -67,7 +67,7 @@
   color: var(--accent);
   cursor: pointer;
   overflow: hidden;
-  transition: background 0.12s;
+  transition: background var(--motion-fast) var(--ease-out);
 }
 .out-list-toggle:hover {
   background: var(--bg-surface);
@@ -75,7 +75,7 @@
 /* 折叠态朝上,展开态朝下;旋转过渡与抽屉动画同步 */
 .out-list-arrow {
   transform: rotate(180deg);
-  transition: transform 0.22s ease;
+  transition: transform var(--motion-slow) var(--ease-out);
 }
 .out-list-toggle.is-expanded .out-list-arrow {
   transform: rotate(0deg);
@@ -87,7 +87,7 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  max-width: 200px;
+  max-width: calc(200px * var(--ui-scale));
   flex-shrink: 1;
   min-width: 0;
 }
@@ -98,7 +98,7 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  max-width: 140px;
+  max-width: calc(140px * var(--ui-scale));
   flex-shrink: 1;
   min-width: 0;
 }
@@ -115,7 +115,7 @@
   flex-shrink: 0;
   color: var(--text-4);
   font-size: var(--font-micro);
-  min-width: 48px;
+  min-width: calc(48px * var(--ui-scale));
   text-align: right;
 }
 /* 图片产物行:与普通文件行同构(缩略图 + 文件名 + 类型 + 操作),不再用大卡片 */
@@ -128,7 +128,7 @@
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border);
   text-align: left;
-  transition: background 0.12s;
+  transition: background var(--motion-fast) var(--ease-out);
 }
 .out-list .out-card:last-child {
   border-bottom: none;
@@ -238,7 +238,7 @@
   align-items: center;
   gap: var(--space-1);
   opacity: 0;
-  transition: 0.15s;
+  transition: var(--transition-ui);
 }
 .msg:hover .msg-actions {
   opacity: 1;
@@ -253,7 +253,7 @@
   background: transparent;
   border-radius: var(--radius-s);
   color: var(--text-3);
-  transition: 0.1s;
+  transition: var(--transition-ui);
 }
 .msg-actions button:hover {
   background: var(--bg-hover);
@@ -271,7 +271,7 @@
   inset: 0;
   z-index: 80; /* 高于 --z-menu(40) 和 --z-modal(50),覆盖 Inspector */
   cursor: default;
-  animation: fadeIn 0.15s ease;
+  animation: ui-fade-in var(--motion-base) var(--ease-out);
 }
 .pin-menu {
   position: absolute;
@@ -287,7 +287,7 @@
   border-radius: var(--radius-m);
   box-shadow: var(--shadow-card-h);
   /* P0-3b:抽屉式滑出动画 */
-  animation: drawerUp 0.2s ease-out;
+  animation: drawerUp var(--motion-base) var(--ease-out);
 }
 .pin-menu-title {
   padding: var(--space-2) var(--space-3);
@@ -303,7 +303,7 @@
 }
 /* 上方空间不足时向下展开,滑入方向随之翻转 */
 .pin-menu.down {
-  animation: drawerDown 0.2s ease-out;
+  animation: drawerDown var(--motion-base) var(--ease-out);
 }
 .pin-menu button {
   justify-content: flex-start !important;

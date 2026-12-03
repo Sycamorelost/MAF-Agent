@@ -10,7 +10,7 @@
 /* 侧栏宽度拖拽把手(布局统一改造) */
 .resize-handle {
   width: calc(5px * var(--ui-scale)); flex-shrink: 0; cursor: col-resize;
-  background: transparent; transition: background .15s;
+  background: transparent; transition: background var(--motion-base) var(--ease-out);
   touch-action: none; position: relative; z-index: var(--z-base);
 }
 .resize-handle:hover, .resize-handle.dragging { background: var(--brand-line); }
@@ -83,7 +83,7 @@
   border: 1px solid var(--border); background: var(--bg-surface);
   border-radius: var(--radius-s); cursor: pointer;
   font-family: var(--font); font-size: var(--font-caption); color: var(--text-2);
-  transition: .15s;
+  transition: var(--transition-ui);
 }
 .pg-seg button:hover { border-color: var(--border-strong); color: var(--text-1); }
 .pg-seg button.on { border-color: var(--brand-line); background: var(--brand-soft); color: var(--brand-deep); font-weight: 600; }
@@ -95,7 +95,7 @@
   border: 1px solid var(--border); background: var(--bg-surface);
   border-radius: 22px; padding: var(--space-1) var(--space-3);
   font-size: var(--font-caption); color: var(--text-2);
-  cursor: pointer; font-family: var(--font); transition: .15s;
+  cursor: pointer; font-family: var(--font); transition: var(--transition-ui);
 }
 .pg-chip svg { width: 13px; height: 13px; }
 .pg-chip:hover { border-color: var(--border-strong); color: var(--text-1); }
@@ -120,7 +120,7 @@
   border-radius: var(--radius-m);
   font-size: var(--font-caption); font-weight: 600;
   padding: var(--space-3); cursor: pointer; font-family: var(--font);
-  box-shadow: var(--shadow-card); transition: .15s;
+  box-shadow: var(--shadow-card); transition: var(--transition-ui);
 }
 .pg-run:hover:not(:disabled) { background: var(--ink-hover); box-shadow: var(--shadow-soft); }
 .pg-run:disabled { opacity: .45; cursor: not-allowed; }
@@ -165,7 +165,7 @@
   border-radius: var(--radius-s); font-size: var(--font-caption);
   height: calc(32px * var(--ui-scale)); padding: 0 calc(12px * var(--ui-scale)); line-height: 1;
   white-space: nowrap; cursor: pointer; color: var(--text-2); font-family: var(--font);
-  transition: .15s;
+  transition: var(--transition-ui);
 }
 .pg-main-head button:not(.icon-btn) svg { width: 14px; height: 14px; }
 .pg-main-head button:not(.icon-btn):hover:not(:disabled) { background: var(--bg-hover); border-color: var(--brand-line); color: var(--brand-deep); }

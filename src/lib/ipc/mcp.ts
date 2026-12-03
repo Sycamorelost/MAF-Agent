@@ -44,18 +44,6 @@ export interface McpToolInfo {
   input_schema: Record<string, unknown>;
 }
 
-export interface McpToolCall {
-  server_name: string;
-  tool_name: string;
-  arguments: Record<string, unknown>;
-}
-
-export interface McpToolResult {
-  ok: boolean;
-  content: string;
-  error?: string;
-}
-
 export interface ApprovalRequest {
   approval_id: string;
   server_name: string;
@@ -127,9 +115,6 @@ export const mcpStartAllEnabled = () =>
 
 export const mcpListTools = (name: string) =>
   invoke<McpToolInfo[]>("mcp_list_tools", { name });
-
-export const mcpCallToolWithApproval = (call: McpToolCall) =>
-  invoke<McpToolResult>("mcp_call_tool_with_approval", { call });
 
 export const mcpResolveApproval = (approvalId: string, result: ApprovalResult) =>
   invoke<boolean>("mcp_resolve_approval", { approvalId, result });

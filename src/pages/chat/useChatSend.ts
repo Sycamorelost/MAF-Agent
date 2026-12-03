@@ -10,7 +10,6 @@ import { cancelChatRun } from './chatRuntime';
 import type { AttachmentMeta, AgentTemplate, MessageRow, MemoryStrategy, SessionRow } from '../../lib/ipc';
 import * as ipc from '../../lib/ipc';
 import { composeSystemPrompt, compressMemoryIfOverBudget } from './memoryContext';
-import { CHAT_CANCEL_EVENT } from '../../lib/chatCancel';
 import { DEFAULT_SYSTEM_PROMPT, withBase } from '../../lib/systemPrompt';
 import { buildUserContent, buildSendHistory, rebuildSendHistory, formatDocManifest } from './attachments';
 import { useChatSettings } from './useChatSettings';
@@ -21,6 +20,7 @@ import { describeSendError, toErrorMessage } from './streamErrors';
 import { quoteSourceLabel, type QuoteRef } from '../../lib/quote';
 import { runPlannedSearch } from './searchRun';
 import { buildEvidenceBlock } from './searchEvidence';
+import { mergeAttachmentDraft } from '../../lib/attachmentDraft';
 
 /** P2-8:准备阶段(预检索/联网/落库)用户点「停止」的哨兵错误 —— 静默收尾,不当失败提示 */
 class PrepCancelled extends Error {}
@@ -49,7 +49,14 @@ export function useChatSend({
   composerText, setComposerText, pendingAttachments, pendingImages,
   setPendingAttachments, setPendingImages, quotes, setQuotes, forkAndReload,
 }: ChatSendParams) {
-  const { appendUser, appendUserOptimistic, removeLocalRow, rollbackUser, startStreaming, endStreaming, setStreamPhase } = useMessagesStore();
+  // 只订阅动作(引用稳定):整店订阅会随 50ms 流式 flush 重渲染整个发送钩子宿主
+  const appendUser = useMessagesStore((s) => s.appendUser);
+  const appendUserOptimistic = useMessagesStore((s) => s.appendUserOptimistic);
+  const removeLocalRow = useMessagesStore((s) => s.removeLocalRow);
+  const rollbackUser = useMessagesStore((s) => s.rollbackUser);
+  const startStreaming = useMessagesStore((s) => s.startStreaming);
+  const endStreaming = useMessagesStore((s) => s.endStreaming);
+  const setStreamPhase = useMessagesStore((s) => s.setStreamPhase);
   const loadMemory = useMemoryStore((s) => s.load);
   const setWebSearch = useSessionsStore((s) => s.setWebSearch);
   const thinkingSel = useThinkingStore((s) => (sessionId ? s.bySession[sessionId] : undefined));
@@ -70,18 +77,6 @@ export function useChatSend({
   const [compressNotice, setCompressNotice] = useState<string | null>(null);
   /** P2-8:准备阶段(预检索/联网搜索/落库)的取消标记 —— 此时流式句柄尚未创建 */
   const prepCancelRef = useRef(false);
-  // 工作台运行状态条/底部状态栏的「停止」按钮通过窗口事件请求取消(与 Composer 停止同一入口)
-  useEffect(() => {
-    const onCancelReq = (e: Event) => {
-      if ((e as CustomEvent<string>).detail === sessionId) {
-        // P2-8:与 onCancel 同口径 —— 准备阶段也能停止;跨页面同样生效
-        prepCancelRef.current = true;
-        if (sessionId) cancelChatRun(sessionId);
-      }
-    };
-    window.addEventListener(CHAT_CANCEL_EVENT, onCancelReq);
-    return () => window.removeEventListener(CHAT_CANCEL_EVENT, onCancelReq);
-  }, [sessionId]);
   /** F5:换模型重试的目标消息 */
   const [retryTarget, setRetryTarget] = useState<BubbleMessage | null>(null);
   /** F8:钉入记忆后的轻提示(多行文件导入清单常驻,可手动关闭) */
@@ -178,7 +173,7 @@ export function useChatSend({
     overrideAtt?: { metas: AttachmentMeta[]; images: Record<string, string> },
   ) => {
     if (!sessionId) return;
-    const atts = overrideAtt?.metas ?? pendingAttachments;
+    const atts = mergeAttachmentDraft([], overrideAtt?.metas ?? pendingAttachments);
     const imgs = overrideAtt?.images ?? pendingImages;
     // 引用在发送前定格:成功后清空,失败时随输入框一起回填
     const quoteRefs = quotes;

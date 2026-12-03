@@ -182,6 +182,7 @@ impl StylePack {
         }
         if let Some(v) = &self.heading_east_asia {
             style.heading_east_asia = v.clone();
+            style.heading_east_asia_levels = None;
         }
         if let Some(v) = self.body_size {
             style.body_size = v;

@@ -43,6 +43,38 @@ pub async fn pick_save_path(
     }))
 }
 
+/// 文件阅读器的原生「打开文件」对话框;只允许 md / txt(与分屏阅读支持范围一致)。
+#[derive(Debug, serde::Serialize)]
+pub struct DocFilePick {
+    pub path: String,
+    pub name: String,
+}
+
+#[tauri::command]
+pub async fn pick_doc_file(app: tauri::AppHandle) -> Result<Option<DocFilePick>, String> {
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_title("打开文件")
+            .add_filter("Markdown / 文本", &["md", "markdown", "txt", "text", "log"])
+            .blocking_pick_file()
+            .and_then(|p| p.into_path().ok())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some(path) = picked else {
+        return Ok(None);
+    };
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_else(|| path.display().to_string());
+    Ok(Some(DocFilePick {
+        path: path.display().to_string(),
+        name,
+    }))
+}
+
 /// 触发主窗口的原生打印对话框(用户可选「另存为 PDF」)。
 ///
 /// Tauri 2.12 的 WebView 未暴露 `print_to_pdf` 字节流接口,因此采用原生打印对话框:

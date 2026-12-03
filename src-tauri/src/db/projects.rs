@@ -244,12 +244,26 @@ pub fn build_project_guard_prompt(project: &ProjectRow) -> String {
     )
 }
 
+/// 注入系统提示的项目共享上下文上限(字符);数据库仍保存完整原文。
+const SHARED_CONTEXT_LIMIT: usize = 6_000;
+const SHARED_CONTEXT_TRUNC_MARK: &str = "\n\n…(项目共享上下文过长,已截断)";
+
+fn bounded_shared_context(ctx: &str) -> String {
+    let trimmed = ctx.trim();
+    if trimmed.chars().count() <= SHARED_CONTEXT_LIMIT {
+        return trimmed.to_string();
+    }
+    let keep = SHARED_CONTEXT_LIMIT - SHARED_CONTEXT_TRUNC_MARK.chars().count();
+    let prefix: String = trimmed.chars().take(keep).collect();
+    format!("{prefix}{SHARED_CONTEXT_TRUNC_MARK}")
+}
+
 fn build_guard(name: &str, path: &str, shared_context: Option<&str>) -> String {
     let ctx = shared_context.unwrap_or("");
     let ctx_display = if ctx.trim().is_empty() {
-        "(无)"
+        "(无)".to_string()
     } else {
-        ctx.trim()
+        bounded_shared_context(ctx)
     };
     format!(
         "\n\n## 当前项目工作区\n\
@@ -363,28 +377,5 @@ pub fn remove_project_guard(session_id: &str) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{GUARD_MARKER, parse_model_override, strip_guard};
-
-    #[test]
-    fn parse_model_override_needs_both_parts() {
-        assert_eq!(
-            parse_model_override("deepseek::deepseek-chat"),
-            Some(("deepseek".into(), "deepseek-chat".into()))
-        );
-        assert_eq!(
-            parse_model_override(" deepseek :: v4 "),
-            Some(("deepseek".into(), "v4".into()))
-        );
-        assert_eq!(parse_model_override("deepseek-chat"), None);
-        assert_eq!(parse_model_override("::x"), None);
-        assert_eq!(parse_model_override("x::"), None);
-    }
-
-    #[test]
-    fn strip_guard_keeps_user_prompt_only() {
-        let text = format!("我的自定义提示\n\n{GUARD_MARKER}\n- 项目名: x");
-        assert_eq!(strip_guard(&text), "我的自定义提示");
-        assert_eq!(strip_guard("无项目"), "无项目");
-    }
-}
+#[path = "projects_tests.rs"]
+mod tests;

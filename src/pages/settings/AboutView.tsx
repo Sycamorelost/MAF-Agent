@@ -29,13 +29,13 @@ export function AboutView({ appVersion }: AboutViewProps) {
           <div className="set-product-name">myAgent</div>
           <div className="set-product-ver">版本 {appVersion || '—'} · 桌面端 · Windows</div>
           <div className="set-product-tagline">
-            MAF 团队旗下的 Agent
-            产品,一款专为学习、调研而创造的智能体框架软件。完全免费且无广告,开发者:梧桐吾桐及其团队。
+            本地优先的智能体框架,专为学习与调研打造。完全免费、无广告、无内购。
           </div>
-          <div className="set-product-ver">MAF 旗下软件交流 QQ 群:1729082</div>
           <div className="set-product-ver">
-            凭据存储:API Key 与 MCP 请求头以 DPAPI(Windows)/ AES-GCM 密文保存在本地数据目录的 secrets
-            下,目录权限已收紧为仅当前系统用户可读。
+            MAF 旗下软件交流 QQ 群:1729082 · 开发者:梧桐吾桐及其团队
+          </div>
+          <div className="set-product-ver">
+            凭据存储:API Key 与 MCP 请求头以 DPAPI(Windows)/ AES-GCM 加密保存,仅当前系统用户可读。
           </div>
           {failures > 0 && (
             <div className="set-product-ver">
@@ -50,24 +50,20 @@ export function AboutView({ appVersion }: AboutViewProps) {
         <div className="set-card-h">本次更新{appVersion ? ` · v${appVersion}` : ''}</div>
         <div className="set-card-b">
           <p>
-            <b>问题导向的联网检索：</b>
-            先识别问题类型、概念、选项与约束,再规划检索式;清理只追求选项答案的查询,并保留来源去重、同域限流与证据编号。
+            <b>项目开发工作台：</b>
+            会话检查器扩展为工具 / 终端 / 运行 / 计划 / 性能五个页签,支持分屏对照与统一预览。
           </p>
           <p>
-            <b>报告质量契约：</b>
-            文档生成遵循结论先行、主张可追溯、数据口径一致、图表规范、引用格式与成稿自检六项要求,提升报告的可核验性。
+            <b>行为口径归一：</b>
+            体积与时间文案统一、状态订阅收敛、数据库写入降开销,高频操作更流畅。
           </p>
           <p>
-            <b>可访问性增强：</b>
-            补齐全局键盘焦点样式、系统「减少动态效果」适配与常用图标按钮语义,改善键盘操作和动效敏感场景。
+            <b>质量清理：</b>
+            下线无人使用的 MCP 能力令牌,删除死代码与冗余依赖;修复引用区间号、导航失败被吞等问题。
           </p>
           <p>
-            <b>质量与交付保障：</b>引入类型感知
-            ESLint、Prettier、前端覆盖率阈值、属性测试、依赖策略与文档坏链检查;版本、构建产物和发布说明可以自动核验。
-          </p>
-          <p>
-            <b>文档与开源说明：</b>新增教程、操作指南、架构说明、设计规范、组件清单、ADR 与变更日志;关于页和
-            NOTICE 补充核心开源组件致谢及许可证信息。
+            <b>安全加固：</b>
+            附件导入改为会话级物理隔离,工具审计日志对密钥形态脱敏。
           </p>
         </div>
       </div>
@@ -97,11 +93,11 @@ export function AboutView({ appVersion }: AboutViewProps) {
             <div className="set-term-body">
               <p>
                 <b>桌面与应用框架：</b>Tauri、@tauri-apps/api(Apache-2.0 OR MIT);React、React DOM、React
-                Router、Zustand、Virtua(MIT);TypeScript(Apache-2.0)、Vite(MIT)。
+                Router、Zustand、Virtua、xterm.js(终端)、dnd-kit(拖拽分屏)(MIT);TypeScript(Apache-2.0)、Vite(MIT)。
               </p>
               <p>
                 <b>内容与可视化：</b>
-                react-markdown、remark-gfm、remark-math、rehype-katex、KaTeX、Mermaid、PptxGenJS(MIT);ECharts(Apache-2.0);highlight.js(BSD-3-Clause)。
+                react-markdown、remark-gfm、remark-math、rehype-katex、KaTeX、Mermaid(MIT);ECharts、pdfjs-dist(Apache-2.0);highlight.js(BSD-3-Clause)。
               </p>
               <p>
                 <b>本地数据与运行时：</b>SQLite(Public
@@ -179,12 +175,10 @@ export function AboutView({ appVersion }: AboutViewProps) {
           </section>
 
           <p className="set-term-foot">
-            图片文字识别(ocr_extract)调用 Windows 系统自带的 OCR
-            能力,不捆绑额外的识别模型;该能力的可用语言取决于系统已安装的 OCR 语言包。 本应用自身以 Apache
-            License 2.0 开源发布,源码见
+            OCR 调用 Windows 系统自带能力,不捆绑识别模型,可用语言取决于系统已安装的 OCR 语言包。
+            本应用以 Apache License 2.0 开源发布,源码见
             <span className="mono">https://github.com/Sycamorelost/MAF-Agent</span>,
-            许可证全文与第三方组件声明见仓库根目录 LICENSE / NOTICE 文件。
-            以上声明仅用于致谢与合规披露,不构成对原作者的任何担保。
+            许可证与第三方声明见仓库根目录 LICENSE / NOTICE。以上声明仅用于致谢与合规披露,不构成担保。
           </p>
         </div>
       </div>
@@ -193,7 +187,7 @@ export function AboutView({ appVersion }: AboutViewProps) {
       <div className="set-card">
         <div className="set-card-h">
           myAgent 使用条款
-          <span className="st date">最近更新日期:2026 年 11 月 30 日</span>
+          <span className="st date">最近更新日期:2026 年 12 月 03 日</span>
         </div>
         <div className="set-card-b set-terms">
           {TERMS.map((t) => (
@@ -222,7 +216,7 @@ export function AboutView({ appVersion }: AboutViewProps) {
             </section>
           ))}
           <p className="set-term-foot">
-            本条款为软件使用协议文本。开发者并非专业法律服务机构人员,如您对条款有疑问,建议在使用本软件前自行咨询专业人士。
+            本条款系参考中华人民共和国现行法律法规(含《宪法》《网络安全法》《个人信息保护法》《数据安全法》《生成式人工智能服务管理暂行办法》等)起草的软件使用协议文本,仅供参考,不构成法律意见。开发者并非专业法律服务机构,如对条款有疑问,建议在使用本软件前咨询执业律师或专业法律人士。
           </p>
         </div>
       </div>

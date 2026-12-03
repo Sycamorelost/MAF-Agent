@@ -48,6 +48,7 @@ function SummarizeModelSection() {
       <div className="summarize-row">
         <select
           className="input"
+          title={tpl?.display_name ?? '跟随当前会话模型'}
           value={providerId}
           onChange={(e) => {
             const pid = e.target.value;
@@ -68,6 +69,7 @@ function SummarizeModelSection() {
         {providerId && tpl && (
           <select
             className="input"
+            title={tpl ? modelConfig[tpl.id]?.[model]?.display_name?.trim() || model : ''}
             value={model}
             onChange={(e) => {
               setModel(e.target.value);

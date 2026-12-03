@@ -11,8 +11,15 @@
 mod agents;
 mod agents_prompts;
 mod attachment;
+mod attachment_assets;
+#[cfg(test)]
+mod attachment_assets_copy_tests;
+#[cfg(test)]
+mod attachment_assets_tests;
 mod attachment_guard;
 mod cancel;
+#[path = "mcp/builtin/media/chart.rs"]
+pub(crate) mod chart;
 mod commands;
 mod db;
 mod deliverables;
@@ -30,6 +37,7 @@ mod paths;
 mod presets;
 mod project_rules;
 mod provider;
+mod pty;
 mod retrieval;
 mod settings;
 mod skills;
@@ -112,7 +120,6 @@ pub fn run() {
         )))
         .manage(mcp::McpRuntime::default())
         .manage(mcp::ApprovalStore::default())
-        .manage(mcp::CapabilityStore::default())
         .invoke_handler(commands::all_commands!())
         .setup(|app| {
             if cfg!(debug_assertions) {
@@ -269,6 +276,14 @@ pub fn run() {
             }
             // 最小化始终是普通最小化,窗口留在任务栏,不进托盘
         })
-        .run(tauri::generate_context!())
-        .expect("error while building tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app, event| {
+            // M3 §7.4:退出前回收所有 PTY,避免 shell 及子进程残留;
+            // 同时回收开发服务器(否则 cmd 被杀后 node 后代继续占端口)。
+            if let tauri::RunEvent::Exit = event {
+                commands::terminal::shell::shutdown_all_terminals();
+                commands::devserver::shutdown_all_dev_servers();
+            }
+        });
 }

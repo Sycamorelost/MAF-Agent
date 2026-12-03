@@ -4,7 +4,7 @@
 //!
 //! 路径支持绝对路径(无沙箱),相对路径按工作区解析;写/删前自动备份,可用 `fs_restore` 回滚。
 
-use crate::fs::{backup, formats, text};
+use crate::fs::{backup, text};
 
 /// 工作区信息(根目录与备份目录)。
 #[tauri::command]
@@ -55,6 +55,47 @@ pub async fn fs_delete(
     text::delete(&path, session_id.as_deref())
 }
 
+/// 精确读取整份文本(变更集冲突检测用)。
+///
+/// 与 `fs_read_text` 的区别:不存在返回 None,超过上限直接报错,
+/// **不返回截断内容**——否则散列会基于半截文件,导致误判“无冲突”。
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct FsSnapshot {
+    pub text: String,
+    pub bytes: u64,
+}
+
+#[tauri::command]
+pub async fn fs_read_snapshot(
+    path: String,
+    max_bytes: Option<u64>,
+    session_id: Option<String>,
+) -> Result<Option<FsSnapshot>, String> {
+    let root = text::root_for_session(session_id.as_deref())?;
+    let abs = crate::fs::paths::resolve_guarded(&root, &path)?;
+    let meta = match std::fs::metadata(&abs) {
+        Ok(m) => m,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("读取文件状态失败: {e}")),
+    };
+    if !meta.is_file() {
+        return Ok(None);
+    }
+    let limit = max_bytes.unwrap_or(4 * 1024 * 1024);
+    if meta.len() > limit {
+        return Err(format!(
+            "文件 {}MB 超过精确读取上限 {}MB,已拒绝以免基于截断内容做冲突检测",
+            meta.len() / 1024 / 1024,
+            limit / 1024 / 1024
+        ));
+    }
+    let bytes = std::fs::read(&abs).map_err(|e| format!("读取文件失败: {e}"))?;
+    Ok(Some(FsSnapshot {
+        text: String::from_utf8_lossy(&bytes).to_string(),
+        bytes: meta.len(),
+    }))
+}
+
 /// 列出最近的备份。
 /// `session_id` 为 Some 时只返回该会话触发的备份;None 时返回全部。
 #[tauri::command]
@@ -67,66 +108,6 @@ pub async fn fs_backup_list(session_id: Option<String>) -> Vec<backup::BackupEnt
 pub async fn fs_restore(id: String, session_id: Option<String>) -> Result<String, String> {
     let root = text::root_for_session(session_id.as_deref())?;
     backup::restore(&root, &id)
-}
-
-/// 导出 docx(正文支持 Markdown;可指定用途模板、目录与封面元信息)。
-// 8 个参数即前端 command 契约(模板/用途/目录/元信息各自独立),签名不能收敛
-#[allow(clippy::too_many_arguments)]
-#[tauri::command]
-pub async fn fs_export_docx(
-    path: String,
-    title: String,
-    body: String,
-    template: Option<String>,
-    profile: Option<String>,
-    toc: Option<bool>,
-    meta: Option<crate::fs::docgen::DocMeta>,
-    session_id: Option<String>,
-) -> Result<text::WriteResult, String> {
-    let mut req = crate::fs::docgen::DocRequest::from_parts(
-        &title,
-        &body,
-        profile.as_deref(),
-        toc,
-        meta.unwrap_or_default(),
-    );
-    req.template = template.filter(|t| !t.trim().is_empty());
-    text::export_docx_ext(&path, &req, session_id.as_deref())
-}
-
-/// 导出 xlsx(多工作表,每行字符串数组)。
-#[tauri::command]
-pub async fn fs_export_xlsx(
-    path: String,
-    sheets: Vec<text::SheetInput>,
-    session_id: Option<String>,
-) -> Result<text::WriteResult, String> {
-    text::export_xlsx(&path, &sheets, session_id.as_deref())
-}
-
-/// 全格式文本提取(docx / xlsx / pdf / pptx / epub / html 等)。
-#[tauri::command]
-pub async fn fs_extract_text(path: String, session_id: Option<String>) -> Result<String, String> {
-    formats::extract(&path, session_id.as_deref())
-}
-
-/// 列出 zip 内容。
-#[tauri::command]
-pub async fn fs_zip_list(
-    path: String,
-    session_id: Option<String>,
-) -> Result<Vec<formats::ZipEntry>, String> {
-    formats::zip_list(&path, session_id.as_deref())
-}
-
-/// 安全解包 zip 到工作区目录,返回文件数。
-#[tauri::command]
-pub async fn fs_zip_extract(
-    path: String,
-    dest: String,
-    session_id: Option<String>,
-) -> Result<usize, String> {
-    formats::zip_extract(&path, &dest, session_id.as_deref())
 }
 
 /// 在资源管理器中打开工作区目录。

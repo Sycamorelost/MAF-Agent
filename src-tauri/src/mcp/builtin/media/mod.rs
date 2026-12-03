@@ -1,6 +1,7 @@
 //! 媒体类内置工具入口:图片生成 / 演示文稿导出 / 图片 OCR。
 
-mod chart;
+pub(crate) use crate::chart;
+mod chart_export;
 mod diagram;
 mod diagram_exchange;
 mod diagram_export;
@@ -27,7 +28,7 @@ mod slides_validate;
 pub(crate) fn handles(name: &str) -> bool {
     matches!(
         name,
-        "image_generate" | "image_compose" | "slides_export" | "diagram_export" | "ocr_extract"
+        "image_generate" | "image_compose" | "slides_export" | "diagram_export" | "chart_export" | "ocr_extract"
     )
 }
 
@@ -41,6 +42,7 @@ pub(crate) async fn exec(
         "image_compose" => image_compose::exec(args, session_id).await,
         "slides_export" => slides::exec(args, session_id).await,
         "diagram_export" => diagram_export::exec(args, session_id).await,
+        "chart_export" => chart_export::exec(args, session_id).await,
         "ocr_extract" => ocr::exec(args, session_id).await,
         _ => ("未知媒体工具".into(), false),
     }

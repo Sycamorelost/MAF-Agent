@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { listen } from '@tauri-apps/api/event';
 import * as ipc from '../../lib/ipc';
+import { sessionOpenPath } from '../../lib/workspace/openSession';
+import { useSessionsStore } from '../../stores/sessions';
 import { isNavActive } from './utils';
 import { IconArchive, IconAttach, IconBrain, IconChat, IconFileText, IconSettings } from '../icons';
 
@@ -25,6 +27,7 @@ interface Props {
 export function NavRail({ foot = false }: Props) {
   const nav = useNavigate();
   const loc = useLocation();
+  const sessions = useSessionsStore((s) => s.sessions);
   /** 设置中被隐藏的功能项(对话/设置固定保留) */
   const [hidden, setHidden] = useState<string[]>([]);
   /** 设置中自定义的显示顺序(未列出的项按内置顺序补在末尾) */
@@ -56,6 +59,19 @@ export function NavRail({ foot = false }: Props) {
     });
   }, [foot, hidden, order]);
 
+  /** 「对话」回到最近更新的会话(含分屏记忆),不新建空会话 */
+  const go = (key: string, path: string) => {
+    if (key !== 'chat') {
+      void nav(path);
+      return;
+    }
+    const latest = sessions.reduce<(typeof sessions)[number] | null>(
+      (best, s) => (!best || s.updated > best.updated ? s : best),
+      null,
+    );
+    void nav(latest ? sessionOpenPath(latest.id) : '/');
+  };
+
   return (
     <nav className={`nav-rail${foot ? ' foot' : ''}`} aria-label={foot ? '底部导航' : '主导航'}>
       {items.map(({ key, Icon, label, path }) => {
@@ -66,7 +82,7 @@ export function NavRail({ foot = false }: Props) {
             className={`nav-item${active ? ' active' : ''}`}
             aria-label={label}
             aria-current={active ? 'page' : undefined}
-            onClick={() => nav(path)}
+            onClick={() => go(key, path)}
           >
             <Icon size={16} />
             <span>{label}</span>

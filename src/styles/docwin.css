@@ -1,0 +1,201 @@
+/* 文件阅读器面板(md / html / txt):工作区分栏内使用。 */
+
+.docw {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-surface);
+  color: var(--text-1);
+  font-size: var(--font-sub);
+}
+
+/* ---------- 顶部工具条 ---------- */
+
+.docw-bar {
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--ui-scale));
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  padding: calc(4px * var(--ui-scale)) calc(10px * var(--ui-scale));
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+}
+
+/* 面板变窄时按钮换行,而不是把文字压成一个字或藏起来 */
+
+.docw-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.docw-dirty {
+  flex: 0 0 auto;
+  padding: calc(1px * var(--ui-scale)) calc(6px * var(--ui-scale));
+  border-radius: var(--radius-pill);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: var(--font-micro);
+}
+
+.docw-modes {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: calc(2px * var(--ui-scale));
+  padding: calc(2px * var(--ui-scale));
+  border-radius: var(--radius-m);
+  background: var(--bg-main);
+}
+
+.docw-mode {
+  flex: 0 0 auto;
+  height: calc(22px * var(--ui-scale));
+  padding: 0 calc(9px * var(--ui-scale));
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--font-caption);
+  line-height: calc(22px * var(--ui-scale));
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.docw-mode:hover { color: var(--text-1); }
+
+.docw-mode.is-on {
+  background: var(--bg-surface);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.docw-spacer { flex: 1 1 auto; }
+
+.docw-notice { color: var(--text-3); font-size: var(--font-caption); }
+
+.docw-btn {
+  flex: 0 0 auto;
+  height: calc(24px * var(--ui-scale));
+  padding: 0 calc(9px * var(--ui-scale));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg-surface);
+  color: var(--text-2);
+  font-size: var(--font-caption);
+  line-height: calc(22px * var(--ui-scale));
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.docw-btn:hover { border-color: var(--brand-line); color: var(--brand); }
+
+.docw-btn:disabled { opacity: .45; cursor: default; }
+
+.docw-btn-primary:not(:disabled) {
+  border-color: var(--brand);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+/* ---------- 内容区 ---------- */
+
+.docw-body {
+  flex: 1 1 auto;
+  display: grid;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.docw-mode-single { grid-template-columns: 1fr; }
+
+.docw-mode-split { grid-template-columns: 1fr 1fr; }
+
+.docw-pane {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg-surface);
+}
+
+.docw-pane + .docw-pane { border-left: 1px solid var(--border); }
+
+.docw-preview { padding: calc(16px * var(--ui-scale)) calc(20px * var(--ui-scale)); }
+
+/* Markdown 预览复用全局 .md 排版;宽表/长代码在面板内横向滚动,不撑破分栏 */
+.docw-preview .pv-markdown {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.docw-preview .md table,
+.docw-preview .md pre,
+.docw-preview .md .codeblock {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.docw-edit { overflow: hidden; }
+
+.docw-editor {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: calc(16px * var(--ui-scale)) calc(18px * var(--ui-scale));
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--text-1);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: var(--font-sub);
+  line-height: 1.65;
+  tab-size: 2;
+}
+
+/* txt:预览与编辑一体,textarea 直接沿用文本预览的排版 */
+.docw-body > .docw-editor.is-wysiwyg {
+  grid-column: 1 / -1;
+  min-height: 0;
+  padding: calc(16px * var(--ui-scale)) calc(20px * var(--ui-scale));
+  border: 0;
+  background: var(--bg-surface);
+  color: var(--text-1);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: var(--font-sub);
+  line-height: 1.65;
+  tab-size: 2;
+}
+
+.docw-editor[readonly] { color: var(--text-2); }
+
+/* HTML 预览在面板内占满,不再固定 400px */
+.docw-preview .pv-html,
+.docw-preview .pv-html-frame {
+  height: 100%;
+}
+
+.docw-preview .pv-html-bar { flex: 0 0 auto; }
+
+.docw-loading {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-3);
+}
+
+.docw-error {
+  flex: 0 0 auto;
+  padding: calc(6px * var(--ui-scale)) calc(12px * var(--ui-scale));
+  border-top: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--err);
+  font-size: var(--font-caption);
+}

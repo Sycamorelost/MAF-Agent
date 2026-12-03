@@ -34,6 +34,20 @@ impl McpRuntime {
             Implementation::from_build_env(),
         );
 
+        // 预置 npx server 优先直启已下载包,省去 npx/cmd 包装进程;原生后端与自定义命令不受影响。
+        let cached = crate::mcp::launcher::resolve(command, args, is_preset);
+        let (command, args) = match &cached {
+            Some(launch) => {
+                log::info!(
+                    "[MCP] server `{name}` 使用 npx 缓存直启({} {})",
+                    launch.package,
+                    launch.version
+                );
+                (launch.command.as_str(), launch.args.as_slice())
+            }
+            None => (command, args),
+        };
+
         // 命令构造(Windows 解析 .cmd/.bat 等)在 util 中,便于单测
         let mut cmd = crate::mcp::util::build_command(command, args)?;
 

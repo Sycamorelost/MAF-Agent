@@ -19,7 +19,15 @@ pub(super) fn image_para(base: &Path, src: &str, brk: bool) -> Option<Paragraph>
         return None;
     }
     let bytes = std::fs::read(&path).ok()?;
-    let img = image::load_from_memory(&bytes).ok()?;
+    image_bytes_para(&bytes, brk)
+}
+
+/// 内存图片与文件图片共用同一尺寸、体积和 PNG 落地规则。
+pub(super) fn image_bytes_para(bytes: &[u8], brk: bool) -> Option<Paragraph> {
+    if bytes.len() as u64 > IMAGE_MAX_BYTES {
+        return None;
+    }
+    let img = image::load_from_memory(bytes).ok()?;
     let (w, h) = img.dimensions();
     if w == 0 || h == 0 {
         return None;

@@ -9,6 +9,8 @@
 //!
 //! 调研来源(GitHub 高星项目)及落地方式见 `profile` 模块头注释。
 
+pub mod academic;
+pub mod citations;
 pub mod inline;
 pub mod markdown;
 pub mod math;
@@ -27,6 +29,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+pub use citations::{CitationStyle, CslItem};
 pub use profile::Profile;
 
 /// 公式落地方式。默认 OMML(可编辑、可检索);`Svg` 为显式请求的静态矢量图。
@@ -69,6 +72,28 @@ pub struct DocMeta {
     pub location: String,
     /// 媒体或支持联系
     pub contact: String,
+    /// 公文份号(仅 official_strict)
+    pub copy_number: String,
+    /// 保密期限;密级复用 classification
+    pub secrecy_period: String,
+    /// 紧急程度(仅 official_strict)
+    pub urgency: String,
+    /// 发文字号(仅 official_strict)
+    pub document_number: String,
+    /// 签发人(仅 official_strict)
+    pub signer: String,
+    /// 主送机关(仅 official_strict)
+    pub recipient: String,
+    /// 附件说明(仅 official_strict)
+    pub attachments: Vec<String>,
+    /// 附注(仅 official_strict)
+    pub annotation: String,
+    /// 抄送机关(仅 official_strict)
+    pub cc: Vec<String>,
+    /// 印发机关(仅 official_strict)
+    pub printed_by: String,
+    /// 印发日期(仅 official_strict)
+    pub print_date: String,
 }
 
 impl DocMeta {
@@ -107,6 +132,16 @@ pub struct DocRequest {
     pub body: String,
     /// 文体模板 id(paper/lab/official/notice/minutes/summary/practice/general)
     pub template: Option<String>,
+    /// 文档用途；article / experiment-report 默认启用学术规范
+    pub doc_kind: Option<String>,
+    /// 引用样式，默认按文档用途推断
+    pub citation_style: CitationStyle,
+    /// 显式启用 Nature 结构与质量检查
+    pub strict_academic: bool,
+    /// 正式公文结构件;启用后强制使用 official 版式,默认关闭
+    pub official_strict: bool,
+    /// CSL-JSON 文献数据
+    pub references: Vec<CslItem>,
     /// 为空时按标题/正文自动识别用途
     pub profile: Option<Profile>,
     /// 为空时按用途默认(学术类开启,通用类关闭)
@@ -129,6 +164,11 @@ impl Default for DocRequest {
             subtitle: String::new(),
             body: String::new(),
             template: None,
+            doc_kind: None,
+            citation_style: CitationStyle::Auto,
+            strict_academic: false,
+            official_strict: false,
+            references: Vec::new(),
             profile: None,
             toc: None,
             meta: DocMeta::default(),
@@ -156,8 +196,11 @@ impl DocRequest {
             .unwrap_or_else(|| Profile::detect(&self.title, &self.body))
     }
 
-    /// 生效模板:显式 `template` > 显式 `profile` > 标题/正文自动识别。
+    /// 生效模板:正式公文 > 显式 `template` > 显式 `profile` > 标题/正文自动识别。
     pub fn effective_template(&self) -> &'static templates::Template {
+        if self.official_strict {
+            return templates::lookup("official").expect("内置公文模板必须存在");
+        }
         if let Some(t) = self.template.as_deref().and_then(templates::lookup) {
             return t;
         }
@@ -169,8 +212,10 @@ impl DocRequest {
     }
 
     pub fn want_toc(&self) -> bool {
-        self.toc
-            .unwrap_or_else(|| self.effective_profile().toc_default())
+        self.toc.unwrap_or_else(|| {
+            self.effective_template().id != "nature-article"
+                && self.effective_profile().toc_default()
+        })
     }
 
     pub fn has_cover(&self) -> bool {
@@ -190,6 +235,11 @@ impl DocRequest {
             subtitle: String::new(),
             body: body.to_string(),
             template: None,
+            doc_kind: None,
+            citation_style: CitationStyle::Auto,
+            strict_academic: false,
+            official_strict: false,
+            references: Vec::new(),
             profile: profile.and_then(Profile::parse),
             toc,
             meta,
@@ -201,10 +251,11 @@ impl DocRequest {
     }
 }
 
-/// 渲染 docx 字节(纯函数,不写磁盘)。
-pub fn render(req: &DocRequest) -> Result<Vec<u8>, String> {
+/// 解析最终版式与可随导出回执返回的非阻断提示。
+fn resolve_style(req: &DocRequest) -> Result<(style::DocStyle, Vec<String>), String> {
     let template_id = req.effective_template().id;
     let mut style = templates::style_of(template_id);
+    let mut warnings = Vec::new();
     if let Some(source) = req
         .style_pack
         .as_deref()
@@ -212,9 +263,7 @@ pub fn render(req: &DocRequest) -> Result<Vec<u8>, String> {
         .filter(|s| !s.is_empty())
     {
         let applied = templates::package::load_and_apply(source, template_id)?;
-        for w in &applied.warnings {
-            log::warn!("docgen 样式参数包降级: {w}");
-        }
+        warnings.extend(applied.warnings.iter().cloned());
         if let Some(hash) = &applied.sha256 {
             log::info!("docgen reference 样式来源 {} sha256={hash}", applied.name);
         } else {
@@ -231,9 +280,60 @@ pub fn render(req: &DocRequest) -> Result<Vec<u8>, String> {
         style::brand::BrandTokens::load(source)?.apply_style(&mut style);
     }
     style.formula_mode = req.formula_mode;
+    warnings.extend(templates::font_warnings(&style));
+    Ok((style, warnings))
+}
+
+/// 非阻断导出提示(字体、样式导入、学术规范),供工具回执复用。
+pub fn warnings(req: &DocRequest) -> Vec<String> {
+    let (style, mut warnings) = resolve_style(req)
+        .unwrap_or_else(|_| (templates::style_of(req.effective_template().id), Vec::new()));
+    warnings.extend(prepare_blocks(req, style.numbering).2);
+    warnings
+}
+
+/// 共享的块解析管线：尾注转换 → 交叉引用 → 文献引用 → 学术质量检查。
+pub(crate) fn prepare_blocks(
+    req: &DocRequest,
+    numbering_kind: style::HeadingNumbering,
+) -> (Vec<markdown::Block>, refs::Scan, Vec<String>) {
+    let spec = templates::spec_of(req.effective_template().id);
+    let body_src = if spec.endnotes {
+        notes_index::transform(&req.body)
+    } else {
+        req.body.clone()
+    };
+    let parsed = markdown::parse(&body_src);
+    let (blocks, citation_warnings) =
+        citations::transform(&parsed, &req.references, academic::citation_style(req));
+    let scan = refs::scan(&blocks, numbering_kind);
+    let mut warnings = citation_warnings;
+    warnings.extend(
+        scan.diagnostics()
+            .iter()
+            .map(|d| format!("交叉引用 [{}] {}", d.code, d.message)),
+    );
+    let (blocks, diags) = refs::resolve_blocks(&blocks, &scan);
+    warnings.extend(
+        diags
+            .into_iter()
+            .map(|d| format!("交叉引用 [{}] {}", d.code, d.message)),
+    );
+    warnings.extend(academic::warnings(req, &blocks));
+    (blocks, scan, warnings)
+}
+
+/// 渲染 docx 字节(纯函数,不写磁盘)。
+pub fn render(req: &DocRequest) -> Result<Vec<u8>, String> {
+    let (style, warnings) = resolve_style(req)?;
+    for warning in warnings {
+        log::warn!("docgen 导出提示: {warning}");
+    }
     writer::render(req, &style, &req.base_dir)
 }
 
+#[cfg(test)]
+mod academic_tests;
 #[cfg(test)]
 mod integration_tests;
 #[cfg(test)]

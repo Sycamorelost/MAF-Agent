@@ -1,6 +1,6 @@
 //! 单轮流式响应的消费:采集正文 / 思考 / token,决定是否转发 chunk。
 
-use crate::provider::{StreamChunk, ToolCall};
+use crate::provider::{CacheUsage, StreamChunk, ToolCall};
 use std::time::{Duration, Instant};
 
 use super::super::run::RunSink;
@@ -14,7 +14,8 @@ pub(super) struct StreamOutcome {
     pub(super) pending_calls: Option<Vec<ToolCall>>,
     pub(super) toks: (Option<u32>, Option<u32>, Option<u32>),
     pub(super) reasoning_toks: Option<u32>,
-    pub(super) cached_toks: Option<u32>,
+    /// 缓存口径快照(命中 / 写入 / 未命中 / 语义标记)
+    pub(super) cache: CacheUsage,
     pub(super) stream_err: Option<String>,
     pub(super) saw_done: bool,
     pub(super) timed_out: bool,
@@ -51,7 +52,7 @@ where
         pending_calls: None,
         toks: (None, None, None),
         reasoning_toks: None,
-        cached_toks: None,
+        cache: CacheUsage::default(),
         stream_err: None,
         saw_done: false,
         timed_out: false,
@@ -80,13 +81,21 @@ where
                 total_tokens,
                 reasoning_tokens,
                 cached_tokens,
+                cache_write_tokens,
+                uncached_input_tokens,
+                cache_mode,
             } => {
                 out.toks = (*input_tokens, *output_tokens, *total_tokens);
                 if out.reasoning_toks.is_none() {
                     out.reasoning_toks = *reasoning_tokens;
                 }
-                if out.cached_toks.is_none() {
-                    out.cached_toks = *cached_tokens;
+                if out.cache.cached_tokens.is_none() {
+                    out.cache = CacheUsage {
+                        cached_tokens: *cached_tokens,
+                        cache_write_tokens: *cache_write_tokens,
+                        uncached_input_tokens: *uncached_input_tokens,
+                        cache_mode: *cache_mode,
+                    };
                 }
                 continue; // 仅后端采集,不转发前端
             }
@@ -111,20 +120,29 @@ where
             StreamChunk::Done {
                 prompt_tokens,
                 completion_tokens,
+                total_tokens,
                 reasoning_tokens,
                 cached_tokens,
+                cache_write_tokens,
+                uncached_input_tokens,
+                cache_mode,
                 ..
             } => {
                 if out.toks.2.is_none() {
                     let i = out.toks.0.or(*prompt_tokens);
                     let o = out.toks.1.or(*completion_tokens);
-                    out.toks = (i, o, i.zip(o).map(|(a, b)| a + b));
+                    out.toks = (i, o, total_tokens.or(i.zip(o).map(|(a, b)| a + b)));
                 }
                 if out.reasoning_toks.is_none() {
                     out.reasoning_toks = *reasoning_tokens;
                 }
-                if out.cached_toks.is_none() {
-                    out.cached_toks = *cached_tokens;
+                if out.cache.cached_tokens.is_none() {
+                    out.cache = CacheUsage {
+                        cached_tokens: *cached_tokens,
+                        cache_write_tokens: *cache_write_tokens,
+                        uncached_input_tokens: *uncached_input_tokens,
+                        cache_mode: *cache_mode,
+                    };
                 }
                 // 本轮请求了工具调用:这个 done 只代表"本轮生成结束",
                 // 整条流还没结束(后面还有工具结果 + 下一轮正文)。

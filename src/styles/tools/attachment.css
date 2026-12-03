@@ -37,13 +37,13 @@
 .att-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: calc(4px * var(--ui-scale));
   height: var(--ctl-h); padding: 0 var(--ctl-pad);
-  border: 1px solid var(--composer-border); border-radius: var(--radius-m);
-  background: var(--bg-surface); color: var(--text-2); cursor: pointer;
+  border: 1px solid var(--btn-border); border-radius: var(--btn-r);
+  background: var(--btn-bg); color: var(--text-2); cursor: pointer;
   font-size: var(--font-caption); white-space: nowrap;
 }
 .att-btn:hover:not(:disabled) { border-color: var(--brand-line); color: var(--text-1); }
-.att-btn.active { background: var(--ink); border-color: var(--ink); color: #fff; }
-.att-btn.danger { color: var(--err); border-color: color-mix(in srgb, var(--err) 40%, var(--composer-border)); }
+.att-btn.active { background: var(--btn-primary-bg); border-color: var(--btn-primary-bg); color: #fff; }
+.att-btn.danger { color: var(--err); border-color: color-mix(in srgb, var(--err) 40%, var(--btn-border)); }
 .att-btn.danger:hover:not(:disabled) { background: var(--bg-hover); color: var(--err); }
 .att-btn:disabled { opacity: .55; cursor: not-allowed; }
 .att-badge {
@@ -125,7 +125,7 @@
   border: 1px solid var(--composer-border); border-radius: var(--radius-l);
   background: var(--bg-main); overflow: hidden;
   box-shadow: var(--shadow-card);
-  transition: border-color .15s ease, box-shadow .15s ease;
+  transition: border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out);
 }
 .att-card:hover { border-color: var(--brand-line); box-shadow: var(--shadow-card-h); }
 .att-card.selected { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand) inset; }
@@ -135,7 +135,7 @@
   width: calc(20px * var(--ui-scale)); height: calc(20px * var(--ui-scale));
   padding: 0; border: 1px solid var(--composer-border); border-radius: calc(5px * var(--ui-scale));
   background: color-mix(in srgb, var(--bg-main) 88%, transparent); color: #fff; cursor: pointer;
-  transition: background .12s, border-color .12s;
+  transition: background var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
 }
 .att-select:hover { border-color: var(--brand-line); }
 .att-select.on { background: var(--brand); border-color: var(--brand); }
@@ -175,6 +175,16 @@
   font-size: var(--font-micro); color: var(--text-4);
   overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
+.att-sources {
+  margin: var(--space-1) var(--space-3) 0;
+  font-size: var(--font-micro); color: var(--text-3);
+}
+.att-sources summary { cursor: pointer; }
+.att-sources ul {
+  margin: var(--space-1) 0 0; padding-left: var(--space-4);
+  max-height: calc(120px * var(--ui-scale)); overflow: auto;
+}
+.att-sources li { overflow-wrap: anywhere; }
 .att-ops {
   display: flex; align-items: center; gap: calc(4px * var(--ui-scale)); flex-wrap: wrap;
   padding: var(--space-1) var(--space-2) var(--space-2);
@@ -301,4 +311,3 @@
   font-size: var(--font-caption); box-shadow: var(--shadow-card-h);
   overflow-wrap: anywhere; text-align: center;
 }
-

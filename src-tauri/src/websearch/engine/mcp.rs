@@ -136,6 +136,30 @@ fn parse_text_results(text: &str) -> Vec<super::RawSearchResult> {
 
 /// 把 MCP 返回文本解析成检索结果:优先 JSON(results 数组),其次 Tavily 文本格式,
 /// 最后整段作为单条摘要。
+/// MCP 服务把业务失败(未配置 Key / 配额 / 限流)当普通文本返回。
+///
+/// 这类文本不是检索结果:若按「纯文本摘要」兜底注入,会把错误文案当作证据喂给模型,
+/// 表现为「搜到了但全是废话」。仅对短文本判定,避免正文里的偶然词误伤。
+pub(crate) fn is_business_error(text: &str) -> bool {
+    let t = text.trim();
+    if t.is_empty() {
+        return false;
+    }
+    let lower = t.to_ascii_lowercase();
+    if t.starts_with('{') && (lower.contains("\"error\"") || lower.contains("\"iserror\":true")) {
+        return true;
+    }
+    if t.chars().count() > 300 {
+        return false;
+    }
+    const HINTS: &[&str] = &[
+        "error:", "rate limit", "too many requests", "quota exceeded", "insufficient credit",
+        "invalid api key", "api key not", "unauthorized", "not configured", "未配置", "余额不足",
+        "配额", "限流", "调用失败", "请求失败", "搜索失败",
+    ];
+    HINTS.iter().any(|h| lower.contains(h))
+}
+
 pub(crate) fn parse_mcp_results(text: &str) -> Vec<super::RawSearchResult> {
     fn item_from(v: &serde_json::Value) -> Option<super::RawSearchResult> {
         let url = v.get("url").and_then(|x| x.as_str())?.trim().to_string();
@@ -187,7 +211,7 @@ pub(crate) fn parse_mcp_results(text: &str) -> Vec<super::RawSearchResult> {
     }
     // 非 JSON 且无法识别结构(纯文本摘要):保留文本,URL 留空由上层展示兜底
     let trimmed = text.trim();
-    if trimmed.is_empty() {
+    if trimmed.is_empty() || is_business_error(trimmed) {
         Vec::new()
     } else {
         vec![super::RawSearchResult {
@@ -234,5 +258,20 @@ impl SearchEngine for McpSearch {
             return Err("MCP 搜索无结果(检查 MCP 服务是否已配置 Key)".into());
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_mcp_results;
+
+    /// 业务失败(未配置 Key / 限流)不能被当成一条检索结论。
+    #[test]
+    fn mcp_business_error_is_not_a_result() {
+        assert!(parse_mcp_results("搜索失败:未配置 Tavily API Key").is_empty());
+        assert!(parse_mcp_results(r#"{"error":"rate limit exceeded"}"#).is_empty());
+        assert!(parse_mcp_results("Error: 429 Too Many Requests").is_empty());
+        // 正常纯文本仍要保留
+        assert_eq!(parse_mcp_results("Rust 1.90 发布说明").len(), 1);
     }
 }

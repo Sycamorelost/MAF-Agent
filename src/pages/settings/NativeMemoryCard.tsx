@@ -59,7 +59,11 @@ export function NativeMemoryCard() {
                 onChange={(e) => setSelected(e.target.value || null)}
               >
                 {sessions.map((s) => (
-                  <option key={s.id} value={s.id}>
+                  <option
+                    key={s.id}
+                    value={s.id}
+                    title={(s.title || '(未命名会话)') + ` · v${s.memory_version}`}
+                  >
                     {(s.title || '(未命名会话)') + ` · v${s.memory_version}`}
                   </option>
                 ))}

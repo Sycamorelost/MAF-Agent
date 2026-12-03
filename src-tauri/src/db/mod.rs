@@ -79,6 +79,10 @@ pub fn init() -> Result<(), String> {
     // 这两条在迁移前设置,保证迁移期间也生效;WAL 是数据库级持久设置,重复设置无害。
     conn.pragma_update(None, "journal_mode", "WAL")
         .map_err(|e| format!("set journal_mode=WAL failed: {e}"))?;
+    // WAL 下的推荐档位:每次事务不再强制 fsync 日志,写吞吐明显提升;
+    // 代价仅是「极端断电可能丢最后一两条事务」,不会损坏库。
+    conn.pragma_update(None, "synchronous", "NORMAL")
+        .map_err(|e| format!("set synchronous=NORMAL failed: {e}"))?;
     conn.pragma_update(None, "busy_timeout", "5000")
         .map_err(|e| format!("set busy_timeout failed: {e}"))?;
 
@@ -86,6 +90,16 @@ pub fn init() -> Result<(), String> {
     snapshot_before_migrate(&conn, &db_path);
 
     schema::migrate(&conn).map_err(|e| format!("migrate failed: {e}"))?;
+    let attachment_migration = crate::attachment_assets::migrate_legacy(&conn)
+        .map_err(|e| format!("附件资产迁移失败，旧数据保持不变: {e}"))?;
+    log::info!(
+        "附件迁移对账: messages={} entries={} assets={} references={} offline={}",
+        attachment_migration.messages,
+        attachment_migration.entries,
+        attachment_migration.assets,
+        attachment_migration.references,
+        attachment_migration.offline
+    );
 
     DB.set(Arc::new(Mutex::new(conn)))
         .map_err(|_| "db already initialized".to_string())?;

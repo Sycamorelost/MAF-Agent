@@ -8,7 +8,18 @@ const entry = (sessionId: string, path: string, size: number): AttachmentEntry =
   session_title: sessionId,
   branch_id: 'main',
   created: '2026-11-01T00:00:00Z',
-  meta: { name: path.split('\\').pop() ?? path, path, kind: 'text', size, extracted_text: null },
+  asset_id: path,
+  reference_count: 1,
+  references: [],
+  available: true,
+  meta: {
+    name: path.split('\\').pop() ?? path,
+    path,
+    kind: 'text',
+    size,
+    extracted_text: null,
+    asset_id: path,
+  },
 });
 
 describe('附件配额用量', () => {
@@ -28,6 +39,43 @@ describe('附件配额用量', () => {
     const map = usageBySession(all);
     expect(map.get('s1')).toEqual({ files: 1, bytes: 5 });
     expect(map.get('s2')).toEqual({ files: 2, bytes: 10 });
+  });
+
+  it('同一资产的跨会话引用分别计量，同会话重复引用不重复计字节', () => {
+    const shared = entry('s1', 'shared.png', 12);
+    shared.reference_count = 3;
+    shared.references = [
+      {
+        id: 'r1',
+        message_id: 1,
+        session_id: 's1',
+        session_title: 's1',
+        branch_id: 'main',
+        display_name: 'a.png',
+        created: shared.created,
+      },
+      {
+        id: 'r2',
+        message_id: 2,
+        session_id: 's1',
+        session_title: 's1',
+        branch_id: 'main',
+        display_name: 'a.png',
+        created: shared.created,
+      },
+      {
+        id: 'r3',
+        message_id: 3,
+        session_id: 's2',
+        session_title: 's2',
+        branch_id: 'main',
+        display_name: 'alias.png',
+        created: shared.created,
+      },
+    ];
+    const map = usageBySession([shared]);
+    expect(map.get('s1')).toEqual({ files: 1, bytes: 12 });
+    expect(map.get('s2')).toEqual({ files: 1, bytes: 12 });
   });
 
   it('80% 警告与超限标红', () => {

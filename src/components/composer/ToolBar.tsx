@@ -15,8 +15,9 @@ import {
   IconUpload,
 } from '../icons';
 
-const ACCEPT =
-  '.docx,.xlsx,.xls,.pdf,.txt,.md,.markdown,.csv,.tsv,.log,.json,.yaml,.yml,.png,.jpg,.jpeg,.gif,.webp,.bmp';
+// 刻意不设 accept 过滤:拖入/粘贴/附件中心导入都允许任意格式,
+// 权威拦截在后端 attachment_guard(黑名单 + 可执行魔数)。
+// 按扩展名写死 accept 曾把 pptx/zip/7z/音频挡在选择框外,导致预览能力不可达。
 
 export interface ThinkingControl {
   capability: ReasoningCapability;
@@ -38,7 +39,7 @@ interface Props {
   canSend: boolean;
   onSend: () => void;
   /** 本会话模型选择器:置于工具条右端、发送按钮之前 */
-  model?: { name: string; ready: boolean; onOpen: () => void } | null;
+  model?: { name: string; full: string; ready: boolean; onOpen: () => void } | null;
   /** 芯片只保留图标(小窗紧凑模式) */
   iconOnly?: boolean;
   /** 追加到工具条的自定义 chip(智能体 / 会话设置等) */
@@ -187,7 +188,6 @@ export default function ToolBar({
             ref={fileRef}
             type="file"
             multiple
-            accept={ACCEPT}
             style={{ display: 'none' }}
             onChange={(e) => {
               const list = e.target.files;
@@ -310,7 +310,7 @@ export default function ToolBar({
           className="composer-model"
           onClick={model.onOpen}
           disabled={disabled}
-          title="切换本会话使用的模型"
+          title={`切换本会话使用的模型（${model.full}${model.ready ? '' : '，未就绪'}）`}
         >
           <span className={`stat-dot ${model.ready ? 'ok' : 'warn'}`} />
           <span className="model-name">{model.name}</span>

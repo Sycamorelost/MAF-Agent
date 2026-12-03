@@ -1,0 +1,38 @@
+/* M6 性能预算面板 —— 预算条 + 长任务列表。全部走 token,随 --ui-scale 缩放。 */
+.perf-panel {
+  flex:1 1 auto; display:flex; flex-direction:column; gap:var(--space-2);
+  width:100%; max-width:100%; height:100%; min-height:0; min-width:0;
+  padding:0;
+  overflow-y:auto; overflow-x:hidden; font-size:var(--font-caption);
+}
+.perf-summary { display:flex; align-items:center; gap:var(--space-1); font-size:var(--font-caption); flex-wrap:wrap; min-width:0; }
+.perf-summary > span { min-width:0; overflow-wrap:anywhere; }
+.perf-summary .btn { flex:0 0 auto; margin-left:auto; }
+.perf-warn { color:var(--warn); }
+.perf-budgets { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:var(--space-1); min-width:0; width:100%; }
+.perf-budget { border:1px solid var(--border); border-radius:var(--radius-s); padding:var(--space-2); min-width:0; overflow:hidden; }
+.perf-budget.pass { border-color:var(--ok); }
+.perf-budget.fail { border-color:var(--err); }
+.perf-budget.none { opacity:.65; }
+/* 空间不足时数值整项换到下一行,必要时在数值内部断行;不省略 p95/预算。 */
+.perf-budget-head { display:flex; justify-content:space-between; gap:var(--space-1) var(--space-2); font-size:var(--font-caption); min-width:0; flex-wrap:wrap; }
+.perf-budget-label { min-width:0; flex:1 1 8em; overflow-wrap:anywhere; }
+.perf-budget-val { flex:0 1 auto; min-width:0; max-width:100%; margin-left:auto; font-family:var(--font-mono); font-size:var(--font-micro); line-height:1.5; opacity:.85; overflow-wrap:anywhere; text-align:right; }
+.perf-budget-bar { position:relative; height:calc(8px * var(--ui-scale)); background:var(--bg-hover); border-radius:var(--radius-s); margin-top:var(--space-1); overflow:hidden; }
+.perf-budget-fill { height:100%; background:var(--ok); border-radius:var(--radius-s); }
+.perf-budget.fail .perf-budget-fill { background:var(--err); }
+.perf-budget.none .perf-budget-fill { background:var(--text-4); }
+.perf-budget-budgetline { position:absolute; top:0; bottom:0; left:66.6%; width:1px; background:var(--text-3); opacity:.5; }
+.perf-budget-meta { font-size:var(--font-mini); color:var(--text-3); margin-top:2px; overflow-wrap:anywhere; }
+.perf-longtasks { margin-top:var(--space-1); min-width:0; }
+.perf-section-title { font-size:var(--font-micro); color:var(--text-3); margin-bottom:2px; min-width:0; overflow-wrap:anywhere; }
+.perf-longtask-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; min-width:0; }
+.perf-longtask { display:flex; flex-wrap:wrap; gap:var(--space-1); font-size:var(--font-micro); font-family:var(--font-mono); min-width:0; }
+.perf-longtask-dur { color:var(--err); flex:none; }
+.perf-longtask-time { color:var(--text-4); flex:0 1 auto; min-width:0; overflow-wrap:anywhere; }
+.perf-allgood { font-size:var(--font-caption); color:var(--ok); text-align:center; padding:var(--space-2); }
+.perf-observed { margin-top:var(--space-1); min-width:0; }
+.perf-observed-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; min-width:0; }
+.perf-observed-item { display:flex; justify-content:space-between; gap:var(--space-1) var(--space-2); font-size:var(--font-micro); min-width:0; flex-wrap:wrap; }
+.perf-observed-label { min-width:0; flex:1 1 8em; overflow-wrap:anywhere; }
+.perf-observed-val { flex:0 1 auto; min-width:0; max-width:100%; margin-left:auto; font-family:var(--font-mono); color:var(--text-3); line-height:1.5; overflow-wrap:anywhere; text-align:right; }

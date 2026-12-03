@@ -47,7 +47,7 @@ const ACTION: Record<string, string> = {
   ui_click: '点击界面元素', ui_type: '输入文本',
   // 内置:媒体
   image_generate: '生成图片', image_compose: '合成图片', slides_export: '导出演示文稿',
-  diagram_export: '导出结构图', ocr_extract: '识别图片文字',
+  diagram_export: '导出结构图', chart_export: '导出数据图表', ocr_extract: '识别图片文字',
   // 内置:任务与委派
   todo_write: '更新任务清单',
   todo_read: '读取任务清单',

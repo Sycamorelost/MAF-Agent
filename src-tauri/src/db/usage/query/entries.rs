@@ -24,6 +24,12 @@ pub struct UsageEntry {
     pub reasoning_tokens: Option<i64>,
     /// 缓存命中输入 token(V17;NULL = 厂商未返回)
     pub cached_tokens: Option<i64>,
+    /// 缓存写入 token(V46;Anthropic 的 cache_creation_input_tokens)
+    pub cache_write_tokens: Option<i64>,
+    /// 未命中输入 token(V46;解析层按语义算出,NULL = 无法判定)
+    pub uncached_input_tokens: Option<i64>,
+    /// 缓存口径标记:openai_inclusive / anthropic_exclusive / unknown / legacy
+    pub cache_mode: Option<String>,
     pub first_token_ms: Option<i64>,
     pub total_ms: Option<i64>,
     pub created_at: i64,
@@ -71,6 +77,7 @@ fn query_entries(
     let mut sql = format!(
         "SELECT id, provider_id, model_id, slot_id, slot_label, key_masked, status, error_kind,
                 input_tokens, output_tokens, total_tokens, reasoning_tokens, cached_tokens,
+                cache_write_tokens, uncached_input_tokens, cache_mode,
                 first_token_ms, total_ms, created_at,
                 agent_id, agent_name, {COST}, pricing_snapshot, cost_source
          FROM usage_record WHERE created_at >= ?1{FILTER_SQL}"
@@ -133,14 +140,17 @@ fn query_entries(
                 total_tokens: r.get(10)?,
                 reasoning_tokens: r.get(11)?,
                 cached_tokens: r.get(12)?,
-                first_token_ms: r.get(13)?,
-                total_ms: r.get(14)?,
-                created_at: r.get(15)?,
-                agent_id: r.get(16)?,
-                agent_name: r.get(17)?,
-                cost_nano: r.get(18)?,
-                pricing_snapshot: r.get(19)?,
-                cost_source: r.get(20)?,
+                cache_write_tokens: r.get(13)?,
+                uncached_input_tokens: r.get(14)?,
+                cache_mode: r.get(15)?,
+                first_token_ms: r.get(16)?,
+                total_ms: r.get(17)?,
+                created_at: r.get(18)?,
+                agent_id: r.get(19)?,
+                agent_name: r.get(20)?,
+                cost_nano: r.get(21)?,
+                pricing_snapshot: r.get(22)?,
+                cost_source: r.get(23)?,
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -179,7 +189,8 @@ pub fn key_health_on(
     let sql = format!(
         "SELECT slot_id, COALESCE(NULLIF(slot_label,''), '槽位 ' || slot_id),
                 COUNT(*),
-                COALESCE(SUM(total_tokens), 0),
+                COALESCE(SUM(COALESCE(total_tokens,
+                     COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0))), 0),
                 SUM(CASE WHEN status <> 'success' THEN 1 ELSE 0 END),
                 SUM(CASE WHEN status = 'rate_limited' THEN 1 ELSE 0 END),
                 MAX(created_at),
@@ -188,8 +199,11 @@ pub fn key_health_on(
                 COALESCE(SUM(CASE WHEN status = 'success' AND cached_tokens IS NOT NULL
                                   THEN cached_tokens ELSE 0 END), 0),
                 COALESCE(SUM(CASE WHEN status = 'success' AND cached_tokens IS NOT NULL
-                                       AND input_tokens IS NOT NULL
-                                  THEN MAX(input_tokens - cached_tokens, 0) ELSE 0 END), 0)
+                                  THEN COALESCE(uncached_input_tokens, 0) ELSE 0 END), 0),
+                SUM(CASE WHEN status = 'success' AND cached_tokens IS NULL THEN 1 ELSE 0 END),
+                SUM(CASE WHEN status = 'success' AND cached_tokens IS NOT NULL THEN 1 ELSE 0 END),
+                SUM(CASE WHEN status = 'success' AND cached_tokens IS NOT NULL AND cached_tokens > 0
+                         THEN 1 ELSE 0 END)
          FROM usage_record WHERE created_at >= ?1{FILTER_SQL} AND provider_id = ?5
          GROUP BY slot_id ORDER BY slot_id ASC"
     );
@@ -213,6 +227,9 @@ pub fn key_health_on(
                     uncosted_requests: r.get::<_, Option<i64>>(8)?.unwrap_or(0),
                     cached_tokens: r.get::<_, Option<i64>>(9)?.unwrap_or(0),
                     uncached_input_tokens: r.get::<_, Option<i64>>(10)?.unwrap_or(0),
+                    cache_unknown_requests: r.get::<_, Option<i64>>(11)?.unwrap_or(0),
+                    reported_requests: r.get::<_, Option<i64>>(12)?.unwrap_or(0),
+                    hit_requests: r.get::<_, Option<i64>>(13)?.unwrap_or(0),
                 })
             },
         )?

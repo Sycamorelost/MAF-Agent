@@ -8,9 +8,14 @@
 
 mod migrate_v1;
 mod v16;
+mod v44;
+mod v45;
+mod v46;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod v46_tests;
 
 use rusqlite::Connection;
 
@@ -20,11 +25,14 @@ use migrate_v1::{
 };
 use v16::{
     MIGRATION_STUDY_P1, MIGRATION_V17_INDEX, MIGRATION_V18_INDEX, MIGRATION_V19_TODOS,
-    MIGRATION_V20_INDEX, MIGRATION_V21_AIFLAVOR, MIGRATION_V22_DOC_CHUNKS, MIGRATION_V43_INDEX,
+    MIGRATION_V20_INDEX, MIGRATION_V21_AIFLAVOR, MIGRATION_V22_DOC_CHUNKS, MIGRATION_V28_FOLDERS,
+    MIGRATION_V43_INDEX,
 };
+use v44::MIGRATION_V44_ATTACHMENTS;
+use v45::MIGRATION_V45_COPY_ASSETS;
 
 /// 当前 schema 版本。每次结构变更 +1 并追加迁移 SQL。
-pub const SCHEMA_VERSION: i32 = 43;
+pub const SCHEMA_VERSION: i32 = 46;
 
 // V29(P8.1 项目化升级):folders → projects,加字段对齐 Cursor Projects 设计。
 // - 重命名 folders → projects(SQLite ALTER TABLE RENAME)
@@ -35,22 +43,6 @@ pub const SCHEMA_VERSION: i32 = 43;
 // UI 视觉不变,内部概念从「文件夹」升级为「项目」。
 // 注意:V29 DDL 不在 SQL 常量里写,而是在 migrate() 里用 Rust 条件化执行
 // (先查 sqlite_master / pragma_table_info 再决定执行哪条 DDL),保证幂等。
-
-/// V28(P8 工作台文件夹化):folders 表 + sessions.folder_id 列。
-///
-/// V28.1 增补:folders.path 列(真实磁盘目录路径)。
-/// 文件夹 = 用户从磁盘选一个本地目录,系统挂载为「项目文件夹」;
-/// 每个文件夹下可以有多个任务会话。未选时回退到全局 workspace_root。
-const MIGRATION_V28_FOLDERS: &str = "
-CREATE TABLE IF NOT EXISTS folders (
-  id       TEXT PRIMARY KEY,
-  name     TEXT NOT NULL,
-  path     TEXT NOT NULL DEFAULT '',
-  sort     INTEGER NOT NULL DEFAULT 0,
-  created  TEXT NOT NULL,
-  updated  TEXT NOT NULL
-);
-";
 
 /// V23(P1 结构调整):深度研究功能整体移除,删除研究会话表。
 /// 依据 D2 不做数据导出;历史产物文件 data/research/** 保留在数据目录,由用户自行清理。
@@ -108,6 +100,8 @@ fn is_schema_ready(conn: &Connection) -> rusqlite::Result<bool> {
         "session_events",
         "deliverables",
         "session_compactions",
+        "attachment_assets",
+        "attachment_references",
     ];
     let placeholders = vec!["?"; CORE.len()].join(",");
     let sql = format!("SELECT COUNT(*) FROM sqlite_master WHERE name IN ({placeholders})");
@@ -521,6 +515,10 @@ pub fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     )?;
     // V39/V40:按需工具加载状态 + 跨轮压缩摘要(摘要 + 已覆盖消息水位线)。
     crate::db::migrate_tool_and_compaction(&tx)?;
+    tx.execute_batch(MIGRATION_V44_ATTACHMENTS)?;
+    tx.execute_batch(MIGRATION_V45_COPY_ASSETS)?;
+    // V46(D9/D13):缓存口径落库 + 历史行按旧口径回填(详见 v46 模块)。
+    v46::migrate_v46(&tx)?;
     tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     tx.commit()?;
     Ok(())

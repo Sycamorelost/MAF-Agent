@@ -29,7 +29,13 @@ export function UsageOverview({ data }: { data: UsageData }) {
     totals && totals.requests > 0 ? `${((totals.failed / totals.requests) * 100).toFixed(1)}%` : '0%';
   const avgFirst = totals?.avg_first_token_ms != null ? `${totals.avg_first_token_ms} ms` : '—';
   const cacheBase = (totals?.cached_tokens ?? 0) + (totals?.uncached_input_tokens ?? 0);
+  // 主指标:命中 Token 占比(分母只含已上报缓存的成功请求)
   const cacheRate = totals && cacheBase > 0 ? pct(totals.cache_hit_rate) : '—';
+  // 次指标:请求命中率(命中请求数 / 已上报缓存的请求数),与 token 占比并列避免误读
+  const requestRate =
+    totals && (totals.reported_requests ?? 0) > 0 ? pct(totals.request_hit_rate) : '—';
+  const unknownRequests = totals?.cache_unknown_requests ?? 0;
+  const legacyRequests = totals?.legacy_requests ?? 0;
 
   const hasHours = data.range.hourFrom != null || data.range.hourTo != null;
   /** 快捷区间对应的起止自然日:统一用显式日期,保证「生效」文案与输入框一致。 */
@@ -86,8 +92,16 @@ export function UsageOverview({ data }: { data: UsageData }) {
             <div className="k">未命中 Token(输入)</div>
           </div>
           <div className="usage-metric">
+            <div className="v">{fmtNum(unknownRequests)} 次</div>
+            <div className="k">未知 Token(厂商未上报)</div>
+          </div>
+          <div className="usage-metric">
             <div className="v">{cacheRate}</div>
-            <div className="k">缓存命中率</div>
+            <div className="k">缓存命中 Token 占比</div>
+          </div>
+          <div className="usage-metric">
+            <div className="v">{requestRate}</div>
+            <div className="k">请求命中率(命中请求 / 已上报缓存)</div>
           </div>
           <div className="usage-metric">
             <div className="v">{failRate}</div>
@@ -118,7 +132,14 @@ export function UsageOverview({ data }: { data: UsageData }) {
         )}
         {totals && totals.cache_unknown_requests > 0 && (
           <div className="set-hint" style={{ marginTop: 8 }}>
-            {fmtNum(totals.cache_unknown_requests)} 次请求厂商未上报缓存用量,未计入命中率分母。
+            {fmtNum(totals.cache_unknown_requests)} 次请求厂商未上报缓存用量,已单列为「未知」,
+            不计入命中 Token 占比与请求命中率的分母(未知 ≠ 0 命中)。
+          </div>
+        )}
+        {totals && legacyRequests > 0 && (
+          <div className="set-hint" style={{ marginTop: 8 }}>
+            含旧口径记录 {fmtNum(legacyRequests)} 条:升级前的历史行按旧口径回填未命中输入,
+            数值与升级前一致,不做重算;新请求按厂商语义(包含式 / 排他式)统计。
           </div>
         )}
         <RunBudgetControls />

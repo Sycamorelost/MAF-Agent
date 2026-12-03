@@ -86,8 +86,7 @@ export function AppearanceView() {
     <>
       <h2>字体大小</h2>
       <p className="set-desc">
-        按比例调整整个界面(含对话正文、设置页、侧栏等)的字号、间距与圆角,
-        整体等比缩放,不会出现「字大框小」或排版错位;调整立即生效并记住,下次启动沿用。
+        等比缩放整个界面的字号、间距与圆角,不会出现「字大框小」或错位;即时生效并自动记住。
       </p>
 
       <div className="set-card">
@@ -246,7 +245,7 @@ export function AppearanceView() {
                       alignItems: 'center',
                       justifyContent: 'center',
                       color: active ? 'var(--brand)' : 'transparent',
-                      fontSize: 20,
+                      fontSize: 'var(--font-h1)',
                       transition: 'color .15s',
                     }}
                   >

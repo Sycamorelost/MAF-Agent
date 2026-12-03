@@ -40,17 +40,60 @@ export function SessionRowItem({
   const inputRef = useRef<HTMLInputElement>(null);
   const isActive = session.id === activeId;
   const isEditing = editingId === session.id;
+  /** 指针拖拽状态:超过阈值后向工作区广播会话拖拽(用于拖入分屏) */
+  const dragRef = useRef<{ x: number; y: number; active: boolean } | null>(null);
+  const suppressClick = useRef(false);
 
   const onClick = () => {
     if (isEditing) return;
+    if (suppressClick.current) return;
     if (selectMode) onToggleSelect?.(session.id);
     else onNavigate(session.id);
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0 || isEditing || selectMode) return;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    dragRef.current = { x: startX, y: startY, active: false };
+    const onMove = (ev: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d) return;
+      if (!d.active && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return;
+      d.active = true;
+      document.body.classList.add('is-session-dragging');
+      window.dispatchEvent(
+        new CustomEvent('session-drag-move', {
+          detail: { sessionId: session.id, title: session.title, x: ev.clientX, y: ev.clientY },
+        }),
+      );
+    };
+    const onUp = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      document.body.classList.remove('is-session-dragging');
+      const active = dragRef.current?.active ?? false;
+      dragRef.current = null;
+      if (!active) return;
+      suppressClick.current = true;
+      window.setTimeout(() => {
+        suppressClick.current = false;
+      }, 0);
+      window.dispatchEvent(
+        new CustomEvent('session-drag-end', {
+          detail: { sessionId: session.id, title: session.title, x: ev.clientX, y: ev.clientY },
+        }),
+      );
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
   };
 
   return (
     <div
       className={`side-item ${indentClass}${isActive && !selectMode ? ' on' : ''}${selected ? ' picked' : ''}${session.archived ? ' archived' : ''}`}
       onClick={onClick}
+      onPointerDown={onPointerDown}
       onDoubleClick={() => !selectMode && onStartRename(session)}
       onContextMenu={(e) => onContextMenu(e, session)}
       title={

@@ -19,10 +19,11 @@ interface Props {
 }
 
 export default function MemPanel({ sessionId, width, narrow, onCollapse }: Props) {
-  const { bySession, versions, load, write, loadVersions, rollback, startWatch, stopWatch } =
-    useMemoryStore();
-  const mem = bySession[sessionId];
-  const verList = versions[sessionId] ?? [];
+  // 细粒度订阅:只跟随本会话的记忆/版本,动作经快照取用(引用稳定,不会因整店变化重渲染)
+  const mem = useMemoryStore((s) => s.bySession[sessionId]);
+  const verListRaw = useMemoryStore((s) => s.versions[sessionId]);
+  const { load, write, loadVersions, rollback, startWatch, stopWatch } = useMemoryStore.getState();
+  const verList = verListRaw ?? [];
 
   const [draft, setDraft] = useState('');
   const [showVersions, setShowVersions] = useState(false);

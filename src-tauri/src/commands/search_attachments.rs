@@ -160,6 +160,8 @@ mod tests {
             chunk_count: None,
             summary: None,
             extract_note: None,
+            asset_id: None,
+            reference_id: None,
         }
     }
 

@@ -45,12 +45,17 @@ export function AttachmentCard({
   onToggleSelect,
   onRetry,
 }: AttachmentCardProps) {
-  const canPreview = e.meta.kind === 'image' || !!e.meta.extracted_text;
+  // 预览入口只取决于「有没有可读内容」:有 asset_id 就能进 PreviewHost
+  // (ZIP/Office/音视频都靠后端统一解析),没有资产才退回已提取文本。
+  // 不能再用 image/text/media 白名单,否则 ZIP、7z 这类卡片没有预览入口。
+  const canPreview = e.available && (!!e.asset_id || !!e.meta.extracted_text);
   const retryable = canRetryExtract(e);
   return (
     <div
       className={`att-card${selected ? ' selected' : ''}`}
-      onClick={() => selectMode && onToggleSelect(e)}
+      onClick={(ev) => {
+        if (selectMode && !(ev.target as HTMLElement).closest('.att-sources')) onToggleSelect(e);
+      }}
     >
       {selectMode && (
         <button
@@ -76,8 +81,21 @@ export function AttachmentCard({
       </div>
       <div className="att-meta">
         {KIND_LABEL[e.meta.kind]} · {fmtSize(e.meta.size)}
-        {(e.meta.chunk_count ?? 0) > 0 && ` · ${e.meta.chunk_count} 块`} · {fmtDate(e.created)}
+        {(e.meta.chunk_count ?? 0) > 0 && ` · ${e.meta.chunk_count} 块`} · {e.reference_count} 条引用 ·{' '}
+        {fmtDate(e.created)}
       </div>
+      {e.references.length > 0 && (
+        <details className="att-sources">
+          <summary>查看 {e.reference_count} 条来源</summary>
+          <ul>
+            {e.references.map((ref) => (
+              <li key={ref.id}>
+                {ref.session_title || ref.session_id} · {ref.display_name}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {retryable && (
         <div className="att-warn" title={e.meta.extract_note ?? undefined}>
           <IconInfo size={12} />
@@ -114,7 +132,13 @@ export function AttachmentCard({
           </button>
           <button
             className={confirming ? 'danger' : ''}
-            title={confirming ? '再次点击确认删除' : '删除'}
+            title={
+              confirming
+                ? '再次点击确认删除'
+                : e.reference_count > 1
+                  ? `删除最近引用，保留其他 ${e.reference_count - 1} 条`
+                  : '删除最后引用和资产文件'
+            }
             onClick={() => onDelete(e)}
             data-key={delKey(e)}
           >

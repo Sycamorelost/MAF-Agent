@@ -40,6 +40,8 @@ pub struct DocStyle {
     pub east_asia: String,
     /// 标题中文字体
     pub heading_east_asia: String,
+    /// 按 1-4 级覆盖标题字体;显式样式包/品牌字体可清除此覆盖
+    pub heading_east_asia_levels: Option<[String; 4]>,
     /// 正文字号(半点)
     pub body_size: usize,
     /// 正文行距(240 = 单倍)
@@ -94,6 +96,7 @@ impl DocStyle {
                 latin: "Times New Roman".into(),
                 east_asia: "宋体".into(),
                 heading_east_asia: "黑体".into(),
+                heading_east_asia_levels: None,
                 body_size: 24,
                 body_line: 360,
                 fixed_line: None,
@@ -122,6 +125,7 @@ impl DocStyle {
                 latin: "Calibri".into(),
                 east_asia: "微软雅黑".into(),
                 heading_east_asia: "微软雅黑".into(),
+                heading_east_asia_levels: None,
                 body_size: 22,
                 body_line: 276,
                 fixed_line: None,

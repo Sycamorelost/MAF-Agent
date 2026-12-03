@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { uiConfirm } from '../components/confirmService';
 import { listArchivedProjects, setProjectArchived, type ProjectRow } from '../lib/ipc';
-import { sessionPath } from '../lib/workbench';
+import { sessionOpenPath } from '../lib/workspace/openSession';
 import { whenLabel } from '../components/sidebar/utils';
 import { useSessionsStore } from '../stores/sessions';
 import '../styles/archive.css';
@@ -88,9 +88,7 @@ export default function ArchivePage() {
       </div>
 
       <div className="att-body">
-        <p className="arc-hint">
-          归档不会删除任何内容,会话与项目的属性保持原样;可随时恢复或打开继续对话。
-        </p>
+        <p className="arc-hint">归档只隐藏不删除,属性完整保留,可随时恢复。</p>
 
         <div className="att-group">
           <div className="att-group-head">
@@ -110,7 +108,7 @@ export default function ArchivePage() {
                 <button
                   className="arc-title"
                   title="打开会话"
-                  onClick={() => nav(sessionPath(s.id))}
+                  onClick={() => nav(sessionOpenPath(s.id))}
                 >
                   {s.title || '未命名会话'}
                 </button>

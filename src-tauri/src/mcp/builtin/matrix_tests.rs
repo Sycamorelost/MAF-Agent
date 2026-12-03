@@ -98,6 +98,7 @@ fn builtin_approval_matrix_is_conservative() {
         "zip_extract",
         "image_compose",
         "diagram_export",
+        "chart_export",
     ] {
         assert!(builtin_needs_approval(name), "`{name}` 必须审批");
     }

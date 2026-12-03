@@ -190,6 +190,13 @@ pub(super) fn exec(name: &str, args: &Value, session_id: Option<&str>) -> (Strin
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .map(str::to_string);
+            req.official_strict = args
+                .get("official_strict")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            if let Err(e) = crate::fs::docgen::academic::apply_args(&mut req, args) {
+                return (e, false);
+            }
             req.subtitle = args
                 .get("subtitle")
                 .and_then(|v| v.as_str())
@@ -215,12 +222,14 @@ pub(super) fn exec(name: &str, args: &Value, session_id: Option<&str>) -> (Strin
                 .filter(|s| !s.is_empty())
                 .map(str::to_string);
             let template = req.effective_template();
+            let warnings = crate::fs::docgen::warnings(&req);
             match crate::fs::text::export_docx_ext(path, &req, session_id) {
                 Ok(r) => {
                     crate::deliverables::auto_register(session_id, path);
                     let mut v = serde_json::to_value(&r).unwrap_or_default();
                     if let Some(obj) = v.as_object_mut() {
                         obj.insert("template".into(), serde_json::json!(template.name));
+                        obj.insert("warnings".into(), serde_json::json!(warnings));
                         // 缺章提示只在正文确实没写这些章节时出现,不阻断导出
                         let missing: Vec<&str> = template
                             .skeleton

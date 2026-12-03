@@ -7,6 +7,8 @@
 //! 本文件保留类型定义、HTTP 错误映射与 Provider 协议编排。
 
 mod body;
+#[cfg(test)]
+mod cache_tests;
 mod chunk;
 #[cfg(test)]
 mod tests;

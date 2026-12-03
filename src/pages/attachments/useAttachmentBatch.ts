@@ -1,13 +1,13 @@
 //! 附件批量清理状态机:勾选、分组全选、全选当前筛选、批量删除。
 
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import { useState } from 'react';
 import { deleteAttachmentsBatch, type AttachmentEntry } from '../../lib/ipc';
 import { delKey } from './shared';
 
 export function useAttachmentBatch(
   entries: AttachmentEntry[] | null,
-  setEntries: Dispatch<SetStateAction<AttachmentEntry[] | null>>,
   flash: (text: string) => void,
+  refreshEntries: () => Promise<void>,
 ) {
   const [batchMode, setBatchMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -77,9 +77,12 @@ export function useAttachmentBatch(
       const outcomes = await deleteAttachmentsBatch(
         items.map((e) => ({ message_id: e.message_id, path: e.meta.path })),
       );
-      const okKeys = new Set(outcomes.filter((o) => o.ok).map((o) => `${o.message_id}:${o.path}`));
-      setEntries((prev) => (prev ? prev.filter((e) => !okKeys.has(delKey(e))) : prev));
+      const keyByOutcome = new Map(items.map((e) => [`${e.message_id}:${e.meta.path}`, delKey(e)]));
+      const okKeys = new Set(
+        outcomes.filter((o) => o.ok).map((o) => keyByOutcome.get(`${o.message_id}:${o.path}`) ?? ''),
+      );
       const okCount = outcomes.filter((o) => o.ok).length;
+      if (okCount > 0) await refreshEntries();
       const failed = outcomes.filter((o) => !o.ok);
       setSelected((prev) => {
         const next = new Set<string>();
@@ -90,7 +93,7 @@ export function useAttachmentBatch(
       if (failed.length > 0) {
         flash(`已删除 ${okCount} 个,${failed.length} 个失败: ${failed[0]?.error ?? '未知原因'}`);
       } else {
-        flash(`已删除 ${okCount} 个附件`);
+        flash(`已删除 ${okCount} 个来源引用`);
       }
     } catch (err) {
       flash('批量删除失败: ' + String(err));

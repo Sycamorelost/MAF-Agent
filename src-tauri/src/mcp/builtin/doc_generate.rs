@@ -72,6 +72,11 @@ pub(super) async fn exec(
             false,
         );
     };
+    let mut expanded_args = args.clone();
+    if let Err(e) = crate::fs::docgen::academic::expand_doi_args(&mut expanded_args).await {
+        return (e, false);
+    }
+    let args = &expanded_args;
     let meta = match args.get("meta") {
         Some(v) => match serde_json::from_value(v.clone()) {
             Ok(m) => m,
@@ -101,6 +106,13 @@ pub(super) async fn exec(
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_string);
+    req.official_strict = args
+        .get("official_strict")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    if let Err(e) = crate::fs::docgen::academic::apply_args(&mut req, args) {
+        return (e, false);
+    }
     req.subtitle = text_arg(args, "subtitle").to_string();
     req.formula_mode = match crate::fs::docgen::FormulaMode::parse(
         args.get("formula_mode").and_then(Value::as_str),
@@ -121,6 +133,7 @@ pub(super) async fn exec(
         .filter(|s| !s.is_empty())
         .map(str::to_string);
     let template = req.effective_template();
+    warnings.extend(crate::fs::docgen::warnings(&req));
     match crate::fs::text::export_docx_ext(path, &req, session_id) {
         Ok(r) => {
             crate::deliverables::auto_register(session_id, path);

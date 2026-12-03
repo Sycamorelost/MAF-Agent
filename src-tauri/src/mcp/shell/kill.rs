@@ -4,7 +4,7 @@
 
 /// 杀掉整个进程树(总预算耗尽、后台停止与用户取消都走这里)。
 #[cfg(windows)]
-pub(super) async fn kill_tree(pid: u32) {
+pub(crate) async fn kill_tree(pid: u32) {
     if pid == 0 {
         return;
     }
@@ -18,7 +18,7 @@ pub(super) async fn kill_tree(pid: u32) {
 }
 
 #[cfg(not(windows))]
-pub(super) async fn kill_tree(pid: u32) {
+pub(crate) async fn kill_tree(pid: u32) {
     if pid == 0 {
         return;
     }

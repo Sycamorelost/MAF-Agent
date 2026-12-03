@@ -31,9 +31,7 @@ pub fn get_by_id_on(conn: &Connection, id: i64) -> Result<Option<MessageRow>, St
     }
 }
 
-/// 追加一条消息,返回 message id。attachments / sources 为 JSON 数组字符串(无则传 None)。
-/// reasoning 为思考过程文本(assistant 专用,无则传 None/空)。parent_id 自动取分支追加起点
-/// (分支头;空分支取分叉点),调用方无需关心。
+/// 追加消息；parent_id 自动取分支追加起点，附件在同事务绑定资产引用。
 // 生产路径已改用 append_on_partial(需要 partial 标记);此包装保留给测试与轻量调用方。
 #[allow(dead_code, clippy::too_many_arguments)]
 pub fn append_on(
@@ -90,6 +88,7 @@ pub fn append_on_partial(
     )
     .map_err(|e| e.to_string())?;
     let id = tx.last_insert_rowid();
+    super::attachments::sync_on(&tx, id, session_id, attachments)?;
 
     // M2:助手消息落库时,把本轮 present 登记的暂存产物绑定到这条消息
     // (交付卡按 message_id 回读;绑定失败不阻塞消息本身,产物随后仍可按会话列出)
@@ -380,9 +379,7 @@ pub fn clear(session_id: &str, branch_id: &str) -> Result<(), String> {
     clear_on(&conn, session_id, branch_id)
 }
 
-/// 克隆会话时复制源会话 active_branch 全部消息到新会话 active_branch。
-/// 保留 role/content/model_id/tokens/attachments/sources/reasoning;
-/// 新会话下 parent_id 统一重置为线性链;tool_call_id 置 NULL 避免唯一键冲突。
+/// 克隆 active_branch 消息与附件引用，新会话重置线性 parent_id。
 pub fn copy_active_branch(
     conn: &Connection,
     from_session: &str,
@@ -428,6 +425,7 @@ pub fn copy_active_branch(
             ],
         )
         .map_err(|e| e.to_string())?;
+        super::attachments::sync_on(conn, conn.last_insert_rowid(), to_session, att.as_deref())?;
     }
     // 3. 把新消息(仍按 id asc)用 parent_id 串成线性链
     let mut last: Option<i64> = None;

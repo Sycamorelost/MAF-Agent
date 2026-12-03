@@ -49,6 +49,7 @@ pub(crate) use background::{
 };
 #[allow(unused_imports)]
 pub use exec::{ShellOutcome, run, run_unrestricted};
+pub(crate) use kill::kill_tree;
 #[allow(unused_imports)]
 pub use policy::{
     EXEC_TIMEOUT, FORBIDDEN_CMDS, GIT_READ_ONLY, PATH_CMDS, READ_ONLY_CMDS, TRUST_EXEC_TIMEOUT,

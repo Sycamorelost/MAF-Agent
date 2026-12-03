@@ -1,0 +1,291 @@
+/* M3 PTY 终端面板样式 —— 深色终端区 + 标签栏 + 轻量工具条。 */
+
+.term-panel {
+  display: flex;
+  flex-direction: column;
+  /* 父容器 .wb-inspector-body-term 是横向 flex,这里必须显式撑满,
+     否则只按内容宽度渲染,出现"半框"截断 */
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  background: var(--term-bg);
+  color: #d4d4d4;
+}
+
+.term-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  background: var(--term-panel);
+  border-bottom: 1px solid #3c3c3c;
+  flex: none;
+  overflow-x: auto;
+}
+
+.term-tabs .sp {
+  flex: 1;
+}
+
+.term-tab {
+  border: none;
+  background: transparent;
+  color: #9d9d9d;
+  font-size: var(--font-caption);
+  padding: 4px 10px;
+  border-radius: 4px 4px 0 0;
+  cursor: pointer;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+}
+
+.term-tab:hover {
+  background: var(--term-panel-2);
+  color: #d4d4d4;
+}
+
+.term-tab.active {
+  background: var(--term-bg);
+  color: #ffffff;
+  border-bottom-color: #0a84ff;
+}
+
+.term-tab.exited {
+  color: #8a8a8a;
+  font-style: italic;
+}
+
+/* Agent 只读标签:视觉上区别于可输入的 PTY 标签 */
+.term-tab-ro {
+  color: #b8b8b8;
+  border: 1px dashed #4a4a4a;
+  border-bottom: 2px solid transparent;
+  font-size: var(--font-micro, 11px);
+}
+
+.term-tab-ro.active {
+  border-bottom-color: #d29922;
+  color: #e6c07b;
+}
+
+/* Agent 任务只读视图 */
+.term-agent {
+  position: absolute;
+  inset: 4px 6px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--font-micro, 11px);
+}
+
+.term-agent-note {
+  color: #d29922;
+  font-size: var(--font-mini, 10px);
+  border: 1px dashed #4a4a4a;
+  border-radius: var(--radius-s, 8px);
+  padding: 4px 6px;
+}
+
+.term-agent-row {
+  border: 1px solid #3c3c3c;
+  border-radius: var(--radius-s, 8px);
+  padding: 4px 6px;
+}
+
+.term-agent-row.err {
+  border-color: #552222;
+}
+
+.term-agent-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  min-height: calc(20px * var(--ui-scale));
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.term-agent-head:hover .term-agent-cmd { color: #ffffff; }
+.term-agent-head:focus-visible { outline: 1px solid #0a84ff; outline-offset: 2px; }
+.term-agent-caret {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #9d9d9d;
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+.term-agent-caret.open { transform: rotate(90deg); }
+
+.term-agent-tool {
+  flex: none;
+  color: #9d9d9d;
+  font-size: var(--font-mini, 10px);
+}
+
+.term-agent-cmd {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+
+.term-agent-state {
+  flex: none;
+  font-size: var(--font-mini, 10px);
+}
+
+.term-agent-state.ok {
+  color: #3fb950;
+}
+
+.term-agent-state.err {
+  color: #f48771;
+}
+
+.term-agent-out {
+  margin: 4px 0 0;
+  padding: 4px 6px;
+  background: var(--term-bg-deep);
+  border-radius: 4px;
+  max-height: calc(160px * var(--ui-scale));
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--font-micro, 11px);
+}
+
+.term-tabs .icon-btn {
+  color: #ccc;
+  padding: 3px 5px;
+  border-radius: 4px;
+}
+
+.term-tabs .icon-btn:hover:not(:disabled) {
+  background: var(--term-btn-bg-hover);
+}
+
+.term-tabs .icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.term-err {
+  padding: 6px 10px;
+  font-size: var(--font-caption);
+  color: var(--err);
+  background: var(--err-soft);
+  border-bottom: 1px solid #552222;
+  flex: none;
+}
+
+.term-body {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  padding: 4px 6px;
+}
+
+.term-pane {
+  position: absolute;
+  inset: 4px 6px;
+}
+
+.term-view {
+  width: 100%;
+  height: 100%;
+}
+
+.term-empty {
+  padding: 18px;
+  font-size: var(--font-caption);
+  color: #888;
+}
+
+.term-shellbar {
+  display: flex;
+  gap: 6px;
+  padding: 4px 8px;
+  background: var(--term-panel);
+  border-top: 1px solid #3c3c3c;
+  flex: none;
+}
+
+.term-shell-btn {
+  border: 1px solid #4a4a4a;
+  background: transparent;
+  color: #bdbdbd;
+  font-size: var(--font-micro);
+  padding: 2px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.term-shell-btn:hover:not(:disabled) {
+  background: var(--term-btn-bg-hover);
+  color: #fff;
+}
+
+.term-shell-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* 检查器页签样式统一在 inspector.css(.wb-inspector-tab),此处不再重复定义 */
+
+.wb-inspector-body-term {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  overflow: hidden;
+}
+
+/* M5 开发服务器面板 —— 列表 + 表单 + 输出尾部 */
+.devserver-panel { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:var(--space-2); height:100%; min-height:0; padding:0; overflow:auto; }
+.devserver-form { display:flex; flex-wrap:wrap; gap:var(--space-1); min-width:0; }
+.devserver-input { flex:1; min-width:0; }
+.devserver-port { flex:0 0 calc(64px * var(--ui-scale)); width:calc(64px * var(--ui-scale)); min-width:calc(64px * var(--ui-scale)); }
+.devserver-error { color:var(--err); font-size:var(--font-micro); }
+.devserver-summary { font-size:var(--font-mini); color:var(--text-3); display:flex; align-items:center; gap:var(--space-2); flex-wrap:wrap; }
+.devserver-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:var(--space-2); }
+.devserver-item { border:1px solid var(--border); border-radius:var(--radius-s); padding:var(--space-2); }
+.devserver-item.running { border-color:var(--ok); }
+.devserver-item-head { display:flex; align-items:center; gap:var(--space-1); min-width:0; }
+.devserver-cmd { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--font-mono); font-size:var(--font-micro); }
+.devserver-state { flex:none; font-size:var(--font-mini); padding:1px var(--space-1); border-radius:var(--radius-s); }
+.devserver-state.on { background:var(--ok-soft); color:var(--ok); }
+.devserver-state.off { background:var(--err-soft); color:var(--err); }
+.devserver-actions { display:flex; gap:var(--space-1); flex:none; }
+.devserver-meta { font-size:var(--font-mini); color:var(--text-3); margin-top:var(--space-1); display:flex; align-items:center; gap:var(--space-1); flex-wrap:wrap; }
+.devserver-probe.checking { color:var(--warn); }
+.devserver-probe.ok { color:var(--ok); }
+.devserver-probe.fail { color:var(--err); }
+.devserver-conflict {
+  display:flex; align-items:center; gap:var(--space-1); flex-wrap:wrap;
+  margin-top:var(--space-1); padding:var(--space-1) var(--space-2);
+  border-radius:var(--radius-s); background:var(--warn-soft);
+  color:var(--warn); font-size:var(--font-mini);
+}
+.devserver-conflict .sp { flex:1; }
+.devserver-tail { margin:var(--space-1) 0 0; padding:var(--space-1) var(--space-2); background:var(--bg-side); border-radius:var(--radius-s); font-size:var(--font-mini); max-height:calc(140px * var(--ui-scale)); overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font-family:var(--font-mono); color:var(--text-2); }
+.devserver-empty { color:var(--text-4); font-size:var(--font-micro); padding:var(--space-3); text-align:center; }
+
+/* 旧的重复开发服务器样式已删除(统一在上方 token 版本) */
+.devserver-panel { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:var(--space-2); height:100%; min-height:0; padding:0; overflow:auto; }
+.devserver-form { display:flex; flex-wrap:wrap; gap:var(--space-1); min-width:0; }
+.devserver-input { flex:1; min-width:0; }
+.devserver-port { flex:0 0 calc(64px * var(--ui-scale)); width:calc(64px * var(--ui-scale)); min-width:calc(64px * var(--ui-scale)); }

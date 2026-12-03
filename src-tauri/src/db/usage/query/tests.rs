@@ -5,18 +5,23 @@ use super::hourly::hourly_on;
 use super::*;
 use crate::db::schema;
 
-fn mem() -> Connection {
+pub(super) fn mem() -> Connection {
     let conn = Connection::open_in_memory().unwrap();
     schema::migrate(&conn).unwrap();
     conn
 }
 
 /// 近 7 天筛选(等价旧签名里的 days = 7)。
-fn f7() -> UsageFilter {
+pub(super) fn f7() -> UsageFilter {
     UsageFilter::from_days(7)
 }
 
-fn rec(status: &str, slot: u32, tokens: i64, first_ms: Option<i64>) -> super::super::UsageRecord {
+pub(super) fn rec(
+    status: &str,
+    slot: u32,
+    tokens: i64,
+    first_ms: Option<i64>,
+) -> super::super::UsageRecord {
     super::super::UsageRecord {
         request_id: format!("r{slot}-{status}"),
         provider_id: "openai".into(),
@@ -191,42 +196,6 @@ fn hourly_buckets_created_records() {
     assert!(expect.is_some(), "应落在当前小时对应的格子");
 }
 
-/// 缓存口径:未知 ≠ 0 命中;失败请求不计入;命中率 = cached / (cached + uncached)。
-#[test]
-fn cache_tokens_hit_miss_and_unknown() {
-    let conn = mem();
-    // 命中 40 / 未命中 60
-    let mut a = rec("success", 0, 140, None);
-    a.input_tokens = Some(100);
-    a.cached_tokens = Some(40);
-    // 显式上报 0 命中 → 全部未命中
-    let mut b = rec("success", 1, 40, None);
-    b.input_tokens = Some(40);
-    b.cached_tokens = Some(0);
-    // 厂商未上报 → 未知,不计入命中/未命中分母
-    let mut c = rec("success", 2, 60, None);
-    c.input_tokens = Some(60);
-    c.cached_tokens = None;
-    // 失败请求即便带 token 也不参与 token 构成
-    let mut f = rec("failed", 3, 0, None);
-    f.input_tokens = Some(999);
-    f.cached_tokens = Some(999);
-    for r in [&a, &b, &c, &f] {
-        super::super::insert_on(&conn, r).unwrap();
-    }
-
-    let sum = summary_on(&conn, "model", &f7()).unwrap();
-    let t = &sum.totals;
-    assert_eq!(t.input_tokens, 200);
-    assert_eq!(t.cached_tokens, 40);
-    assert_eq!(t.uncached_input_tokens, 100);
-    assert_eq!(t.cache_unknown_requests, 1);
-    assert!((t.cache_hit_rate - 40.0 / 140.0).abs() < 1e-9);
-    // 分组同口径
-    assert_eq!(sum.groups[0].cached_tokens, 40);
-    assert_eq!(sum.groups[0].uncached_input_tokens, 100);
-}
-
 /// 日期区间为半开 [since, until):from 命中,until 本身排除。
 #[test]
 fn date_range_is_half_open() {
@@ -306,6 +275,8 @@ fn session_stats_counts_only_that_session() {
     a.input_tokens = Some(100);
     a.output_tokens = Some(20);
     a.cached_tokens = Some(40);
+    a.uncached_input_tokens = Some(60);
+    a.cache_mode = Some("openai_inclusive".into());
     // total_tokens 缺失 → input + output 兜底
     let mut b = rec("success", 1, 0, None);
     b.session_id = Some("sess1".into());
@@ -331,8 +302,10 @@ fn session_stats_counts_only_that_session() {
     assert_eq!(s.input_tokens, 140);
     assert_eq!(s.output_tokens, 30);
     assert_eq!(s.cached_tokens, 40);
-    // 仅 cached 已知的请求参与未命中计算:100 - 40 = 60
+    // 命中/未命中共用同一条件:仅已上报缓存的请求参与
     assert_eq!(s.uncached_tokens, 60);
     assert_eq!(s.total_tokens, 1050);
     assert_eq!(s.cache_unknown_requests, 1);
+    assert_eq!(s.hit_requests, 1);
+    assert_eq!(s.reported_requests, 1);
 }

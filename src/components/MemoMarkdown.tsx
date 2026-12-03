@@ -8,6 +8,7 @@ import { IconCheck, IconChevronDown, IconChevronRight, IconCopy } from './icons'
 import MermaidBlock from './MermaidBlock';
 import EchartsBlock from './EchartsBlock';
 import { ToolTrace } from './ToolTrace';
+import { copyText } from '../lib/format';
 
 /** 超过该行的代码块默认折叠,防止长消息被大段代码刷屏;短片段保持展开。 */
 const CODE_COLLAPSE_LINES = 8;
@@ -34,11 +35,10 @@ export function CodeBlock({
     e.stopPropagation();
     const text = preRef.current?.textContent ?? '';
     if (!text) return;
-    try {
-      await navigator.clipboard.writeText(text);
+    if (await copyText(text)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
-    } catch { /* 静默 */ }
+    }
   };
 
   const onToggle = collapsible ? () => setCollapsed((v) => !v) : undefined;

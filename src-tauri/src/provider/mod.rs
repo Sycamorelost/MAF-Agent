@@ -191,6 +191,45 @@ pub struct SubagentEvent {
     pub receipt: Option<serde_json::Value>,
 }
 
+/// 缓存统计口径(D9:语义在解析层定,聚合层只求和,不再由 SQL 推断)。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CacheMode {
+    /// OpenAI 风格:`prompt_tokens` **包含** 缓存命中。
+    OpenaiInclusive,
+    /// Anthropic 风格:`input_tokens` **不含** `cache_read/creation_input_tokens`。
+    AnthropicExclusive,
+    /// 厂商未给出可判定的缓存字段(未知 ≠ 0 命中,不参与命中率分母)。
+    #[default]
+    Unknown,
+    /// V46 迁移前落库的历史行(按旧口径回填,不重算)。
+    Legacy,
+}
+
+impl CacheMode {
+    /// 落库 / 展示用的字符串值(与 serde 的 snake_case 一致)。
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CacheMode::OpenaiInclusive => "openai_inclusive",
+            CacheMode::AnthropicExclusive => "anthropic_exclusive",
+            CacheMode::Unknown => "unknown",
+            CacheMode::Legacy => "legacy",
+        }
+    }
+}
+
+/// 一次响应里与缓存相关的用量:解析层直接产出,落库原样保存。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CacheUsage {
+    /// 缓存命中输入 token(None = 厂商未上报)
+    pub cached_tokens: Option<u32>,
+    /// 缓存写入 token(Anthropic 的 cache_creation_input_tokens;OpenAI 无此概念)
+    pub cache_write_tokens: Option<u32>,
+    /// 未命中输入 token(由解析层按语义算出,聚合不再推断)
+    pub uncached_input_tokens: Option<u32>,
+    pub cache_mode: CacheMode,
+}
+
 /// 流式输出的最小单元。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -214,16 +253,30 @@ pub enum StreamChunk {
         reasoning_tokens: Option<u32>,
         /// 缓存命中输入 token(prompt_tokens_details.cached_tokens 等;缺失为 None = 未知)
         cached_tokens: Option<u32>,
+        /// 缓存写入 token(Anthropic 的 cache_creation_input_tokens;缺失为 None)
+        cache_write_tokens: Option<u32>,
+        /// 未命中输入 token(解析层按 D9 语义直接产出)
+        uncached_input_tokens: Option<u32>,
+        /// 缓存口径标记
+        cache_mode: CacheMode,
     },
     /// 完成(可选 finish_reason / usage)
     Done {
         finish_reason: Option<String>,
         prompt_tokens: Option<u32>,
         completion_tokens: Option<u32>,
+        /// 厂商上报的合计 token(finish_reason 分支也保留,不再丢弃)
+        total_tokens: Option<u32>,
         /// 思考 token(仅计数无明文思考的端点如 OpenAI 官方,靠它展示「思考消耗 N tokens」)
         reasoning_tokens: Option<u32>,
         /// 缓存命中输入 token(缺失为 None = 厂商未返回)
         cached_tokens: Option<u32>,
+        /// 缓存写入 token(缺失为 None)
+        cache_write_tokens: Option<u32>,
+        /// 未命中输入 token(解析层按 D9 语义直接产出)
+        uncached_input_tokens: Option<u32>,
+        /// 缓存口径标记
+        cache_mode: CacheMode,
     },
     /// 错误
     Error { message: String },

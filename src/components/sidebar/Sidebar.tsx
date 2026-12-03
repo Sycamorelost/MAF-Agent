@@ -4,6 +4,7 @@ import { useContextMenu } from '../../hooks/useContextMenu';
 import * as ipc from '../../lib/ipc';
 import { renameSession } from '../../lib/ipc/session';
 import { sessionPath } from '../../lib/workbench';
+import { sessionOpenPath } from '../../lib/workspace/openSession';
 import { useSessionsStore } from '../../stores/sessions';
 import { useUiStore } from '../../stores/ui';
 import type { NoteMeta, ProjectRow, SessionRow } from '../../lib/ipc';
@@ -42,7 +43,7 @@ export default function Sidebar() {
   const setSidebarWidth = useUiStore((s) => s.setSidebarWidth);
   const sessions = useSessionsStore((s) => s.sessions);
   const archived = useSessionsStore((s) => s.archived);
-  const sessionsStore = useSessionsStore();
+  const sessionsStore = useSessionsStore.getState();
 
   /** 显示模式:展开态与主区同层推挤;折叠时整个节点不渲染(不使用浮层) */
   const mode = sidebarMode(open);
@@ -90,11 +91,8 @@ export default function Sidebar() {
 
   // P16:搜索面板打开时聚焦输入框
   useEffect(() => {
-    if (searchOpen) {
-      requestAnimationFrame(() => searchInputRef.current?.focus());
-    } else {
-      setSearchQuery('');
-    }
+    if (searchOpen) requestAnimationFrame(() => searchInputRef.current?.focus());
+    else setSearchQuery('');
   }, [searchOpen]);
 
   const projectMenu = useContextMenu<ProjectRow>();
@@ -199,9 +197,8 @@ export default function Sidebar() {
     async (projectId: string | null) => {
       try {
         void sessionsStore.pruneEmpty(60);
-        const title = `新会话 ${new Date().toLocaleTimeString('zh-CN', {
-          hour: '2-digit', minute: '2-digit',
-        })}`;
+        const hm = { hour: '2-digit', minute: '2-digit' } as const;
+        const title = `新会话 ${new Date().toLocaleTimeString('zh-CN', hm)}`;
         const id = await sessionsStore.create(title, '', null);
         if (projectId) await sessionsStore.setProject(id, projectId);
         void nav(sessionPath(id));
@@ -283,7 +280,10 @@ export default function Sidebar() {
     onStartRenameSession: startRenameSession,
     onRequestDeleteSession: setPendingDel,
     onSetSessionProject: (sid, pid) => void sessionsStore.setProject(sid, pid),
-    onNavigateToSession: (sid) => nav(sessionPath(sid)),
+    onNavigateToSession: (sid) => {
+      // 该会话若保存过分屏布局,直接回到工作区原样恢复;否则走常规会话页
+      void nav(sessionOpenPath(sid));
+    },
     onBeginSelect: (id) => batch.sel.begin(id),
     onToggleArchive: (s) => {
       void (s.archived ? sessionsStore.unarchive([s.id]) : sessionsStore.archive([s.id]))
@@ -346,7 +346,7 @@ export default function Sidebar() {
               onNewProject={() => void handleNewProject()}
               onNewSession={(pid) => void handleNewSession(pid)}
               onNewNote={() => void handleNewNote()}
-              onNavigateSession={(id) => nav(sessionPath(id))}
+              onNavigateSession={(id) => nav(sessionOpenPath(id))}
               onProjectContextMenu={(e, p) => projectMenu.open(e, p)}
               onSessionContextMenu={(e, s) => sessionMenu.open(e, s)}
               onSessionStartRename={startRenameSession}

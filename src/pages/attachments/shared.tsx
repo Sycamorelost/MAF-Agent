@@ -36,35 +36,43 @@ export const KIND_FILTERS: Array<{ key: 'all' | Kind; label: string }> = [
   { key: 'other', label: '其他' },
 ];
 
-export function KindIcon({ kind }: { kind: Kind }) {
+export function KindIcon({ kind, size = 26 }: { kind: Kind; size?: number }) {
   switch (kind) {
     case 'image':
-      return <IconImage size={26} strokeWidth={1.2} />;
+      return <IconImage size={size} strokeWidth={1.2} />;
     case 'xlsx':
-      return <IconClipboardList size={26} strokeWidth={1.2} />;
+      return <IconClipboardList size={size} strokeWidth={1.2} />;
     case 'text':
-      return <IconFileText size={26} strokeWidth={1.2} />;
+      return <IconFileText size={size} strokeWidth={1.2} />;
     case 'docx':
     case 'pdf':
     case 'pptx':
     case 'epub':
     case 'html':
-      return <IconDoc size={26} strokeWidth={1.2} />;
+      return <IconDoc size={size} strokeWidth={1.2} />;
     default:
-      return <IconAttach size={26} strokeWidth={1.2} />;
+      return <IconAttach size={size} strokeWidth={1.2} />;
   }
 }
 
-export const fmtSize = (n: number) =>
-  n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${(n / 1024).toFixed(1)} KB` : `${n} B`;
+/** 体积文案与时间格式化复用全局唯一实现,避免各页显示口径不一致。 */
+export { formatBytes as fmtSize } from '../../lib/format';
 
-export const fmtDate = (s: string) => {
-  const d = new Date(s);
-  return Number.isNaN(d.getTime()) ? s : d.toLocaleString('zh-CN');
-};
+const AUDIO_EXT = /\.(wav|mp3|ogg|flac|m4a|aac)$/i;
+const VIDEO_EXT = /\.(mp4|webm|mov|m4v|avi)$/i;
 
-/** 删除确认 key:同一消息可能引用同路径两次,需组合区分。 */
-export const delKey = (e: AttachmentEntry) => `${e.message_id}:${e.meta.path}`;
+/** 附件 kind 不含音视频,按扩展名判断是否可用媒体播放器预览。 */
+export function mediaKindOf(name: string): 'audio' | 'video' | null {
+  if (AUDIO_EXT.test(name)) return 'audio';
+  if (VIDEO_EXT.test(name)) return 'video';
+  return null;
+}
+
+/** 时间统一走 lib/time(内部按后端 SQLite 时间格式解析)。 */
+export { fmtDateTime as fmtDate, fmtShortDate } from '../../lib/time';
+
+/** 中心卡片按内容资产标识，不再用消息和路径制造新身份。 */
+export const delKey = (e: AttachmentEntry) => e.asset_id;
 
 export interface AttachmentGroup {
   sessionId: string;
@@ -74,7 +82,7 @@ export interface AttachmentGroup {
 
 /** 文本提取失败且可重试(图片/其他格式本就不做文本提取)。 */
 export const canRetryExtract = (e: AttachmentEntry) =>
-  !!e.meta.extract_note && e.meta.kind !== 'image' && e.meta.kind !== 'other';
+  e.available && !!e.meta.extract_note && e.meta.kind !== 'image' && e.meta.kind !== 'other';
 
 /** 拒绝来源中文标签 */
 export const rejectSourceLabel = (source: string) => {

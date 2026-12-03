@@ -71,43 +71,6 @@ fn parse_empty_choices_without_usage_is_none() {
     assert!(OpenAiCompat::parse_chunk(r#"{"choices":[],"usage":null}"#).is_none());
 }
 
-/// V17:缓存命中 token 解析 + reasoning 兜底(output < reasoning 时取 reasoning)。
-#[test]
-fn parse_usage_cached_tokens_and_reasoning_floor() {
-    let data = r#"{"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":100,"completion_tokens":20,"total_tokens":120,"prompt_tokens_details":{"cached_tokens":60},"completion_tokens_details":{"reasoning_tokens":30}}}"#;
-    match OpenAiCompat::parse_chunk(data) {
-        Some(StreamChunk::Done {
-            prompt_tokens,
-            completion_tokens,
-            reasoning_tokens,
-            cached_tokens,
-            ..
-        }) => {
-            assert_eq!(prompt_tokens, Some(100));
-            assert_eq!(
-                completion_tokens,
-                Some(30),
-                "reasoning 已含在 output 内,不得小于 reasoning"
-            );
-            assert_eq!(reasoning_tokens, Some(30));
-            assert_eq!(cached_tokens, Some(60));
-        }
-        _ => panic!("expected done"),
-    }
-}
-
-/// 缓存命中 token 超过输入时按输入封顶;Anthropic 风格字段同样可识别。
-#[test]
-fn parse_cached_tokens_clamped_and_anthropic_style() {
-    let data = r#"{"choices":[],"usage":{"prompt_tokens":10,"completion_tokens":5,"cache_read_input_tokens":99}}"#;
-    match OpenAiCompat::parse_chunk(data) {
-        Some(StreamChunk::Usage { cached_tokens, .. }) => {
-            assert_eq!(cached_tokens, Some(10), "命中数不得超过输入")
-        }
-        _ => panic!("expected usage"),
-    }
-}
-
 #[test]
 fn serialize_plain_message_keeps_string_content() {
     let m = ChatMessage {

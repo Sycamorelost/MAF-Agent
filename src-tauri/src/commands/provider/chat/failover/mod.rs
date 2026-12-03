@@ -169,7 +169,7 @@ pub(super) fn spawn_chat_with_failover(
                             mut pending_calls,
                             toks,
                             reasoning_toks,
-                            cached_toks,
+                            cache,
                             stream_err,
                             saw_done,
                             timed_out,
@@ -199,7 +199,7 @@ pub(super) fn spawn_chat_with_failover(
                             &attr,
                             toks,
                             reasoning_toks,
-                            cached_toks,
+                            cache,
                             first_token_ms,
                             stream_err.as_ref().or(timeout_error.as_ref()),
                         )
@@ -210,7 +210,7 @@ pub(super) fn spawn_chat_with_failover(
                             &reasoning_text,
                             pending_calls.as_deref(),
                             toks,
-                            cached_toks,
+                            cache.cached_tokens,
                             actual_cost,
                             attr.pricing.as_ref(),
                         );
@@ -253,8 +253,12 @@ pub(super) fn spawn_chat_with_failover(
                                 finish_reason: Some("stop".into()),
                                 prompt_tokens: toks.0,
                                 completion_tokens: toks.1,
+                                total_tokens: toks.2,
                                 reasoning_tokens: reasoning_toks,
-                                cached_tokens: cached_toks,
+                                cached_tokens: cache.cached_tokens,
+                                cache_write_tokens: cache.cache_write_tokens,
+                                uncached_input_tokens: cache.uncached_input_tokens,
+                                cache_mode: cache.cache_mode,
                             });
                             return;
                         }
@@ -271,8 +275,12 @@ pub(super) fn spawn_chat_with_failover(
                                     finish_reason: Some("tool_round_limit".into()),
                                     prompt_tokens: toks.0,
                                     completion_tokens: toks.1,
+                                    total_tokens: toks.2,
                                     reasoning_tokens: reasoning_toks,
-                                    cached_tokens: cached_toks,
+                                    cached_tokens: cache.cached_tokens,
+                                    cache_write_tokens: cache.cache_write_tokens,
+                                    uncached_input_tokens: cache.uncached_input_tokens,
+                                    cache_mode: cache.cache_mode,
                                 });
                                 return;
                             }
@@ -334,8 +342,12 @@ pub(super) fn spawn_chat_with_failover(
                                 finish_reason: Some("stop".into()),
                                 prompt_tokens: toks.0,
                                 completion_tokens: toks.1,
+                                total_tokens: toks.2,
                                 reasoning_tokens: reasoning_toks,
-                                cached_tokens: cached_toks,
+                                cached_tokens: cache.cached_tokens,
+                                cache_write_tokens: cache.cache_write_tokens,
+                                uncached_input_tokens: cache.uncached_input_tokens,
+                                cache_mode: cache.cache_mode,
                             });
                         }
                         return;

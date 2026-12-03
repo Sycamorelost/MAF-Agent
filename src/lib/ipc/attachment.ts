@@ -41,18 +41,31 @@ export function readFileAsDataURL(f: File): Promise<string> {
 export const saveAttachment = (sessionId: string, fileName: string, dataBase64: string) =>
   invoke<AttachmentMeta>('save_attachment', { sessionId, fileName, dataBase64 });
 
-/** 只提取文本、不落盘:工作台拖入/选择文件后直接填入输入区。 */
-export const extractTextPreview = (fileName: string, dataBase64: string) =>
-  invoke<string>('extract_text_preview', { fileName, dataBase64 });
+/** 从本地绝对路径导入附件(系统拖放 / 工作区插入对话框),后端负责读取与安全校验。 */
+export const saveAttachmentFromPath = (sessionId: string, path: string) =>
+  invoke<AttachmentMeta>('save_attachment_from_path', { sessionId, path });
 
 /** 读取附件字节返回 data URL(渲染历史图片附件用)。 */
-export const readAttachmentData = (path: string) =>
-  invoke<string>('read_attachment_data', { path });
+export const readAttachmentData = (path: string) => invoke<string>('read_attachment_data', { path });
 
 // ============ 附件管理中心(迭代 F7)============
 
-/** 附件中心条目:messages.attachments JSON 展开 + 联表会话标题。 */
+export interface AttachmentReference {
+  id: string;
+  message_id: number;
+  session_id: string;
+  session_title: string;
+  branch_id: string;
+  display_name: string;
+  created: string;
+}
+
+/** 一个内容资产对应一个中心条目，顶层来源是最近引用。 */
 export interface AttachmentEntry {
+  asset_id: string;
+  reference_count: number;
+  references: AttachmentReference[];
+  available: boolean;
   message_id: number;
   session_id: string;
   session_title: string;
@@ -60,15 +73,20 @@ export interface AttachmentEntry {
   branch_id: string;
   /** 来源消息创建时间 */
   created: string;
+  /** 解析元数据(未解析 / 图片 / 丢失文件时为 null) */
+  parse_lang?: string | null;
+  chunk_target?: number | null;
+  chunk_overlap?: number | null;
+  doc_chars?: number | null;
+  page_count?: number | null;
+  section_count?: number | null;
+  parsed_at?: string | null;
+  retrieval_signal?: string | null;
   meta: AttachmentMeta;
 }
 
 /** 列出全部历史附件(按消息 id 倒序)。 */
 export const listAllAttachments = () => invoke<AttachmentEntry[]>('list_all_attachments');
-
-/** 把附件中心已有文件再次引入某会话(复用磁盘文件,重新生成元数据)。 */
-export const insertAttachmentToSession = (sessionId: string, path: string) =>
-  invoke<AttachmentMeta>('insert_attachment_to_session', { sessionId, path });
 
 /** 会话级文档清单条目(系统提示 doc manifest / 附件中心解析信息)。 */
 export interface SessionDoc {
@@ -89,19 +107,27 @@ export interface SessionDoc {
 export const listSessionDocs = (sessionId: string) =>
   invoke<SessionDoc[]>('list_session_docs', { sessionId });
 
-/** 从附件中心导入:源会话已解析时复用 doc_chunks(不重新提取),否则回退重解析。 */
+/** 引用资产到会话：不复制字节、不重新提取；发送消息时才绑定引用。 */
 export const importAttachmentFromCenter = (
   targetSessionId: string,
   sourceMessageId: number,
-  path: string,
+  assetId: string,
 ) =>
   invoke<AttachmentMeta>('import_attachment_from_center', {
     targetSessionId,
     sourceMessageId,
-    path,
+    assetId,
   });
 
-/** 删除附件:从来源消息 JSON 移除条目;全库无引用时清理磁盘文件。 */
+/** 显式创建独立物理副本；新 copy id 独立计配额，解析块仍从来源会话复用。 */
+export const copyAttachmentFromCenter = (targetSessionId: string, sourceMessageId: number, assetId: string) =>
+  invoke<AttachmentMeta>('copy_attachment_from_center', {
+    targetSessionId,
+    sourceMessageId,
+    assetId,
+  });
+
+/** 删除一个来源引用；最后引用经确认删除时才清理资产和物理文件。 */
 export const deleteAttachment = (messageId: number, path: string) =>
   invoke<void>('delete_attachment', { messageId, path });
 

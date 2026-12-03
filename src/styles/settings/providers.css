@@ -9,7 +9,7 @@
   padding: var(--space-3) var(--space-4);
   background: var(--bg-side); cursor: pointer; user-select: none;
 }
-.prov-card-h .arr { color: var(--text-3); transition: transform .15s; flex-shrink: 0; }
+.prov-card-h .arr { color: var(--text-3); transition: transform var(--motion-base) var(--ease-out); flex-shrink: 0; }
 .prov-card.open .prov-card-h .arr { transform: rotate(180deg); }
 .prov-card-h .nm { font-size: var(--font-caption); font-weight: 600; color: var(--text-1); flex-shrink: 0; white-space: nowrap; }
 .prov-card-h .cnt { font-size: var(--font-micro); color: var(--text-3); flex-shrink: 0; }
@@ -50,14 +50,14 @@
 }
 .key-slots-h .sp { flex: 1; }
 .key-slots-h .cool-num { display: inline-flex; align-items: center; gap: 4px; font-size: var(--font-micro); color: var(--text-3); font-weight: 400; }
-.key-slots-h .cool-num .pg-field { width: 72px; }
+.key-slots-h .cool-num .pg-field { width: calc(72px * var(--ui-scale)); }
 .key-slot {
   display: flex; align-items: center; gap: var(--space-2);
   padding: var(--space-2) 0;
 }
 .key-slot + .key-slot { border-top: 1px solid var(--border); }
 .key-slot .idx {
-  flex-shrink: 0; width: 30px; text-align: center;
+  flex-shrink: 0; width: calc(30px * var(--ui-scale)); text-align: center;
   font-size: var(--font-micro); font-family: var(--font-mono); color: var(--text-3);
 }
 .key-slot .pg-field { flex: 1; min-width: 0; }
@@ -152,7 +152,7 @@
   display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
   font-size: var(--font-micro); color: var(--text-3); white-space: nowrap;
 }
-.slot-num .pg-field { width: 48px; padding: 4px 4px; text-align: center; }
+.slot-num .pg-field { width: calc(48px * var(--ui-scale)); padding: 4px 4px; text-align: center; }
 
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-s); overflow: hidden; }
 .seg > button {
@@ -187,7 +187,7 @@
   padding: var(--space-2) var(--space-3); cursor: pointer; user-select: none;
 }
 .mcard-h:hover { background: var(--bg-hover); }
-.mcard-h .arr { color: var(--text-3); transition: transform .15s; flex-shrink: 0; }
+.mcard-h .arr { color: var(--text-3); transition: transform var(--motion-base) var(--ease-out); flex-shrink: 0; }
 .mcard.open .mcard-h .arr { transform: rotate(180deg); }
 .mcard-h .nm { font-size: var(--font-caption); font-weight: 600; color: var(--text-1); }
 .mcard-h .mid { font-size: var(--font-micro); color: var(--text-4); font-family: var(--font-mono); }
@@ -203,8 +203,8 @@
 .mcard-b { display: none; padding: var(--space-3); border-top: 1px dashed var(--border); }
 .mcard.open .mcard-b { display: block; }
 .mcard-b .set-row + .set-row { margin-top: var(--space-2); }
-.mcard-b .set-row > .lbl { width: 84px; }
-.mcard-b .pg-field.num { width: 96px; flex: 1 1 96px; min-width: 72px; }
+.mcard-b .set-row > .lbl { width: calc(84px * var(--ui-scale)); }
+.mcard-b .pg-field.num { width: 96px; flex: 1 1 96px; min-width: calc(72px * var(--ui-scale)); }
 .mcard-meta {
   margin-top: var(--space-3); font-size: var(--font-caption);
   color: var(--text-4); line-height: 1.7;
@@ -217,7 +217,6 @@
 
 /* 单模型卡 :: 价格与额度手动编辑(厂家不给价时的兜底入口) */
 .price-edit-entry { margin-top: var(--space-2); display: flex; }
-.btn-xs { padding: var(--space-1) var(--space-3); font-size: var(--font-micro); gap: var(--space-1); }
 .price-edit {
   margin-top: var(--space-2); padding: var(--space-3);
   border: 1px dashed var(--border); border-radius: var(--radius-s);

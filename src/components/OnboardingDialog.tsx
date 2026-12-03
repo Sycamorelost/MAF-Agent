@@ -32,10 +32,7 @@ export default function OnboardingDialog({ onDone }: OnboardingDialogProps) {
         <div className="dialog-head">欢迎使用 myAgent</div>
         <div className="dialog-body">
           <p className="set-hint" style={{ lineHeight: 1.7 }}>
-            myAgent 是一款本地优先的智能体框架软件。你的数据只保存在本机,不上传任何服务器。
-          </p>
-          <p className="set-hint" style={{ marginTop: 'var(--space-2)', lineHeight: 1.7 }}>
-            系统内置了一套「底层物理契约」提示词,用于约束模型的工具调用行为,开箱即用。
+            myAgent 是本地优先的智能体框架:数据只存本机、不上传任何服务器,内置工具契约提示词,开箱即用。
           </p>
         </div>
         <div className="dialog-foot">

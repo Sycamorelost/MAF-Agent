@@ -252,6 +252,7 @@ pub fn write_media_tool_defs() -> Vec<ToolDef> {
             }),
         ),
         extra::diagram_tool_def(),
+        extra::chart_tool_def(),
     ]
 }
 

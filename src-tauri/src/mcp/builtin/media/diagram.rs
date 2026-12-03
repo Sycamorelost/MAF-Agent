@@ -104,15 +104,24 @@ impl DiagramSpec {
     }
 }
 
+static FONT_FAMILY: std::sync::OnceLock<Result<String, String>> = std::sync::OnceLock::new();
+
+/// 所有含中文的媒体渲染共享同一次字体注册，避免首次注册改变后续光栅化结果。
+pub(super) fn ensure_cjk_font_family() -> Result<&'static str, String> {
+    FONT_FAMILY
+        .get_or_init(load_cjk_font_family)
+        .as_ref()
+        .map(|family| family.as_str())
+        .map_err(Clone::clone)
+}
+
 /// charts-rs 默认仅注册内嵌 Roboto;含中文的 Mermaid 必须显式注册并选用系统中文字体,
 /// 否则 SVG 虽能转成 PNG,文字却会被光栅化为缺字方框。
 fn configure_cjk_font(chart: &mut charts_rs::MermaidChart, source: &str) -> Result<(), String> {
     if source.is_ascii() {
         return Ok(());
     }
-    static FONT_FAMILY: std::sync::OnceLock<Result<String, String>> = std::sync::OnceLock::new();
-    let family = FONT_FAMILY.get_or_init(load_cjk_font_family);
-    chart.font_family = family.as_ref().map_err(Clone::clone)?.clone();
+    chart.font_family = ensure_cjk_font_family()?.to_string();
     Ok(())
 }
 

@@ -14,6 +14,7 @@ import {
 } from './icons';
 import { SubagentCard } from './SubagentCard';
 import { actionLabel, argSummary, fmtMs, parseTrace } from '../lib/toolTrace';
+import { copyText } from '../lib/format';
 import { mcpGetToolLog } from '../lib/ipc/mcp';
 
 /** 工具名 → 线性图标(未知工具用分层图标兜底)。 */
@@ -109,12 +110,9 @@ export function ToolTrace({ raw }: { raw: string }) {
   };
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(full ?? t.content);
+    if (await copyText(full ?? t.content)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* 剪贴板不可用时静默(受系统权限限制) */
     }
   };
 

@@ -7,11 +7,14 @@
 //! - 章首页无页眉通过 `Section::first_header(空)` 实现(`w:titlePg`);
 //! - 奇偶页页眉通过 `Docx::even_header` 实现(同时开启 evenAndOddHeaders)。
 
-use docx_rs::{Docx, Footer, Header, PageMargin, PageNumType, PageSize, Paragraph, Section};
+use docx_rs::{
+    AlignmentType, Docx, Footer, Header, PageMargin, PageNumType, PageSize, Paragraph, Section,
+    SectionType,
+};
 
 use super::super::refs::{Diagnostic, Severity};
 use super::super::style::DocStyle;
-use super::front_matter::{footer_para, header_para};
+use super::front_matter::{footer_para, header_para, official_footer_para};
 
 /// 文档分区。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -170,6 +173,34 @@ pub(super) fn apply_final(mut docx: Docx, style: &DocStyle, title: &str, start: 
         .footer(Footer::new().add_paragraph(footer_para()))
         .first_header(Header::new().add_paragraph(Paragraph::new()));
     docx
+}
+
+/// 正式公文页码位于版心下 7mm:下边距 35mm,页脚距边界 28mm。
+pub(super) fn official_margin(style: &DocStyle) -> PageMargin {
+    PageMargin {
+        footer: 1587,
+        ..margin(style)
+    }
+}
+
+/// 版记前的正文节,沿用同一奇偶页脚。
+pub(super) fn official_body_section(style: &DocStyle) -> Section {
+    Section::new()
+        .page_size(PageSize::new().size(style.page_w, style.page_h))
+        .page_margin(official_margin(style))
+        .footer(Footer::new().add_paragraph(official_footer_para(AlignmentType::Right)))
+        .even_footer(Footer::new().add_paragraph(official_footer_para(AlignmentType::Left)))
+}
+
+/// 正式公文最终节;有版记时用 evenPage 保证其位于偶数页。
+pub(super) fn apply_official_final(mut docx: Docx, style: &DocStyle, has_imprint: bool) -> Docx {
+    if has_imprint {
+        docx.document.section_property.section_type = Some(SectionType::EvenPage);
+    }
+    docx.page_size(style.page_w, style.page_h)
+        .page_margin(official_margin(style))
+        .footer(Footer::new().add_paragraph(official_footer_para(AlignmentType::Right)))
+        .even_footer(Footer::new().add_paragraph(official_footer_para(AlignmentType::Left)))
 }
 
 /// 是否为附录标题(用于切分正文/附录)。

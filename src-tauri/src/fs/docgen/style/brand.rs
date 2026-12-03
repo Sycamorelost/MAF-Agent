@@ -87,6 +87,7 @@ impl BrandTokens {
         style.latin = self.latin_font.clone();
         style.east_asia = self.east_asia_font.clone();
         style.heading_east_asia = self.east_asia_font.clone();
+        style.heading_east_asia_levels = None;
     }
 }
 

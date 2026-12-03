@@ -30,6 +30,8 @@ interface ChatHeaderProps {
   activeBranch: string;
   /** 递增信号:同一分支内分叉后也强制重载分支列表 */
   branchRefresh: number;
+  /** 本面板会话模型(多窗口并行时用会话自身的模型,缺省用全局当前) */
+  modelName?: string;
   onError: (msg: string) => void;
 }
 
@@ -39,6 +41,7 @@ export function ChatHeader({
   sessionId,
   activeBranch,
   branchRefresh,
+  modelName,
   onError,
 }: ChatHeaderProps) {
   // ---------- F4:会话分支树 ----------
@@ -306,18 +309,8 @@ export function ChatHeader({
       )}
       <span className="sp" />
       {/* P2-2:状态信息上移(plan 5.2);容器变窄按 工具→Token 依次藏入 ··· */}
-      <ChatStats sessionId={sessionId} />
+      <ChatStats sessionId={sessionId} modelName={modelName} />
       {/* 停止生成按钮已移至 Composer 底部工具栏(与发送按钮同位置互斥显示) */}
-      {chrome && (
-        <button
-          type="button"
-          className={`icon-btn${chrome.inspectorOpen ? ' on' : ''}`}
-          title={chrome.inspectorOpen ? '收起检查器' : '展开检查器'}
-          onClick={chrome.onToggleInspector}
-        >
-          <IconBug size={15} />
-        </button>
-      )}
       <div style={{ position: 'relative' }}>
         <button
           type="button"
@@ -338,6 +331,16 @@ export function ChatHeader({
           </>
         )}
       </div>
+      {chrome && (
+        <button
+          type="button"
+          className={`icon-btn${chrome.inspectorOpen ? ' on' : ''}`}
+          title={chrome.inspectorOpen ? '关闭检查器分屏' : '打开检查器分屏'}
+          onClick={chrome.onToggleInspector}
+        >
+          <IconBug size={15} />
+        </button>
+      )}
     </div>
   );
 }

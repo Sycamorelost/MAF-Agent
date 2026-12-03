@@ -73,8 +73,7 @@ export default function DataDirSetupDialog({ onDone }: { onDone: () => void }) {
         <div className="dialog-head">选择数据存储位置</div>
         <div className="dialog-body">
           <p className="set-hint" style={{ lineHeight: 1.7 }}>
-            会话与消息、会话记忆、附件、加密密钥、生成图片等全部存放在你选择的目录。
-            数据只保存在本机,不上传任何服务器。请选择一个空间充足、便于备份的目录。
+            会话、记忆、附件、密钥、生成图片等全部存放在此目录,数据只存本机。请选一个空间充足、便于备份的位置。
           </p>
 
           {info && (

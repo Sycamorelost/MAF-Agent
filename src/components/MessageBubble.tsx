@@ -5,6 +5,7 @@ import React from 'react';
 import 'highlight.js/styles/vs2015.css';
 import type { MessageRow, SourceItem } from '../lib/ipc';
 import type { QuoteRef } from '../lib/quote';
+import { copyText } from '../lib/format';
 import { MemoMarkdown, CodeBlock } from './MemoMarkdown';
 import ReasoningBlock from './ReasoningBlock';
 import { AssistantTimeline } from './AssistantTimeline';
@@ -149,12 +150,9 @@ function MessageBubbleInner({
   const closeMenus = () => { setPinOpen(false); setMoreOpen(false); };
 
   const onCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(msg.content);
+    if (await copyText(msg.content)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // 静默
     }
   };
 

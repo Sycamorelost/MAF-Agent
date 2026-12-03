@@ -25,3 +25,20 @@ export function fmtRelative(value: string, now = Date.now()): string {
   if (days < 30) return `${days} 天前`;
   return new Date(t).toLocaleDateString('zh-CN');
 }
+
+/** 展示用完整时间;空值返回空串,无法解析时原样返回,避免把脏数据显示成 1970。 */
+export function fmtDateTime(value: string | null | undefined): string {
+  if (!value) return '';
+  const t = parseDbTime(value);
+  return t ? new Date(t).toLocaleString('zh-CN') : value;
+}
+
+/** 表格列用的紧凑时间:同年省略年份,避免窄列被截断;完整时间放 title。 */
+export function fmtShortDate(value: string, now = new Date()): string {
+  const t = parseDbTime(value);
+  if (!t) return value;
+  const d = new Date(t);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const md = `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return d.getFullYear() === now.getFullYear() ? md : `${d.getFullYear()}/${md}`;
+}

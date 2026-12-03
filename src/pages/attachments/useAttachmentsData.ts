@@ -1,7 +1,7 @@
 //! 附件中心数据层:附件列表、会话配额、拒绝记录与图片缩略缓存。
 //! 页面只负责筛选与渲染,数据加载 / 刷新集中在此,避免主组件过长。
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   clearAttachmentRejects,
   getSettings,
@@ -74,18 +74,20 @@ export function useAttachmentsData(flash: (text: string) => void) {
       )
       .catch(() => {});
     void refreshRejects();
-     
+  }, []);
+
+  const refreshEntries = useCallback(async () => {
+    try {
+      setEntries(await listAllAttachments());
+    } catch (e) {
+      setEntries([]);
+      flashRef.current('加载失败: ' + String(e));
+    }
   }, []);
 
   useEffect(() => {
-    listAllAttachments()
-      .then(setEntries)
-      .catch((e) => {
-        setEntries([]);
-        flashRef.current('加载失败: ' + String(e));
-      });
-     
-  }, []);
+    void refreshEntries();
+  }, [refreshEntries]);
 
   // 图片缩略:逐个读 dataURL(已请求过的跳过,失败保持图标)
   useEffect(() => {
@@ -113,5 +115,6 @@ export function useAttachmentsData(flash: (text: string) => void) {
     clearingRejects,
     refreshRejects,
     clearRejects,
+    refreshEntries,
   };
 }

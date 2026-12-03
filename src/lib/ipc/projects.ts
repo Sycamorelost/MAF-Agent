@@ -47,20 +47,8 @@ export function updateProjectPath(id: string, path: string): Promise<void> {
   return invoke<void>('project_update_path', { id, path });
 }
 
-export function updateProjectModel(id: string, model: string | null): Promise<void> {
-  return invoke<void>('project_update_model', { id, model });
-}
-
-export function updateProjectContext(id: string, ctx: string | null): Promise<void> {
-  return invoke<void>('project_update_context', { id, ctx });
-}
-
 export function deleteProject(id: string): Promise<void> {
   return invoke<void>('project_delete', { id });
-}
-
-export function updateProjectSort(id: string, sort: number): Promise<void> {
-  return invoke<void>('project_update_sort', { id, sort });
 }
 
 export function setSessionProject(

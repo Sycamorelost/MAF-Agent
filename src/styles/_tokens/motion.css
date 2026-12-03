@@ -1,0 +1,33 @@
+/* ================================================================
+ *  动效装配层（唯一入口）
+ *  时长/缓动来自 variables.css 的 --motion-* / --ease-*；
+ *  只动画 opacity 与 transform，避免触发布局重排；
+ *  prefers-reduced-motion 由 base.css 统一压到瞬时。
+ * ================================================================ */
+
+@keyframes ui-fade-in{from{opacity:0}to{opacity:1}}
+@keyframes ui-rise-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes ui-pop-in{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+@keyframes ui-stagger-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* 遮罩淡入 */
+.mask{animation:ui-fade-in var(--motion-fast) var(--ease-out)}
+/* 弹窗弹出(确认框、设置弹窗、数据目录引导) */
+.dialog{animation:ui-pop-in var(--motion-base) var(--ease-out)}
+/* 页面/设置子页切换 */
+.main-view{animation:ui-rise-in var(--motion-base) var(--ease-out)}
+/* 预览面板(附件中心、产物卡片) */
+.preview-host{animation:ui-pop-in var(--motion-base) var(--ease-out)}
+/* 附件弹层 */
+.att-modal{animation:ui-pop-in var(--motion-base) var(--ease-out)}
+/* 新消息进入:仅挂载时播放,虚拟列表复用节点不会重复触发 */
+.msg{animation:ui-rise-in var(--motion-fast) var(--ease-out)}
+/* 工具流水/任务卡片交错:最多 6 项,间隔 25ms */
+.tool-trace:nth-child(-n+6),
+.task-card:nth-child(-n+6){animation:ui-stagger-in var(--motion-base) var(--ease-out) backwards}
+.tool-trace:nth-child(1),.task-card:nth-child(1){animation-delay:0ms}
+.tool-trace:nth-child(2),.task-card:nth-child(2){animation-delay:25ms}
+.tool-trace:nth-child(3),.task-card:nth-child(3){animation-delay:50ms}
+.tool-trace:nth-child(4),.task-card:nth-child(4){animation-delay:75ms}
+.tool-trace:nth-child(5),.task-card:nth-child(5){animation-delay:100ms}
+.tool-trace:nth-child(6),.task-card:nth-child(6){animation-delay:125ms}

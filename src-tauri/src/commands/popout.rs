@@ -172,53 +172,6 @@ pub fn popout_open_state(app: AppHandle) -> bool {
     popout_visible(&app)
 }
 
-/// 前端调整 popout 位置(load 后算好右下角再调)。
-#[tauri::command]
-pub fn move_popout(app: AppHandle, x: f64, y: f64) -> Result<(), String> {
-    if let Some(w) = app.get_webview_window(POPOUT_LABEL) {
-        use tauri::Position;
-        let _ = w.set_position(Position::Logical(tauri::LogicalPosition { x, y }));
-    }
-    Ok(())
-}
-
-/// 把 popout 锚定到主屏工作区右下角(紧贴任务栏上方,12px 边距)。
-/// 自动读取 Monitor::work_area,排除任务栏占的空间。
-#[tauri::command]
-pub fn dock_popout(app: AppHandle) -> Result<(), String> {
-    let Some(w) = app.get_webview_window(POPOUT_LABEL) else {
-        return Err("popout 窗口不存在".into());
-    };
-    let monitor = w
-        .current_monitor()
-        .ok()
-        .flatten()
-        .or_else(|| app.primary_monitor().ok().flatten())
-        .ok_or_else(|| "拿不到屏幕信息".to_string())?;
-
-    // work_area: PhysicalRect { position: (x,y), size: (w,h) } —— 已排除任务栏
-    let work = monitor.work_area();
-    let scale = monitor.scale_factor();
-    let win = w.inner_size().unwrap_or(tauri::PhysicalSize {
-        width: (POPOUT_W * scale) as u32,
-        height: (POPOUT_H * scale) as u32,
-    });
-    let (x, y) = bottom_right_in(
-        work.position.x,
-        work.position.y,
-        work.size.width,
-        work.size.height,
-        scale,
-        win.width as f64 / scale,
-        win.height as f64 / scale,
-        POPOUT_PAD,
-    );
-
-    use tauri::Position;
-    let _ = w.set_position(Position::Logical(tauri::LogicalPosition { x, y }));
-    Ok(())
-}
-
 /// 供托盘事件直接调用(不走 IPC):左键单击主窗口图标、双击切 popout。
 pub fn toggle_popout_from_tray(app: &AppHandle) {
     if popout_visible(app) {

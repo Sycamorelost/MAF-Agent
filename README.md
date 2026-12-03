@@ -1,19 +1,19 @@
 # myAgent
 
-> 本地优先的 Windows 桌面智能体工作台。模型能力由你自备的 API 提供,会话、记忆与文件都留在本机。
+> 本地优先的 Windows 桌面智能体工作台。模型能力由你自备的 API 提供，会话、记忆与文件都留在本机。
 
-myAgent 是一个基于 **Tauri 2 + Rust + React 19** 的桌面应用。它不做模型托管,也不做数据中转:你填入自己的 OpenAI 兼容端点与 API Key,应用只与该端点直连;其余数据(会话、分支、记忆、笔记、附件、产物、用量)写入本地 SQLite 与纯文本文件。
+myAgent 是一个基于 **Tauri 2 + Rust + React 19** 的桌面应用。它不做模型托管，也不做数据中转：你填入自己的 OpenAI 兼容端点与 API Key，应用只与该端点直连；其余数据（会话、分支、记忆、笔记、附件、产物、用量）写入本地 SQLite 与纯文本文件。
 
-**当前版本**:v2.12.0
-**许可证**:Apache-2.0(第三方衍生声明见 [NOTICE](NOTICE))
-**平台**:Windows 10 / 11(64 位)
+**当前版本**：v3.0.0
+**许可证**：Apache-2.0（第三方衍生声明见 [NOTICE](NOTICE)）
+**平台**：Windows 10 / 11（64 位）
 
 ---
 
 ## 目录
 
 - [概述](#概述)
-- [v2.12.0 更新摘要](#v2120-更新摘要)
+- [v3.0.0 更新摘要](#v300-更新摘要)
 - [功能](#功能)
 - [技术架构](#技术架构)
 - [隐私与安全](#隐私与安全)
@@ -34,26 +34,28 @@ myAgent 是一个基于 **Tauri 2 + Rust + React 19** 的桌面应用。它不�
 
 | 维度 | 说明 |
 |---|---|
-| 形态 | 无边框主窗口 + 托盘常驻;双击托盘图标弹出贴任务栏的窄版小窗。小窗标题栏即会话下拉按钮(左对齐窗口边缘、按 project 分两组加细横线、单行省略、主题适配);右侧 ◐ 按钮调透明度(Windows 原生分层窗口 API,持久化到 localStorage)、× 关闭;右键托盘弹出自定义菜单 |
+| 形态 | 无边框主窗口 + 托盘常驻；双击托盘图标弹出贴任务栏的窄版小窗；主窗口可并列多个会话面板（分屏工作区） |
 | 前端 | React 19 + TypeScript 5.8 + Vite 6 + Zustand 5 + React Router 7 |
-| 后端 | Rust(edition 2024,rust-version 1.90),187 个 `#[tauri::command]` IPC 入口 |
-| 数据库 | SQLite(rusqlite bundled),迁移版本 `SCHEMA_VERSION = 42` |
-| 模型接入 | OpenAI 兼容协议,内置 OpenAI / DeepSeek / Kimi / 通义千问 / 智谱 GLM 模板,可自定义端点 |
-| 工具 | 内置 38 个(19 只读 / 13 写 / 6 GUI 自动化)+ 外部 MCP Server |
-| 子代理 | `delegate` / `spawn_agents` 内置;Explorer / Worker / Reviewer 三角色,整树不限 token,读-写并发闸门,可选 worktree 隔离 |
-| 渲染 | react-markdown + KaTeX + Mermaid + ECharts + highlight.js |
+| 后端 | Rust（edition 2024，rust-version 1.90），210 个 `#[tauri::command]` IPC 入口 |
+| 数据库 | SQLite（rusqlite bundled），迁移版本 `SCHEMA_VERSION = 46` |
+| 模型接入 | OpenAI 兼容协议，内置 OpenAI / DeepSeek / Kimi / 通义千问 / 智谱 GLM 模板，可自定义端点 |
+| 工具 | 内置 49 个（只读检索 / 写入执行 / GUI 自动化三类，其中 GUI 自动化 6 个）+ 外部 MCP Server |
+| 子代理 | `delegate` / `spawn_agents` 内置；Explorer / Worker / Reviewer 三角色，整树不限 token，读写并发闸门，可选 worktree 隔离 |
+| 渲染 | react-markdown + KaTeX + Mermaid + ECharts + highlight.js + xterm.js |
 
-安装包约 19 MB(NSIS)/ 26 MB(MSI),前端构建产物约 8.7 MB。体积主要来自复用系统 WebView2,而不是捆绑 Chromium。
+安装包约 19 MB（NSIS）/ 26 MB（MSI），前端构建产物约 11 MB（gzip 后约 2.5 MB）。体积主要来自复用系统 WebView2，而不是捆绑 Chromium。
 
 ---
 
-## v2.12.0 更新摘要
+## v3.0.0 更新摘要
 
-- **问题导向的联网检索**：先识别问题、概念、选项与约束，再生成检索式；清理只追求选项答案的查询，保留来源去重、同域限流与证据编号。
-- **报告质量契约**：文档生成遵循结论先行、主张可追溯、口径一致、图表规范、引用格式与成稿自检六项要求。
-- **可访问性**：补齐全局键盘焦点环、系统「减少动态效果」适配和常用图标按钮语义。
-- **质量保障**：加入类型感知 ESLint、Prettier、覆盖率阈值、前后端属性测试、依赖策略、文档坏链与版本一致性检查。
-- **开发与合规文档**：新增四象限文档、架构说明、UI 设计规范、组件清单、ADR、CHANGELOG，并扩充开源组件致谢与许可说明。
+- **项目开发工作台**：会话右侧检查器从一个页签扩展为**工具流水 / 终端 / 运行 / 计划 / 性能**五个页签，模型边写代码、你能边看终端、跑验证、盯错误。
+- **内置终端**：xterm.js 多标签，PowerShell / cmd / Git Bash 统一探测（含 WSL 发行版），探测失败时禁用新建而不是伪造入口。
+- **统一预览**：PDF、DOCX、XLSX、PPTX、ZIP、图片、音视频共用一套渲染器与操作栏，不再各页一套弹窗。
+- **附件资产与引用分离**：导入到会话时先复制到会话目录再建索引，会话间物理隔离，配额独立计数。
+- **分屏工作区与草稿暂存**：同一路由并列多个会话；切页或切会话后输入框文字与待发附件自动恢复。
+- **行为口径归一**：生产代码只在 `src/lib/ipc/` 调 `invoke`；体积文案、时间格式化各只留一份实现；侧栏等高频区域改为细粒度状态订阅。
+- **质量清理**：MCP 能力令牌整体下线，删除 41 个无调用方 IPC 封装、8 个无调用方后端命令、6 个死文件、4 个孤儿样式与 `pptxgenjs` 依赖；类型检查、Lint（0 error）、前端 736 用例、Rust 920 用例、Clippy（0 error）、体积预算与文档检查全部通过。
 
 完整变更见[变更日志](CHANGELOG.md)。
 
@@ -63,137 +65,152 @@ myAgent 是一个基于 **Tauri 2 + Rust + React 19** 的桌面应用。它不�
 
 ### 对话
 
-- SSE 流式输出,推理过程单独折叠展示,不混入正文。
-- 多会话管理;会话可归入项目文件夹,项目与会话均可改名、归档与删除。
-- 会话归档:只置 `archived` 标记,消息、记忆、附件、项目归属与更新时间全部保持原样,可从「归档」页随时恢复或继续对话;空会话清理会跳过归档会话。
-- 会话多选:右键「多选」进入批量模式,可一次归档 / 恢复 / 移入项目 / 删除;批量卡片与弹窗共用同一套主题令牌。
-- 项目归档:归档项目会级联归档其会话,恢复时一并恢复,避免出现「项目已隐藏但会话仍在列表」的悬空状态。
-- 消息级分支树:任一消息可另起分支,分支间独立继续对话,可查看分支首条摘要与消息数。
-- 会话内可中途切换模型与服务商,历史消息随之重放。
-- Markdown、KaTeX 公式、Mermaid 图表、ECharts 图表四类渲染,均在前端完成。
-- 公式容错:除 `$...$`、`$$...$$`、`\(...\)`、`\[...\]` 外,以 `latex`、`tex`、`math` 作为语言标记的代码围栏也会被归一化为块级公式,避免模型用代码块输出公式。
-- 选中消息文字弹出复制 / 追问浮条。追问与引用是同一能力:引用片段以卡片形式显示在提问气泡上方,复用 Markdown 与 KaTeX 渲染;超过 5 行自动折叠,可展开。
-- 消息中的产物路径自动整理为列表视图(文件名、目录、类型、大小、打开/定位操作),超过 5 条折叠;正文只写文件名时,会结合上下文目录补全识别。
-- 上下文超出预算时自动压缩并持久化:先截断旧的工具结果,再把最早轮次交给模型摘要,尾部保留约 55% 预算;压缩快照写入 `session_compactions` 表并维持水位线(`id > watermark` 单调推进),下一轮直接复用已压缩历史,避免重复计费。
-- 历史消息折叠预览:长消息默认在完整识别 `maf-tool` 围栏后再按 Markdown 正文换行截断,工具痕迹与子代理卡片不会因预览被切成残缺 fence 而丢失。
+- SSE 流式输出，推理过程单独折叠展示，不混入正文。
+- 多会话管理；会话可归入项目文件夹，项目与会话均可改名、归档与删除。
+- 会话归档：只置 `archived` 标记，消息、记忆、附件、项目归属与更新时间全部保持原样，可从「归档」页随时恢复或继续对话；空会话清理会跳过归档会话。
+- 会话多选：右键「多选」进入批量模式，可一次归档 / 恢复 / 移入项目 / 删除。
+- 项目归档：归档项目会级联归档其会话，恢复时一并恢复。
+- 消息级分支树：任一消息可另起分支，分支间独立继续对话。
+- 会话内可中途切换模型与服务商，历史消息随之重放。
+- Markdown、KaTeX 公式、Mermaid 图表、ECharts 图表四类渲染，均在前端完成。
+- 公式容错：以 `latex`、`tex`、`math` 标记的代码围栏会被归一化为块级公式，避免模型用代码块输出公式。
+- 选中消息文字弹出复制 / 追问浮条；引用片段以卡片形式显示在提问气泡上方，超过 5 行折叠。
+- 消息中的产物路径自动整理为列表视图（文件名、目录、类型、大小、打开/定位），超过 5 条折叠。
+- 上下文超预算时自动压缩并持久化：先截断旧工具结果，再把最早轮次交给模型摘要，尾部保留约 55% 预算；压缩水位线单调推进，下一轮直接复用。
+- 草稿暂存：切换页面或会话后，输入框文字与待发附件芯片自动恢复。
 
-### 子代理
+### 工作台与检查器
 
-- `delegate` 把单条子任务交给 Explorer / Worker / Reviewer;`spawn_agents` 一次派发多条,可标记 `background` 脱离主对话并行推进。
-- 子代理在 UI 里不再嵌套在工具组之下——正文、普通工具、`delegate`/`spawn_agents` 卡片按内容出现顺序平级排列成一条时间线;同一批委派的多个子代理也作为兄弟节点展开。
-- 子代理卡片默认单行紧凑标题,展开查看角色、状态、耗时、当前动作、过程历史与结构化 receipt;历史消息即使重启应用也能从持久化 JSON 还原结构化快照。
-- 整树安全护栏:`depth ≤ 4`、`≤ 256` 并发任务、`≤ 200` 工具轮次、死线 deadline、读 4 / 写 1 并发闸门、worktree 写隔离、JoinSet 异常退出保护。**整树 token 不限**(取消 `TOKEN_BUDGET = 200_000` 硬上限,此前多批并发委派在复杂项目里很容易打穿导致整树"无故取消")。
-- 运行时刷新节流:`upsert` 三重短路——终态锁定(`completed / failed / cancelled / partial` 后事件丢弃)、等态短路(`status + current_action + elapsed_ms + receipt` 全不变则不创建新引用)、action 去重;终态后 0 UI 更新。
-- Worker 在 worktree 隔离下执行,失败后自动回滚隔离目录并合并 diff。
+- **工具流水**：工具名、参数摘要、耗时与关联任务，点击跳回来源消息；参数与输出脱敏；按会话滚动保留最近 500 条。
+- **终端**：内置 xterm.js 多标签终端，支持 PowerShell / cmd / Git Bash；shell 候选、`where` 探测、Git Bash 兜底与路径解析收敛在 `pty/shells.rs` 一处，WSL 发行版仅在系统实际安装时出现。
+- **运行**：选择工作区应用（monorepo 可多应用）、填写启动命令与端口，启停 DevServer（同 id 重启、退出清理子进程树），一键运行验证（typecheck / lint / test / build），并汇聚运行时错误。
+- **计划**：项目画像（包管理器、是否 monorepo、应用数）、缺失脚本提示、文件变更与模型维护的计划步骤。
+- **性能**：预览反馈、缓存命中、终端回显、面板收放等高频动作的样本统计与预算对比。
+- 面板宽度可拖拽（240–520 px），收起后由会话头按钮重新展开；辅助功能上支持 `Ctrl+K` 之外的键盘焦点环与「减少动态效果」适配。
+
+### 分屏工作区
+
+- 同一路由内并列多个会话面板，可并排对照「提问 — 产物 — 终端」。
+- 面板集合持久化到本地，重新打开应用后恢复上次布局。
+- 仅剩一个面板时自动回落到单栏会话页，不产生冗余分屏。
 
 ### 项目
 
-- 项目把一组会话绑定到本地目录,可设置模型覆盖与项目级共享上下文,会话继承项目设置。
-- 工作区根下的 `AGENTS.md`(兼容 `CLAUDE.md`)作为「项目约定」注入每轮请求,上限 32 KB,按路径、修改时间与大小缓存,文件改动后下一轮生效;只在组装请求时注入,不写入数据库历史。
+- 项目把一组会话绑定到本地目录，可设置模型覆盖与项目级共享上下文，会话继承项目设置。
+- 工作区根下的 `AGENTS.md`（兼容 `CLAUDE.md`）作为「项目约定」注入每轮请求，上限 32 KB，按路径、修改时间与大小缓存，文件改动后下一轮生效。
+- 项目约定只在组装请求时注入，不写入数据库历史。
 
-### 检查器与任务清单
+### 子代理
 
-- 会话右侧检查器展示工具流水:工具名、参数摘要、耗时与关联任务,点击可跳到来源消息;参数与输出均脱敏。面板宽度可拖拽(240–520 px),收起后由会话头按钮重新展开。
-- 目标级任务清单:模型通过 `todo_write` / `todo_read` 维护;若回合结束时清单仍未同步,后端会追加一轮提醒模型更新,达到工具轮次上限则跳过。面板支持手动刷新。
+- `delegate` 把单条子任务交给 Explorer / Worker / Reviewer；`spawn_agents` 一次派发多条，可标记 `background` 脱离主对话并行推进。
+- 子代理在 UI 里与正文、普通工具卡片按出现顺序平级排列成一条时间线，同一批委派作为兄弟节点展开。
+- 子代理卡片默认单行紧凑标题，展开查看角色、状态、耗时、当前动作、过程历史与结构化 receipt；重启后可从持久化 JSON 还原。
+- 整树护栏：`depth ≤ 4`、`≤ 256` 并发任务、`≤ 200` 工具轮次、deadline、读 4 / 写 1 并发闸门、worktree 写隔离、JoinSet 异常退出保护。**整树 token 不限**。
+- 运行时刷新节流：终态锁定、等态短路、action 去重，终态后不再产生 UI 更新。
+- Worker 在 worktree 隔离下执行，失败后自动回滚隔离目录并合并 diff。
 
 ### 产物与导出
 
-- 模型调用 `present` 工具显式声明交付文件,前端渲染交付列表;未声明但正文出现的路径也会被识别。
-- 文件写入采用分块协议(`fs_write_begin` / `fs_write_chunk` / `fs_write_finish`),大文件不一次性占用上下文。
-- 会话可导出 Markdown;PDF 通过 WebView 调起系统打印对话框,在打印机中选择「另存为 PDF」。导出前的链接做协议白名单与转义校验,非法链接降级为纯文本。
-- 表格类产物可导出 DOCX / XLSX(`fs_export_docx`、`fs_export_xlsx`)。
+- 模型调用 `present` 工具显式声明交付文件，前端渲染交付列表；正文里出现的路径也会被识别。
+- 文件写入采用分块协议（`fs_write_begin` / `fs_write_chunk` / `fs_write_finish`），大文件不一次性占用上下文。
+- 会话可导出 Markdown；PDF 通过 WebView 调起系统打印对话框，在打印机中选择「另存为 PDF」。导出前的链接做协议白名单与转义校验。
+- 表格与演示文稿导出走 MCP 内置工具（`fs_export_docx` / `fs_export_xlsx` / `slides_export` / `doc_generate`），与命令面不再各留一份实现。
+
+### 统一预览
+
+- PDF（分页）、DOCX（段落结构）、XLSX（工作表标签与单元格）、PPTX（分页与页文本）、ZIP（目录与大小，500 条 / 100 MB 上限）、图片、音视频，共用一套 `PreviewHost` 与操作栏。
+- 操作栏只保留真实可达的四个动作：外部打开、定位目录、刷新、复制；不存在保存 / 搜索 / 缩放 / 翻页 / 编辑 / 回滚等占位按钮。
+- 二进制预览上限 50 MB；旧版 `doc / ppt / xls` 明确降级为元数据页并提示转存。
+- 三种内容来源（交付物、会话附件、附件中心）统一在 `lib/ipc/preview.ts` 内解析。
 
 ### 媒体生成与识别
 
-- `image_generate` 调用设置中配置的图像服务商(OpenAI 兼容 `/images/generations`),结果保存到 `outputs/images/` 并自动登记为图片交付卡;服务商与模型在「设置 → 能力 → 媒体能力」中选择。
-- `slides_export` 把结构化大纲导出为 16:9 的 `.pptx`(每页标题、要点、可选配图);生成失败时回退导出同名 Markdown 大纲,不静默丢内容。
-- `ocr_extract` 用 Windows 系统 OCR 读取图片文字,支持中英混排,结果按视觉顺序返回;依赖系统已安装的 OCR 语言包。
+- `image_generate` 调用设置中配置的图像服务商（OpenAI 兼容 `/images/generations`），结果保存到 `outputs/images/` 并登记为图片交付卡。
+- `image_compose` 把多张图片合成为一张（拼版 / 对照），用于对比多轮生成结果。
+- `slides_export` 把结构化大纲导出为 16:9 的 `.pptx`（标题、要点、可选配图）；失败时回退导出同名 Markdown 大纲，不静默丢内容。
+- `ocr_extract` 用 Windows 系统 OCR 读取图片文字，支持中英混排，结果按视觉顺序返回；语言取决于系统已安装的 OCR 语言包。
 
 ### 工具与审批
 
-内置工具按用途分三类:
+内置工具按用途分三类：
 
-| 类别 | 数量 | 代表工具 |
-|---|---|---|
-| 只读 | 19 | `fs_read` `fs_list` `fs_grep` `file_extract` `zip_list` `doc_search` `doc_read` `doc_list` `web_fetch` `sys_overview` `sys_processes` `sys_disks` `sys_networks` `ocr_extract` `get_now` `present` `todo_read` / `todo_write` `delegate` `spawn_agents` `agent_status` `agent_worktree` |
-| 写入 / 执行 | 13 | `shell_exec` `fs_write` `fs_edit` `fs_write_begin` `fs_write_chunk` `fs_write_finish` `fs_delete` `fs_export_docx` `fs_export_xlsx` `image_generate` `slides_export` `fs_restore` `zip_extract` |
-| GUI 自动化 | 6 | `ui_list_windows` `ui_find_elements` `ui_invoke` `ui_set_value` `ui_type_text` `ui_focus_window` |
+| 类别 | 代表工具 |
+|---|---|
+| 只读 | `fs_read` `fs_list` `fs_grep` `code_map` `code_search` `file_extract` `zip_list` `doc_search` `doc_read` `doc_list` `web_fetch` `sys_overview` `sys_processes` `sys_disks` `sys_networks` `ocr_extract` `get_now` `present` `todo_read` / `todo_write` `task_output` `delegate` `spawn_agents` `agent_status` `agent_worktree` |
+| 写入 / 执行 | `shell_exec` `test_run` `fs_write` `fs_edit` `fs_edit_many` `fs_write_begin` `fs_write_chunk` `fs_write_finish` `fs_delete` `fs_export_docx` `fs_export_xlsx` `doc_generate` `image_generate` `image_compose` `slides_export` `fs_restore` `zip_extract` `task_stop` |
+| GUI 自动化 | `ui_list_windows` `ui_find_elements` `ui_invoke` `ui_set_value` `ui_type_text` `ui_focus_window` |
 
-- `todo_write` 与 `present` 只写会话内的任务清单和产物索引,不改动磁盘文件,因此计入只读类。
-- 审批三档:**逐次审批**(默认)、**工作区**(只读与工作区内写入自动放行,shell / 删除 / 越界写入仍询问)、**完全信任**(全部直接执行,并解锁 GUI 自动化)。审批结果与调用参数写入本地审计日志,日志对 `sk-`、`ghp_`、`Bearer` 等密钥形态做脱敏。
-- 工作区档支持附加自动放行名单,条目可写 `server::tool` 或只写工具名。
-- shell 默认只放行只读命令白名单;解释器与写操作被拒绝。格式化、删根、改注册表等高危命令在逐次审批与工作区档下强制人工确认,模型写入的 `confirm` 参数不能替代确认;完全信任档下不再询问,只记审计。
-- 文件沙箱:相对路径限制在当前会话工作区内,拒绝 `..` 越界;绝对路径可显式操作其他位置。边界比较按路径组件进行,`D:\proj` 不会误判包含 `D:\proj2`。
-- 工具规格按需下发,只影响每轮注入量,不改变可用能力:只读工具全量注入;写工具中 8 个高频项(`shell_exec`、`fs_write`、`fs_edit`、分块写入三件套与 `image_generate`、`slides_export`)常驻,5 个低频项(删除、DOCX / XLSX 导出、备份恢复、解压)仅在会话历史调用过时注入;GUI 工具只在「完全信任」档注入。
-- 外部 MCP 工具按 server 粒度裁剪:该 server 在会话历史上被调用过则全量下发;未调用过时,工具数不超过 3 个的 server 全量下发,超过 3 个的只下发名称含 `read` / `list` / `search` / `get` / `find` / `think` / `fetch` / `extract` 的核心子集,无命中则取前 3 个。
+- `todo_write`、`present`、`task_output` 只写会话内清单或读取后台任务，不改磁盘，因此计入只读类。
+- 审批三档：**逐次审批**（默认）、**工作区**（只读与工作区内写入自动放行，shell / 删除 / 越界写入仍询问）、**完全信任**（全部直接执行，并解锁 GUI 自动化）。审批结果与调用参数写入本地审计日志，日志对 `sk-`、`ghp-`、`Bearer` 等密钥形态做脱敏。
+- 工作区档支持附加自动放行名单，条目可写 `server::tool` 或只写工具名。
+- shell 默认只放行只读命令白名单；解释器与写操作被拒绝。格式化、删根、改注册表等高危命令在逐次审批与工作区档下强制人工确认，模型写入的 `confirm` 参数不能替代确认。
+- 文件沙箱：相对路径限制在当前会话工作区内，拒绝 `..` 越界；绝对路径可显式操作其他位置；边界比较按路径组件进行，`D:\proj` 不会误判包含 `D:\proj2`。
+- 工具规格按需下发：只读工具全量注入；写工具中高频项常驻，低频项（删除、导出、备份恢复、解压）仅在会话历史调用过时注入；GUI 工具只在「完全信任」档注入。
+- 外部 MCP 工具按 server 粒度裁剪：调用过的 server 全量下发，未调用过的按核心子集（`read` / `list` / `search` / `get` / `find` / `think` / `fetch` / `extract`）取前 3 个。
 
 ### MCP
 
-- 基于 rmcp 官方 SDK,支持 stdio(子进程)与 Streamable HTTP 两种传输。
-- 预置四个服务,均为运行时经 `npx` 启动(应用启动时按需拉起已启用的服务,不再预热全量),不随安装包分发:
+- 基于 rmcp 官方 SDK，支持 stdio（子进程）与 Streamable HTTP 两种传输。
+- 预置四个服务，均为运行时经 `npx` 启动，不随安装包分发：
   1. 项目文件 — `@modelcontextprotocol/server-filesystem`
   2. 长期记忆 — `@modelcontextprotocol/server-memory`
   3. 顺序思考 — `@modelcontextprotocol/server-sequential-thinking`
   4. 联网搜索 — `agent-search-mcp`
-- 设置页可增删服务、编辑 JSON 配置、测试连通性、查看工具清单与诊断信息;支持自定义请求头,请求头中的凭据在落盘前经 DPAPI / AES-GCM 加密。
-- 外部工具默认按中等风险走确认;工作区档可逐个放行。
+- 设置页可增删服务、编辑 JSON 配置、测试连通性、查看工具清单与诊断信息；请求头中的凭据在落盘前经 DPAPI / AES-GCM 加密。
+- 外部工具默认按中等风险走确认；工作区档可逐个放行。
 
 ### 记忆
 
-- 每个会话对应一份 `memory.md`(YAML frontmatter + 结构化 Markdown),可直接用外部编辑器修改,应用通过文件监听实时同步。
-- 记忆版本快照与行级 diff,保留最近 20 版,可回滚到任一历史版本。
-- 跨会话记忆注入与草稿交接;注入按策略取用(摘要 / 混合 / 全文),受 token 预算约束。
-- 长期记忆(MCP memory 服务)与本机记忆分开管理,互不覆盖。
+- 每个会话对应一份 `memory.md`（YAML frontmatter + 结构化 Markdown），可用外部编辑器修改，应用通过文件监听实时同步。
+- 记忆版本快照与行级 diff，保留最近 20 版，可回滚到任一历史版本。
+- 跨会话记忆注入与草稿交接；注入按策略取用（摘要 / 混合 / 全文），受 token 预算约束。
+- 长期记忆（MCP memory 服务）与本机记忆分开管理，互不覆盖。
 
 ### 知识库与文档检索
 
-- 内置 Markdown 笔记,支持标签、预览、全文检索,`Ctrl+S` 保存。
-- 11 条预置笔记在首次启动时落盘,随后即为普通笔记,可编辑、可删除,删除后不复活;「导入预置」按章节与表格首行逐条合并,已有内容不被覆盖。
-- 会话内文档库:解析后的文档切块写入 `doc_chunks`,检索走 FTS5 `trigram` 索引。两字中文查询会展开为 3-gram 的 OR 表达式,再按覆盖率打分;与关键词路结果做 RRF 融合。
+- 内置 Markdown 笔记，支持标签、预览、全文检索，`Ctrl+S` 保存。
+- 11 条预置笔记在首次启动时落盘，随后即为普通笔记，可编辑、可删除，删除后不复活；「导入预置」按章节与表格首行逐条合并，不覆盖已有内容。
+- 会话内文档库：解析后的文档切块写入 `doc_chunks`，检索走 FTS5 `trigram` 索引。两字中文查询会展开为 3-gram 的 OR 表达式，再按覆盖率打分，与关键词路结果做 RRF 融合。
 
 ### 附件
 
-- 本地解析,不经云端:PDF、DOCX、XLSX(兼容 xls / ods)、PPTX、EPUB、HTML。
-- 附件中心统一管理大小配额、拒绝记录与清理;解析结果以块数与摘要形式注入上下文,不重复注入全文。
-- 从附件中心插入会话时可预览:左侧列表、右侧展示文件名、来源会话、解析状态与摘要;图片直接显示缩略图,文档显示正文开头(上限 1200 字,可滚动),窄窗口自动收起预览栏。
-- 拖拽入会话或从附件中心插入,两者走同一解析链路。
-- **会话级物理隔离**:从附件中心导入到目标会话时,文件先复制到 `data/attachments/{target_session}/` 再写 doc_chunks + FTS 索引,避免不同会话在运行时意外读到彼此附件;配额按目标会话独立计数;源侧解析失败(扫描版 PDF 无文本)时复用失败快照不再盲重试。
+- 本地解析，不经云端：PDF、DOCX、XLSX（兼容 xls / ods）、PPTX、EPUB、HTML、ZIP 与纯文本 / 图片 / 音视频。
+- 附件中心统一管理大小配额、拒绝记录与清理；解析结果以块数与摘要形式注入上下文，不重复注入全文。
+- **资产与引用分离**：从附件中心导入到目标会话时，文件先复制到 `attachments/{target_session}/` 再写 `doc_chunks` + FTS 索引；配额按目标会话独立计数；源侧解析失败（扫描版 PDF 无文本）时复用失败快照，不再盲重试。
+- 拖拽、粘贴、选择文件与从附件中心导入，四条入口走同一解析与拦截链路（黑名单 + 可执行魔数）。
+- 附件中心支持统一预览：图片、文档、ZIP 与音视频均可在原地打开。
 
 ### 全局搜索
 
-- `Ctrl+K` 或标题栏放大镜唤起居中搜索面板,`Esc` 或点击遮罩关闭。
-- 检索范围:会话标题、消息全文(FTS5)、`memory.md`、知识库笔记、附件解析内容(文件名 / 摘要 / 提取正文)。结果按来源分组展示并支持跳转定位。
+- `Ctrl+K` 或标题栏放大镜唤起居中搜索面板，`Esc` 或点击遮罩关闭。
+- 检索范围：会话标题、消息全文（FTS5）、`memory.md`、知识库笔记、附件解析内容（文件名 / 摘要 / 提取正文）。结果按来源分组并支持跳转定位。
 
 ### 智能体
 
-- 内置多套模板,按对话、文档、开发、创作、运维、学习、工作、通用八类组织,可绑定会话,或仅作为提示词应用一次。
-- 内置模板提示词可编辑:同 id 的自定义副本覆盖内置,删除副本即恢复。
-- 支持基于基座模板创建变体(追加后缀)与完全自定义模板。
-- 存储可选**耦合**(单文件 `agents.json`)或**解耦**(目录多文件 `config.json` / `prompt.md` / `tools.json`)。解耦模式下可关联外部 `prompt.md`、`tools.json`,便于用外部编辑器维护。
-- 导入 / 导出走原生另存为对话框。
-- 设置页「角色设置」可编辑全局 base prompt,留空恢复默认。
+- 内置多套模板，按对话、文档、开发、创作、运维、学习、工作、通用八类组织，可绑定会话，或仅作为提示词应用一次。
+- 内置模板提示词可编辑：同 id 的自定义副本覆盖内置，删除副本即恢复。
+- 支持基于基座模板创建变体（追加后缀）与完全自定义模板。
+- 存储可选**耦合**（单文件 `agents.json`）或**解耦**（目录多文件 `config.json` / `prompt.md` / `tools.json`），解耦模式下可关联外部文件维护。
+- 导入 / 导出走原生另存为对话框；设置页可编辑全局 base prompt，留空恢复默认。
 
 ### 工具与上下文加载
 
-- 内置工具按需加载:`tool_load` 按分组(文档 / 表格 / 演示 / 媒体 / 文件 / 系统 / 代理)加载,只下发当前需要的工具规格。
-- 外部 MCP 工具按**单个工具**加载:首轮仅下发核心只读子集;完整清单通过 `tool_load` 的 `mcp:<server>` 或 `mcp__<server>__<tool>` 按需加载。工具名统一加命名空间,不同 server 的同名工具互不冲突。
-- 上下文窗口:会话 `max_context_messages=0` 表示「全部」,只按模型预算裁剪;超预算时后端自动把早期对话压缩为摘要并持久化,下一轮直接复用(不重复计费)。
-- 同一设置页可设定单次生成的总时长上限(1–1440 分钟),到点只结束本次生成,已输出内容保留。
+- 内置工具按需加载：`skill_load` 按分组（文档 / 表格 / 演示 / 媒体 / 文件 / 系统 / 代理）加载工具规格，只影响每轮注入量，不改变可用能力。
+- 外部 MCP 工具按**单个工具**加载：首轮仅下发核心只读子集；完整清单通过 `skill_load` 的 `mcp:<server>` 或 `mcp__<server>__<tool>` 按需加载，工具名统一加命名空间。
+- 上下文窗口：会话 `max_context_messages=0` 表示「全部」，只按模型预算裁剪；超预算时后端自动压缩并持久化。
+- 同一设置页可设定单次生成的总时长上限（1–1440 分钟），到点只结束本次生成，已输出内容保留。
 
 ### 用量与预算
 
-- Token 级用量记录,按日、按会话、按服务商聚合;提供时段热力图、成本估算、按当前计价表复算历史成本,以及 Key 健康度视图。
-- 请求预算三层校准:
-  1. 模型名匹配官方 BPE 词表(deepseek_v3/v4、qwen2、kimi_k2/k3、glm4/glm5、minimax_m2、o200k_base、cl100k_base 等),逐 token 计数;
-  2. 取本会话最近 10 轮「真实 `input_tokens` / 估算值」的中位数作校准系数;
-  3. 与上一轮消息比较最长公共前缀,按服务商的缓存命中率预估分段缓存节省量(DeepSeek ≈ 0.85、豆包 ≈ 0.90,未知或中转站按 0 保守处理,避免系统性低估成本)。
-- 每条请求在 `session_events` 中留档,`payload` 含 `est_tokens` 与 `breakdown`(`messages`、`tools`、`l1_raw`、`calibration`、`l2_calibrated`、`cache_saved`),可与 `usage_record` 的真实值逐轮对账。
+- Token 级用量记录，按日、按会话、按服务商聚合；提供时段热力图、成本估算、按当前计价表复算历史成本，以及 Key 健康度视图。
+- 请求预算三层校准：模型名匹配官方 BPE 词表逐 token 计数 → 取本会话最近 10 轮真实值与估算值的中位数作校准系数 → 与上一轮消息比较最长公共前缀，按服务商缓存命中率预估节省量。
+- 每条请求在 `session_events` 中留档，`payload` 含 `est_tokens` 与 `breakdown`，可与 `usage_record` 的真实值逐轮对账。
 
 ### 设置
 
-- 分组:模型(服务商 / 智能体管理 / 记忆管理)、能力(联网搜索 / 媒体能力)、界面(外观与首页 / 导航菜单)、扩展(MCP 工具)、数据(用量统计 / 存储位置 / 关于)。
-- 外观可调整主题、字号与首页提示语;导航菜单可拖拽排序,并可隐藏记忆库、知识库、附件入口。
-- 存储位置支持整体迁移数据目录,迁移时同步改写数据库中附件记录的绝对路径。
+- 分组：模型（服务商 / 智能体管理 / 记忆管理）、能力（联网搜索 / 媒体能力）、界面（外观与首页 / 导航菜单）、扩展（MCP 工具）、数据（用量统计 / 存储位置 / 关于）。
+- 外观可调整主题、字号与首页提示语；导航菜单可拖拽排序，并可隐藏记忆库、知识库、附件入口。
+- 存储位置支持整体迁移数据目录，迁移时同步改写数据库中附件记录的绝对路径。
 
 ---
 
@@ -201,22 +218,24 @@ myAgent 是一个基于 **Tauri 2 + Rust + React 19** 的桌面应用。它不�
 
 | 层 | 技术 |
 |---|---|
-| 桌面框架 | Tauri 2.12(Rust + 系统 WebView2) |
+| 桌面框架 | Tauri 2.12（Rust + 系统 WebView2） |
 | 前端 | React 19 / TypeScript 5.8 / Vite 6 / Zustand 5 / React Router 7 |
-| 后端 | Rust 2024,tokio 1,reqwest 0.13(rustls) |
-| 数据库 | SQLite(rusqlite 0.32 bundled),`PRAGMA user_version` 迁移 |
-| 密钥 | Windows DPAPI + AES-GCM 双路径(`provider/keychain.rs`) |
+| 后端 | Rust 2024，tokio 1，reqwest 0.13（rustls） |
+| 数据库 | SQLite（rusqlite 0.32 bundled），`PRAGMA user_version` 迁移，WAL + `synchronous=NORMAL` |
+| 密钥 | Windows DPAPI + AES-GCM 双路径（`provider/keychain.rs`） |
 | 文档解析 | pdf-extract / docx-rs / calamine / zip / rust_xlsxwriter |
-| MCP | rmcp 3(stdio + Streamable HTTP) |
-| Token 估算 | tiktoken 4(纯 Rust,内置多厂商 BPE) |
-| GUI 自动化 | windows 0.62(UI Automation / SendInput / 窗口枚举),仅 Windows 目标 |
-| 媒体 | 图片生成(OpenAI 兼容 HTTP)、演示文稿(ppt-rs)、OCR(Windows.Media.Ocr) |
+| MCP | rmcp 3（stdio + Streamable HTTP） |
+| Token 估算 | tiktoken 4（纯 Rust，内置多厂商 BPE） |
+| 终端 | xterm.js + 便携 PTY，shell 探测收敛在 `pty/shells.rs` |
+| GUI 自动化 | windows 0.62（UI Automation / SendInput / 窗口枚举），仅 Windows 目标 |
+| 媒体 | 图片生成（OpenAI 兼容 HTTP）、演示文稿（ppt-rs）、OCR（Windows.Media.Ocr） |
 
-架构要点:
+架构要点：
 
-- 附件解析、检索排序、流式转发、密钥链、工具调度、子代理运行器都在 Rust 侧完成,前端只负责渲染与交互。
-- 子代理运行器采用独立消息循环:`tokio::select!` 同时监听模型流、root cancel、parent cancel、deadline 四支路,任一触发立即返回终态 outcome;Worker 可选 worktree 隔离,失败自动回滚。
-- CSP 为白名单制,原始配置:
+- 附件解析、检索排序、流式转发、密钥链、工具调度、子代理运行器都在 Rust 侧完成，前端只负责渲染与交互。
+- 生产代码只在 `src/lib/ipc/` 内调用 `invoke`，由 `src/lib/ipc/boundary.test.ts` 守卫生效。
+- 子代理运行器采用独立消息循环：`tokio::select!` 同时监听模型流、root cancel、parent cancel、deadline 四支路，任一触发立即返回终态。
+- CSP 为白名单制，原始配置：
 
 ```text
 default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
@@ -225,17 +244,17 @@ connect-src 'self' ipc: http://ipc.localhost;
 object-src 'none'; base-uri 'none'; frame-ancestors 'none'
 ```
 
-- 窗口无系统装饰,标题栏由前端绘制;关闭主窗口隐藏到托盘,而非退出进程。
-- 工具调用日志按会话滚动保留最近 500 条;数据库升级前用 `VACUUM INTO` 生成快照,保留最近 2 份。
+- 窗口无系统装饰，标题栏由前端绘制；关闭主窗口隐藏到托盘，而非退出进程。
+- 工具调用日志按会话滚动保留最近 500 条；数据库升级前用 `VACUUM INTO` 生成快照，保留最近 2 份。
 
-单轮请求的处理顺序:
+单轮请求的处理顺序：
 
 1. 前端提交消息、附件元数据、会话预设与工具定义到 `chat_stream`。
-2. Rust 侧读取会话历史与 `memory.md`,按预设裁剪上下文,完成 token 估算并写入 `session_events`。
-3. 请求发往用户配置的服务商端点,SSE 增量回传,前端边接收边渲染。
-4. 模型返回工具调用时,由后端 `dispatcher` 做风险评估与审批判定,执行后把结果作为 tool 消息续接,循环至模型不再调用工具。
-5. 若模型调用 `delegate` / `spawn_agents`,独立 `SubagentContext` 接管:构建任务树、申请读/写并发槽、跑独立 LLM 消息循环、收集结构化 receipt,结果以 `maf-tool` 围栏的 JSON 形式注入主对话流,被前端时间线识别为平级子代理卡片。
-6. 回合结束后落库 `messages`、`usage_record`、`tool_call_log`,并同步任务清单与产物登记。
+2. Rust 侧读取会话历史与 `memory.md`，按预设裁剪上下文，完成 token 估算并写入 `session_events`。
+3. 请求发往用户配置的服务商端点，SSE 增量回传，前端边接收边渲染。
+4. 模型返回工具调用时，由后端 `dispatcher` 做风险评估与审批判定，执行后把结果作为 tool 消息续接。
+5. 若调用 `delegate` / `spawn_agents`，独立 `SubagentContext` 接管：构建任务树、申请读写并发槽、跑独立消息循环、收集 receipt，结果以 `maf-tool` 围栏 JSON 注入主对话流。
+6. 回合结束后落库 `messages`、`usage_record`、`tool_call_log`，并同步任务清单与产物登记。
 
 ---
 
@@ -243,76 +262,77 @@ object-src 'none'; base-uri 'none'; frame-ancestors 'none'
 
 | 维度 | 说明 |
 |---|---|
-| 数据位置 | 全部本地:SQLite + Markdown / JSON,数据目录可由用户指定并迁移 |
-| 出网范围 | 仅连接用户配置的模型端点、用户启用的联网搜索后端与 MCP 服务;无遥测 |
-| API Key | DPAPI(Windows)加密,辅以 AES-GCM 密钥链,不落明文;`secrets/` 目录权限收紧为当前系统用户可读 |
-| 文件操作 | 默认工作区沙箱;绝对路径显式放行;路径组件级边界比较 |
-| 工具执行 | 三档审批;高危 shell 在非完全信任档强制确认;全部调用写审计日志并脱敏密钥 |
-| 子代理 | 整树不限 token,但保留深度(≤4)、并发(≤256)、工具轮次(≤200)、deadline、读写闸门、worktree 隔离等硬护栏 |
-| 数据库升级 | 迁移前自动快照(保留最近 2 份),异常可手工回滚 |
+| 数据位置 | 全部本地：SQLite + Markdown / JSON，数据目录可由用户指定并迁移 |
+| 出网范围 | 仅连接用户配置的模型端点、用户启用的联网搜索后端与 MCP 服务；无遥测 |
+| API Key | DPAPI（Windows）加密，辅以 AES-GCM 密钥链，不落明文；`secrets/` 权限收紧为当前用户可读 |
+| 文件操作 | 默认工作区沙箱；绝对路径显式放行；路径组件级边界比较 |
+| 工具执行 | 三档审批；高危 shell 在非完全信任档强制确认；全部调用写审计日志并脱敏密钥 |
+| 附件 | 导入会话即复制到会话目录，物理隔离，配额独立计数 |
+| 子代理 | 整树不限 token，但保留深度（≤4）、并发（≤256）、工具轮次（≤200）、deadline、读写闸门、worktree 隔离 |
+| 数据库升级 | 迁移前自动快照（保留最近 2 份），异常可手工回滚 |
 | 导出 | 链接做协议白名单与转义校验 |
-| CSP | 严格白名单,禁止远程脚本与对象嵌入 |
-| 开源 | Apache-2.0,代码可审计 |
+| CSP | 严格白名单，禁止远程脚本与对象嵌入 |
+| 开源 | Apache-2.0，代码可审计 |
 
-「完全信任」档会解除绝大多数执行前确认,并解锁 GUI 自动化。该档只应在你同时信任所用模型与工具输出内容时开启。
+「完全信任」档会解除绝大多数执行前确认，并解锁 GUI 自动化。该档只应在你同时信任所用模型与工具输出内容时开启。
 
 ---
 
 ## 系统要求
 
-- Windows 10 / 11(64 位)
-- WebView2 运行时(Windows 11 自带;Windows 10 一般已预装,缺失时安装程序会引导)
+- Windows 10 / 11（64 位）
+- WebView2 运行时（Windows 11 自带；Windows 10 一般已预装，缺失时安装程序会引导）
 - 至少一个 OpenAI 兼容服务商的 API Key
-- 联网搜索若使用 Tavily / 博查 / 智谱等后端,需要各自的 Key;SearXNG 需要自建实例地址
+- 联网搜索若使用 Tavily / 博查 / 智谱等后端，需要各自的 Key；SearXNG 需要自建实例地址
 
 ---
 
 ## 开发与构建
 
-环境:
+环境：
 
 | 依赖 | 版本 |
 |---|---|
 | Node.js | 18+ |
-| pnpm | 11(`corepack enable`) |
+| pnpm | 11（`corepack enable`） |
 | Rust | 1.90+ |
 | 系统 | WebView2 + MSVC 生成工具 |
 
-脚本(`package.json`):
+脚本（`package.json`）：
 
 | 命令 | 作用 |
 |---|---|
-| `pnpm dev` | 仅启动 Vite(端口 1420) |
+| `pnpm dev` | 仅启动 Vite（端口 1420） |
 | `pnpm build` | `tsc -b` + `vite build` |
 | `pnpm preview` | 预览前端构建产物 |
-| `pnpm test` / `node node_modules/vitest/vitest.mjs run` | 运行全部前端单元测试与属性测试 |
-| `pnpm run test:coverage` | 覆盖率并校验阈值(低于基线即失败) |
-| `pnpm run lint` / `pnpm run lint:fix` | ESLint(类型感知 + hooks + a11y) |
-| `pnpm run format:check` / `pnpm run format` | Prettier,只检查本次改动的前端文件 |
+| `pnpm test` | 运行全部前端单元测试与属性测试 |
+| `pnpm run test:coverage` | 覆盖率并校验阈值（低于基线即失败） |
+| `pnpm run lint` / `pnpm run lint:fix` | ESLint（类型感知 + hooks + a11y） |
+| `pnpm run format:check` / `pnpm run format` | Prettier，只检查本次改动的前端文件 |
 | `pnpm run docs:lint` / `pnpm run docs:links` | 文档格式与坏链检查 |
 | `pnpm run check:version` | 校验 `package.json` / `Cargo.toml` / `tauri.conf.json` 版本一致 |
-| `pnpm run check:bundle` | 前端产物体积预算(需先 `pnpm build`) |
-| `pnpm run quality` | 一键质量巡检(`scripts/quality.ps1`) |
+| `pnpm run check:bundle` | 前端产物体积预算（需先 `pnpm build`） |
+| `pnpm run quality` | 一键质量巡检（`scripts/quality.ps1`） |
 | `pnpm audit` | `pnpm audit --audit-level=high` |
-| `pnpm tauri dev` | 开发模式(Vite 热更新 + Tauri 窗口 + Rust 增量重编译) |
-| `pnpm tauri build --no-bundle` | Release 前端构建、Rust release 编译,跳过安装包 |
-| `pnpm tauri build` | Release 前端构建、Rust release 编译、NSIS / MSI / AppImage 打包 |
+| `pnpm tauri dev` | 开发模式（Vite 热更新 + Tauri 窗口 + Rust 增量重编译） |
+| `pnpm tauri build --no-bundle` | Release 前端构建、Rust release 编译，跳过安装包 |
+| `pnpm tauri build` | Release 前端构建、Rust release 编译、NSIS / MSI 打包 |
 
-完整检查清单见[质量命令清单](docs/reference/quality-commands.md),改动后要跑哪些命令见[构建与验证](docs/how-to/build-and-verify.md)。
+完整检查清单见[质量命令清单](docs/reference/quality-commands.md)，改动后要跑哪些命令见[构建与验证](docs/how-to/build-and-verify.md)。
 
-打包产物位于 `src-tauri/target/release/bundle/`(NSIS 安装包、MSI、可执行文件等)。
+打包产物位于 `src-tauri/target/release/bundle/`（NSIS 安装包、MSI、可执行文件等）。
 
-测试:
+测试：
 
 ```bash
 cd src-tauri
-cargo test                 # Rust 单元与集成测试
-cargo fmt --all -- --check # 格式检查
+cargo test                                  # Rust 单元与集成测试
+cargo fmt --all -- --check                  # 格式检查
 cargo clippy --lib --all-targets -- -D warnings  # 静态检查
 cd ..
-node node_modules/typescript/bin/tsc -b   # 类型检查
-node node_modules/vitest/vitest.mjs run   # 全部前端单元测试与属性测试
-node node_modules/eslint/bin/eslint.js src  # 前端静态检查
+node node_modules/typescript/bin/tsc -b     # 类型检查
+node node_modules/vitest/vitest.mjs run     # 全部前端单元测试与属性测试
+node node_modules/eslint/bin/eslint.js src  # 前端静态检查（error 必须为 0）
 node node_modules/@tauri-apps/cli/tauri.js build --no-bundle  # Release 构建
 ```
 
@@ -320,12 +340,12 @@ node node_modules/@tauri-apps/cli/tauri.js build --no-bundle  # Release 构建
 
 ## 配置模型服务商
 
-1. 打开 **设置 → 模型服务商**,选择内置模板(OpenAI / DeepSeek / Kimi / 通义千问 / 智谱 GLM)或新增 OpenAI 兼容服务商。
-2. 填入 API Key,Key 立即经 DPAPI 加密写入本地密钥链。
+1. 打开 **设置 → 模型服务商**，选择内置模板（OpenAI / DeepSeek / Kimi / 通义千问 / 智谱 GLM）或新增 OpenAI 兼容服务商。
+2. 填入 API Key，Key 立即经 DPAPI 加密写入本地密钥链。
 3. 拉取模型列表并勾选启用。
-4. 同一服务商可配置多个 Key,按轮换与故障转移策略使用。
+4. 同一服务商可配置多个 Key，按轮换与故障转移策略使用。
 
-联网搜索在 **设置 → 联网搜索** 中配置,支持博查、智谱 BigModel、DeepSeek 搜索、SearXNG、Tavily 五种后端。
+联网搜索在 **设置 → 联网搜索** 中配置，支持博查、智谱 BigModel、DeepSeek 搜索、SearXNG、Tavily 五种后端。
 
 ---
 
@@ -336,28 +356,31 @@ myAgent/
 ├── index.html
 ├── package.json
 ├── vite.config.ts
-├── tutorials/                    # 应用内教程文本
-├── src/                          # 前端
-│   ├── components/               # 标题栏、侧栏、消息气泡、AssistantTimeline、子代理卡片、检查器、搜索面板
-│   ├── lib/                      # IPC 封装、assistantTimeline、toolTrace、导出、路径与格式工具
-│   ├── pages/                    # chat / memory / notes / attachments / settings
-│   ├── stores/                   # Zustand 状态(subagents / messages / providers / memory / ui)
-│   └── styles/                   # 按域拆分的 CSS
+├── docs/                          # 四象限文档（tutorials / how-to / reference / explanation）
+├── src/                           # 前端
+│   ├── app/                       # 路由与外壳
+│   ├── components/                # 标题栏、侧栏、时间线、子代理卡片、检查器、终端、预览
+│   ├── hooks/                     # 通用 hooks
+│   ├── lib/                       # IPC 唯一入口、时间/体积工具、导出、开发工作台运行器
+│   ├── pages/                     # chat / workspace / memory / notes / attachments / settings
+│   ├── stores/                    # Zustand 状态（会话 / 消息 / 子代理 / 服务商 / 记忆 / UI）
+│   └── styles/                    # 按域拆分的 CSS 与设计令牌
 └── src-tauri/
     ├── tauri.conf.json
     └── src/
-        ├── commands/             # IPC 命令(provider / mcp / memory / attachment / subagent / ...)
-        ├── db/                   # SQLite schema、迁移、查询
-        ├── provider/             # 服务商模板、Key 轮换、DPAPI、模型卡、计价
-        ├── mcp/                  # MCP 客户端、内置工具、审批与安全策略
-        ├── subagent/             # 子代理 manager / runner / scheduler / policy / worktree / journal / receipt
-        ├── agents/               # 内置智能体模板与存储
-        ├── memory/               # memory.md 读写、版本、监听
-        ├── websearch/            # 搜索引擎、抓取、正文提取
-        ├── retrieval.rs          # 3-gram 展开、覆盖率打分、RRF
-        ├── presets/              # 预留空壳(运行时预设已移除)
-        ├── gui/                  # UI Automation 工具
-        ├── doc/                  # 文档库切块与索引
+        ├── commands/              # IPC 命令（provider / mcp / memory / attachment / terminal / devserver / ...）
+        ├── db/                    # SQLite schema、迁移、查询
+        ├── provider/              # 服务商模板、Key 轮换、DPAPI、模型卡、计价
+        ├── mcp/                   # MCP 客户端、内置工具、审批与安全策略
+        ├── subagent/              # 子代理 manager / runner / scheduler / policy / worktree / receipt
+        ├── attachment_assets/     # 附件资产与引用分离
+        ├── agents/                # 内置智能体模板与存储
+        ├── pty/                   # 便携 PTY 与统一 shell 探测
+        ├── memory/                # memory.md 读写、版本、监听
+        ├── websearch/             # 搜索引擎、抓取、正文提取
+        ├── retrieval.rs           # 3-gram 展开、覆盖率打分、RRF
+        ├── gui/                   # UI Automation 工具
+        ├── doc/                   # 文档库切块与索引
         └── settings.rs
 ```
 
@@ -365,41 +388,40 @@ myAgent/
 
 ## 数据存储
 
-默认数据目录在应用数据文件夹内,可在设置中迁移:
+默认数据目录在应用数据文件夹内，可在设置中迁移：
 
 ```text
 data/
-├── metaagent.db                # 会话、消息、分支、用量、索引、产物
+├── metaagent.db                 # 会话、消息、分支、用量、索引、产物
 ├── settings.json
 ├── provider_templates.json
-├── mcp-approval.json           # 审批档与自动放行名单
-├── agents.json                 # 耦合模式下的自定义智能体
-├── presets.json                # 可选:覆盖内置预设
-├── secrets/                    # DPAPI / AES-GCM 加密的凭据
+├── mcp-approval.json            # 审批档与自动放行名单
+├── agents.json                  # 耦合模式下的自定义智能体
+├── secrets/                     # DPAPI / AES-GCM 加密的凭据
 ├── conversations/<id>/
 │   ├── memory.md
 │   └── memory.versions/
-├── notes/                      # 知识库 Markdown
-└── attachments/                # 会话附件
+├── notes/                       # 知识库 Markdown
+└── attachments/<session>/       # 会话级附件资产
 ```
 
-主要数据表:
+主要数据表：
 
 | 表 | 用途 |
 |---|---|
 | `sessions` / `messages` / `branches` | 会话、消息、分支树 |
 | `projects` / `tasks` / `todos` | 项目、任务、待办 |
 | `usage_record` | 每请求真实 token 与费用 |
-| `session_events` | 请求/工具/交付等事件留档 |
-| `tool_call_log` | 工具调用记录(按会话滚动 500 条) |
+| `session_events` | 请求 / 工具 / 交付等事件留档 |
+| `tool_call_log` | 工具调用记录（按会话滚动 500 条） |
 | `deliverables` | 交付产物登记 |
 | `memory_versions` | 记忆版本快照 |
 | `notes` | 知识库笔记 |
 | `doc_chunks` / `doc_chunks_fts` | 文档块与 FTS5 trigram 索引 |
 
-迁移全自动且幂等:磁盘 `user_version` 落后时按版本顺序补迁移,存量数据回填;索引表缺失或分词器过旧会重建。数据库升级前自动 VACUUM 快照(保留最近 2 份),异常可手工回滚。
+迁移全自动且幂等：磁盘 `user_version` 落后时按版本顺序补迁移，存量数据回填；索引表缺失或分词器过旧会重建。数据库升级前自动 `VACUUM INTO` 快照（保留最近 2 份），异常可手工回滚。
 
-记忆与笔记均为纯文本,可用任意编辑器修改。备份整个数据目录即可迁移全部数据。
+记忆与笔记均为纯文本，可用任意编辑器修改。备份整个数据目录即可迁移全部数据。
 
 ---
 
@@ -408,20 +430,21 @@ data/
 | 快捷键 | 作用 |
 |---|---|
 | `Ctrl + K` | 打开全局搜索面板 |
-| `Ctrl + S`(笔记页)| 保存笔记 |
+| `Ctrl + S`（笔记页） | 保存笔记 |
 | `Esc` | 关闭搜索面板 / 取消重命名 |
 
-鼠标操作:双击会话标题重命名;左键双击托盘图标打开小窗;左键单击托盘图标无动作;右键托盘图标弹出自定义菜单(显示主窗 / 小窗 / 退出)。
+鼠标操作：双击会话标题重命名；左键双击托盘图标打开小窗；左键单击托盘图标无动作；右键托盘图标弹出自定义菜单（显示主窗 / 小窗 / 退出）。
 
 ---
 
 ## 已知限制
 
-- 仅提供 Windows 构建;GUI 自动化依赖 Windows UI Automation。
-- 附件解析不做 OCR:扫描件 PDF(纯图片)只能提取内嵌文本层;需要读取图片文字时,把图片单独拖入会话后用 `ocr_extract` 识别,识别语言取决于系统已安装的 OCR 语言包。
-- 会话导出 PDF 依赖系统 WebView2 打印,分页与字体由系统渲染决定,不同机器可能略有差异。
-- 用量成本估算基于内置计价表,自定义端点需手动维护单价,否则按 0 成本统计。
-- 工具调用日志按会话保留 500 条,超出后最早的记录被覆盖。
+- 仅提供 Windows 构建；GUI 自动化依赖 Windows UI Automation。
+- 附件解析不做 OCR：扫描件 PDF（纯图片）只能提取内嵌文本层；需要读取图片文字时，把图片单独拖入会话后用 `ocr_extract` 识别。
+- 会话导出 PDF 依赖系统 WebView2 打印，分页与字体由系统渲染决定，不同机器可能略有差异。
+- 用量成本估算基于内置计价表，自定义端点需手动维护单价，否则按 0 成本统计。
+- 工具调用日志按会话保留 500 条，超出后最早的记录被覆盖。
+- 检查器「性能」页需要真实使用积累样本，新装环境下会显示「无样本」，不计为未通过。
 
 ---
 
@@ -432,11 +455,13 @@ data/
 | 组件 | 许可证 | 用途或引用范围 |
 |---|---|---|
 | [Tauri](https://github.com/tauri-apps/tauri) / @tauri-apps/api | Apache-2.0 OR MIT | 桌面窗口、系统能力与前后端 IPC |
-| [React](https://github.com/facebook/react)、React DOM、[React Router](https://github.com/remix-run/react-router)、[Zustand](https://github.com/pmndrs/zustand)、[Virtua](https://github.com/inokawa/virtua) | MIT | 界面、路由、状态与长列表渲染 |
+| [React](https://github.com/facebook/react)、React DOM、[React Router](https://github.com/remix-run/react-router)、[Zustand](https://github.com/pmndrs/zustand)、[Virtua](https://github.com/inokawa/virtua)、[dnd-kit](https://github.com/clauderic/dnd-kit) | MIT | 界面、路由、状态、长列表与拖拽排序 |
 | [TypeScript](https://github.com/microsoft/TypeScript) | Apache-2.0 | 前端类型系统 |
 | [Vite](https://github.com/vitejs/vite) | MIT | 前端开发服务器与构建 |
 | [ECharts](https://github.com/apache/echarts) | Apache-2.0 | 图表渲染 |
-| [react-markdown](https://github.com/remarkjs/react-markdown)、remark-gfm、remark-math、rehype-katex、[KaTeX](https://github.com/KaTeX/KaTeX)、[Mermaid](https://github.com/mermaid-js/mermaid)、[PptxGenJS](https://github.com/gitbrent/PptxGenJS) | MIT | Markdown、公式、图表与演示文稿处理 |
+| [xterm.js](https://github.com/xtermjs/xterm.js) | MIT | 内置终端渲染 |
+| [react-markdown](https://github.com/remarkjs/react-markdown)、remark-gfm、remark-math、rehype-katex、[KaTeX](https://github.com/KaTeX/KaTeX)、[Mermaid](https://github.com/mermaid-js/mermaid) | MIT | Markdown、公式与图表渲染 |
+| [pdfjs-dist](https://github.com/mozilla/pdf.js) | Apache-2.0 | PDF 预览渲染 |
 | [highlight.js](https://github.com/highlightjs/highlight.js) | BSD-3-Clause | 代码高亮 |
 | [SQLite](https://sqlite.org/) / [rusqlite](https://github.com/rusqlite/rusqlite) | Public Domain / MIT | 本地数据库 |
 | [tokio](https://github.com/tokio-rs/tokio) | MIT | Rust 异步运行时 |
@@ -457,4 +482,4 @@ data/
 
 Copyright 2026 梧桐吾桐及其团队
 
-本项目基于 [Apache License 2.0](LICENSE) 开源,衍生与引用关系见 [NOTICE](NOTICE)。
+本项目基于 [Apache License 2.0](LICENSE) 开源，衍生与引用关系见 [NOTICE](NOTICE)。

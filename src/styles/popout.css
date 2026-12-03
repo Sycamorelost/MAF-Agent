@@ -45,14 +45,14 @@
   border-radius: 3px;
   background: transparent;
   color: #000;
-  font-size: 12px;       /* 比之前 11px 放大 10% */
+  font-size: var(--font-caption);       /* 比之前 11px 放大 10% */
   font-weight: 600;
   cursor: pointer;
   display: flex;
   align-items: center;
   gap: 4px;
   -webkit-app-region: no-drag;
-  transition: background .12s, color .12s;
+  transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
 }
 .popout-dropdown-trigger:hover { background: var(--bg-hover); color: var(--text-1); }
 .popout-dropdown-trigger:active { background: var(--bg-hover); }
@@ -71,7 +71,7 @@
 }
 .popout-dropdown-arrow {
   flex: 0 0 auto;
-  font-size: 9px;
+  font-size: var(--font-mini);
   color: var(--text-3);
   line-height: 1;
 }
@@ -115,7 +115,7 @@
   border-radius: 4px;
   background: transparent;
   color: var(--text-1);
-  font-size: 12px;
+  font-size: var(--font-caption);
   line-height: 18px;
   height: auto;
   min-height: 24px;
@@ -123,7 +123,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: background .1s;
+  transition: background var(--motion-fast) var(--ease-out);
 }
 .popout-dropdown-row:hover { background: var(--bg-hover); }
 .popout-dropdown-row--active {
@@ -143,7 +143,7 @@
 .popout-dropdown-empty {
   padding: 8px;
   text-align: center;
-  font-size: 10px;
+  font-size: var(--font-mini);
   color: var(--text-4);
 }
 
@@ -158,9 +158,9 @@
   width: 22px; height: 20px;
   border: 1px solid transparent; background: transparent;
   color: var(--text-3);
-  font-size: 12px; line-height: 1; border-radius: 4px;
+  font-size: var(--font-caption); line-height: 1; border-radius: 4px;
   cursor: pointer;
-  transition: background .15s, color .15s, border-color .15s;
+  transition: background var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out);
 }
 .popout-pop:hover {
   background: var(--bg-hover);
@@ -179,6 +179,11 @@
   background: var(--text-1); cursor: pointer;
   border: none;
 }
+/* 原生 range 去掉了默认外观,键盘聚焦时补可见焦点环 */
+.popout-opacity:focus-visible {
+  outline: 2px solid var(--brand-line);
+  outline-offset: 2px;
+}
 .popout-x {
   -webkit-app-region: no-drag;
   width: 24px;
@@ -186,11 +191,11 @@
   border: none;
   background: transparent;
   color: var(--text-2);
-  font-size: 16px;
+  font-size: calc(16px * var(--ui-scale));
   line-height: 1;
   border-radius: 4px;
   cursor: pointer;
-  transition: background .15s, color .15s;
+  transition: background var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
 }
 .popout-x:hover {
   background: var(--bg-hover);
@@ -201,6 +206,9 @@
 .popout-root .titlebar { display: none !important; }
 .popout-root .sidebar  { display: none !important; }
 .popout-root .inspector{ display: none !important; }
+/* 小窗消息仍可选中并用 Ctrl+C 复制;根容器的 user-select:none 只用于窗口 chrome。 */
+.popout-root .chat-scroll { user-select: text; }
+
 /* ChatPage 主容器填满 popout-root */
 .popout-root .window,
 .popout-root .body,

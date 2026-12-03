@@ -30,6 +30,12 @@ pub struct UsageRecord {
     pub reasoning_tokens: Option<u32>,
     /// 缓存命中输入 token(V17;厂商未返回为 None = 未知)
     pub cached_tokens: Option<u32>,
+    /// 缓存写入 token(V46;Anthropic 的 cache_creation_input_tokens,OpenAI 无此概念)
+    pub cache_write_tokens: Option<u32>,
+    /// 未命中输入 token(V46;由解析层按语义算出,聚合只求和)
+    pub uncached_input_tokens: Option<u32>,
+    /// 缓存口径:openai_inclusive / anthropic_exclusive / unknown / legacy(V46)
+    pub cache_mode: Option<String>,
     pub first_token_ms: Option<i64>,
     pub total_ms: Option<i64>,
     /// 会话绑定的 Agent 模板 id(按助手归因;未绑定为 None)
@@ -55,9 +61,10 @@ pub fn insert_on(conn: &Connection, rec: &UsageRecord) -> rusqlite::Result<()> {
             request_id, session_id, provider_id, provider_name, model_id,
             slot_id, slot_label, key_masked, status, error_kind,
             input_tokens, output_tokens, total_tokens, reasoning_tokens,
-            cached_tokens, first_token_ms, total_ms, created_at,
+            cached_tokens, cache_write_tokens, uncached_input_tokens, cache_mode,
+            first_token_ms, total_ms, created_at,
             agent_id, agent_name, cost_nano, pricing_snapshot, cost_source
-         ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23)",
+         ) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26)",
         params![
             rec.request_id,
             rec.session_id,
@@ -74,6 +81,9 @@ pub fn insert_on(conn: &Connection, rec: &UsageRecord) -> rusqlite::Result<()> {
             rec.total_tokens.map(|v| v as i64),
             rec.reasoning_tokens.map(|v| v as i64),
             rec.cached_tokens.map(|v| v as i64),
+            rec.cache_write_tokens.map(|v| v as i64),
+            rec.uncached_input_tokens.map(|v| v as i64),
+            rec.cache_mode,
             rec.first_token_ms,
             rec.total_ms,
             now_secs(),

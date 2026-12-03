@@ -10,36 +10,18 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-type MermaidMod = {
-  initialize: (config: Record<string, unknown>) => void;
-  run: (options?: { nodes?: Element[] }) => Promise<void>;
-};
-
-let mermaidPromise: Promise<MermaidMod> | null = null;
-
-function getMermaid(): Promise<MermaidMod> {
-  if (!mermaidPromise) {
-    mermaidPromise = import('mermaid').then((raw) => {
-      // mermaid v12 是 export default,动态 import 返回 ESM namespace,需 .default 取实例
-      const mod = (raw as any).default ?? raw;
-      mod.initialize({
-        securityLevel: 'strict',
-        startOnLoad: false,
-        theme: 'default',
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-      });
-      return mod as MermaidMod;
-    });
-  }
-  return mermaidPromise;
-}
+import { useInView } from '../lib/useInView';
+import { getMermaid } from '../lib/mermaidSvg';
 
 export default function MermaidBlock({ code }: { code: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  // 懒加载:mermaid 体积大,滚动到视口附近才真的 import 并绘制(不涉及动画参数)
+  const { ref: viewRef, inView } = useInView<HTMLDivElement>();
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
   useEffect(() => {
+    if (!inView) return;
     let cancelled = false;
     setErr(null);
     setDone(false);
@@ -88,10 +70,10 @@ export default function MermaidBlock({ code }: { code: string }) {
     return () => {
       cancelled = true;
     };
-  }, [code]);
+  }, [code, inView]);
 
   return (
-    <div className="mermaid-block">
+    <div className="mermaid-block" ref={viewRef}>
       <div ref={hostRef} className="mermaid-svg" />
       {!done && !err && <div className="mermaid-loading">正在渲染图表…</div>}
       {err && <div className="mermaid-error">{err}</div>}

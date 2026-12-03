@@ -14,6 +14,7 @@ use std::sync::LazyLock;
 
 use crate::provider::{ToolDef, ToolFunctionDef};
 
+mod docx_fields;
 mod media;
 mod meta;
 mod orchestration;
@@ -76,6 +77,33 @@ pub(super) fn tool(name: &str, desc: &str, params: serde_json::Value) -> ToolDef
 #[cfg(test)]
 mod tests {
     /// 内置工具定义与 dispatcher 的 builtin 判定必须同名,否则模型调不到。
+    #[test]
+    fn docx_tools_share_official_strict_schema() {
+        for def in super::write_tool_defs()
+            .into_iter()
+            .filter(|d| matches!(d.function.name.as_str(), "doc_generate" | "fs_export_docx"))
+        {
+            let params = def.function.parameters.expect("DOCX 工具必须有参数");
+            assert!(params.pointer("/properties/official_strict").is_some());
+            assert!(params.pointer("/properties/bibtex").is_some());
+            assert!(params.pointer("/properties/dois").is_some());
+            for field in [
+                "copy_number",
+                "recipient",
+                "attachments",
+                "cc",
+                "print_date",
+            ] {
+                let path = format!("/properties/meta/properties/{field}");
+                assert!(
+                    params.pointer(&path).is_some(),
+                    "{} 缺少 {field}",
+                    def.function.name
+                );
+            }
+        }
+    }
+
     #[test]
     fn builtin_tool_names_match_dispatcher_whitelist() {
         let tools = super::builtin_tool_defs();

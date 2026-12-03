@@ -2,36 +2,9 @@
 
 use std::path::PathBuf;
 
-use serde::Serialize;
-
 use crate::attachment::{self, AttachmentKind};
 
-/// 附件元数据(存 messages.attachments JSON 数组的元素)。
-#[derive(Debug, Clone, Serialize, serde::Deserialize)]
-pub struct AttachmentMeta {
-    /// 原始文件名
-    pub name: String,
-    /// 落盘绝对路径
-    pub path: String,
-    /// 类别:docx / xlsx / pdf / text / image / other
-    pub kind: String,
-    /// 字节数
-    pub size: u64,
-    /// 文本类附件的提取文本(已截断);图片/其他为 None
-    pub extracted_text: Option<String>,
-    /// 文档指纹(落盘路径 sha256 前 12 位),doc_search / doc_read 定位用(R3 C1)
-    #[serde(default)]
-    pub doc_id: Option<String>,
-    /// 驻留块数(缺省 = 未驻留,前端回退为全文注入)
-    #[serde(default)]
-    pub chunk_count: Option<usize>,
-    /// 200 字摘要(「文档卡」注入用)
-    #[serde(default)]
-    pub summary: Option<String>,
-    /// 提取失败 / 无文本的原因(F7 失败显性化,前端标 [警告] 提示)
-    #[serde(default)]
-    pub extract_note: Option<String>,
-}
+pub use crate::attachment::{AttachmentMeta, sanitize_name};
 
 /// 提取正文 → 分块驻留(会话级)→ 返回消息层数据。
 /// 返回 (消息用正文摘录, 失败原因, 块数, 摘要, doc_id)。图片/其他格式不提取文本。
@@ -96,12 +69,8 @@ pub(crate) fn extract_and_index(
 pub(crate) const MAX_ATTACHMENT_BYTES: u64 = 20 * 1024 * 1024;
 
 /// 附件根目录:`<data_dir>/attachments`
-fn attachments_root() -> PathBuf {
+pub(crate) fn attachments_root() -> PathBuf {
     crate::paths::data_dir().join("attachments")
-}
-
-pub(super) fn attachments_dir(session_id: &str) -> PathBuf {
-    attachments_root().join(session_id)
 }
 
 /// 校验路径必须位于 attachments 目录内(防越权读盘,OWASP Path Traversal / CWE-22)。
@@ -126,27 +95,5 @@ pub(crate) fn ensure_in_attachments_dir(p: &std::path::Path) -> Result<(), Strin
                 _ => Err("路径无效".into()),
             }
         }
-    }
-}
-
-/// 文件名安全化:只保留字母数字/点/下划线/中横线与 CJK,其余替换为下划线,最长 60 字符。
-/// 额外把 ".." 序列替换为 "__",防御纵深(虽然有 ts 前缀,但避免任何穿越歧义)。
-pub(crate) fn sanitize_name(name: &str) -> String {
-    let cleaned: String = name
-        .chars()
-        .map(|c| {
-            if c.is_alphanumeric() || matches!(c, '.' | '_' | '-') {
-                c
-            } else {
-                '_'
-            }
-        })
-        .take(60)
-        .collect();
-    let cleaned = cleaned.replace("..", "__");
-    if cleaned.is_empty() {
-        "file".into()
-    } else {
-        cleaned
     }
 }

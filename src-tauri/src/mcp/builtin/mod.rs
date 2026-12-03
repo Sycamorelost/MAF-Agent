@@ -1,7 +1,7 @@
-//! 内置工具路由:能力作用域映射、白名单判定与执行。
+//! 内置工具路由:白名单判定与执行。
 //!
-//! 审批仍由 dispatcher 负责,本模块只做「是不是内置工具 / 要不要审批 / 作用域是什么 /
-//! 怎么执行」。执行按职责拆到子模块:
+//! 审批仍由 dispatcher 负责,本模块只做「是不是内置工具 / 要不要审批 / 怎么执行」。
+//! 执行按职责拆到子模块:
 //!   - `shell`:shell_exec(复用 `mcp::shell` 内核)
 //!   - `fs_tools`:文件 / 导出 / 备份 / 提取 / zip
 //!   - `docs`:任务清单与会话文档
@@ -13,8 +13,6 @@
 
 use serde_json::Value;
 
-use super::approval::ApprovalRisk;
-use super::capability::Scope;
 use crate::mcp::shell::ExecCtl;
 
 mod code_tools;
@@ -32,28 +30,6 @@ mod roundtrip_tests;
 mod shell;
 mod sys_web;
 mod test_run;
-
-/// 工具 → 能力作用域的映射。外部 MCP 工具按风险粗分:只读走 Net,其余走 Exec。
-///
-/// 内置工具的作用域从 schema 定义的「只读/写入」分组派生(见
-/// `mcp::tool_spec`),仅 `shell_exec`(执行)、`delegate` / `web_fetch`
-/// (网络)与 `ui_*`(GUI 自动化)单独标注,避免名单重复维护。
-pub(crate) fn capability_scope(server: &str, tool: &str, risk: ApprovalRisk) -> Scope {
-    if server == "builtin" {
-        return match tool {
-            "shell_exec" | "test_run" | "spawn_agents" => Scope::Exec,
-            "delegate" | "web_fetch" => Scope::Net,
-            t if t.starts_with("ui_") => Scope::Ui,
-            t if crate::mcp::tool_spec::WRITE_TOOL_NAMES.contains(t) => Scope::FsWrite,
-            _ => Scope::FsRead,
-        };
-    }
-    if risk == ApprovalRisk::Low {
-        Scope::Net
-    } else {
-        Scope::Exec
-    }
-}
 
 /// 内置工具白名单。工具名从 schema 定义单源派生(见 `ALL_BUILTIN_TOOL_NAMES`),
 /// GUI 工具由 `gui::tools` 单独注册。
@@ -169,7 +145,12 @@ pub(crate) async fn execute_builtin_with(
     // 文件与会话文档是同步 IO；移入阻塞线程池后，同轮只读批次才能真正并行。
     if fs_tools::handles(name) {
         let tool = name.to_string();
-        let a = args.clone();
+        let mut a = args.clone();
+        if name == "fs_export_docx"
+            && let Err(e) = crate::fs::docgen::academic::expand_doi_args(&mut a).await
+        {
+            return (e, false);
+        }
         let sid = session_id.map(|s| s.to_string());
         return match tokio::task::spawn_blocking(move || fs_tools::exec(&tool, &a, sid.as_deref()))
             .await

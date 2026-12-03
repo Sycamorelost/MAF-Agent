@@ -8,61 +8,8 @@
 
 use std::path::Path;
 
-/// 附件类别(按扩展名分类)。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum AttachmentKind {
-    Docx,
-    Xlsx,
-    Pdf,
-    /// PPTX 演示文稿
-    Pptx,
-    /// EPUB 电子书
-    Epub,
-    /// HTML / HTM 网页
-    Html,
-    /// 纯文本 / Markdown / CSV / TSV / 配置等按文本读取的格式
-    Text,
-    Image,
-    Other,
-}
-
-impl AttachmentKind {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::Docx => "docx",
-            Self::Xlsx => "xlsx",
-            Self::Pdf => "pdf",
-            Self::Pptx => "pptx",
-            Self::Epub => "epub",
-            Self::Html => "html",
-            Self::Text => "text",
-            Self::Image => "image",
-            Self::Other => "other",
-        }
-    }
-}
-
-/// 按文件扩展名分类(大小写不敏感)。
-pub fn classify(file_name: &str) -> AttachmentKind {
-    let ext = file_name
-        .rsplit('.')
-        .next()
-        .map(|s| s.to_ascii_lowercase())
-        .unwrap_or_default();
-    match ext.as_str() {
-        "docx" => AttachmentKind::Docx,
-        "xlsx" | "xlsm" | "xls" | "xla" | "xlsb" | "ods" => AttachmentKind::Xlsx,
-        "pdf" => AttachmentKind::Pdf,
-        "pptx" => AttachmentKind::Pptx,
-        "epub" => AttachmentKind::Epub,
-        "html" | "htm" => AttachmentKind::Html,
-        "txt" | "md" | "markdown" | "text" | "log" | "csv" | "tsv" | "json" | "yaml" | "yml"
-        | "toml" | "ini" | "conf" => AttachmentKind::Text,
-        "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" => AttachmentKind::Image,
-        _ => AttachmentKind::Other,
-    }
-}
+mod meta;
+pub use meta::{AttachmentKind, AttachmentMeta, classify, sanitize_name};
 
 /// 单附件提取纯文本的字符预算(H-3,防解压炸弹/恶意文档导致 OOM):
 /// 200 万字符(中文约 600 万字节)。docx/xlsx 在拼接过程中按字节闸提前停止,

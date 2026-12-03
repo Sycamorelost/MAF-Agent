@@ -24,7 +24,12 @@ interface AnchorRect {
   top: number;
   bottom: number;
   left: number;
+  /** 右对齐时用于贴齐锚点右边缘;缺省时退化为左对齐 */
+  right?: number;
 }
+
+/** 浮层左边缘的贴齐方式:left = 贴锚点左边(默认),right = 贴锚点右边 */
+export type MenuAlign = 'left' | 'right';
 
 interface Viewport {
   width: number;
@@ -46,6 +51,7 @@ const FLOOR = 96; // 极小窗口下的兜底高度,保证内容可见
 /**
  * 计算浮层固定定位坐标(纯函数,便于单测)。
  * - 左右钳制在窗口内,留 MARGIN 边距;
+ * - align=right 时先让浮层右边缘贴齐锚点右边缘,再对 left 做钳制(右侧溢出时自动收回窗口内);
  * - 上方可用空间够 minHeight(或优于下方)时向上展开,否则向下翻转;
  * - maxHeight 取可用空间与上限的较小值,允许内部滚动。
  */
@@ -53,11 +59,16 @@ export function computeMenuPos(
   anchor: AnchorRect,
   viewport: Viewport,
   menu: MenuMetrics,
+  align: MenuAlign = 'left',
 ): MenuPos {
   const menuW = Math.max(0, Math.min(menu.width, viewport.width - MARGIN * 2));
+  const wantLeft =
+    align === 'right' && anchor.right !== undefined
+      ? anchor.right - menuW
+      : anchor.left;
   const left = Math.max(
     MARGIN,
-    Math.min(anchor.left, viewport.width - menuW - MARGIN),
+    Math.min(wantLeft, viewport.width - menuW - MARGIN),
   );
   const above = anchor.top - GAP - MARGIN;
   const below = viewport.height - anchor.bottom - GAP - MARGIN;
@@ -75,6 +86,8 @@ interface Options {
   maxHeight?: number;
   /** 菜单首帧尚未完成测量时的宽度兜底 */
   fallbackWidth?: number;
+  /** 水平贴齐方式,默认左对齐 */
+  align?: MenuAlign;
 }
 
 /**
@@ -111,6 +124,7 @@ export function usePinMenu(
           minHeight: optRef.current.minHeight ?? 120,
           maxHeight: optRef.current.maxHeight,
         },
+        optRef.current.align ?? 'left',
       ),
     );
   }, [anchorRef, menuRef]);

@@ -45,7 +45,8 @@ export function useChatSessionEffects({
   useEffect(() => {
     if (!sessionId) return;
     void load(sessionId);
-    void loadMemory(sessionId);
+    // memory.md 可能不存在(历史会话/被手工清理):读取失败不应变成未处理的 Promise 拒绝
+    void loadMemory(sessionId).catch(() => {});
     // 产物只在进入会话时强制拉取一次;分支切换的刷新由下一个 effect 负责
     void loadDeliverables(sessionId, true);
     // 离开会话时:空对话默认不保留(后端按真实消息数判断,流式中/已有内容的会话不受影响)

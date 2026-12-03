@@ -49,6 +49,8 @@ fn fake_meta(name: &str, path: &str, kind: &str) -> AttachmentMeta {
         chunk_count: None,
         summary: None,
         extract_note: None,
+        asset_id: None,
+        reference_id: None,
     }
 }
 
@@ -85,9 +87,10 @@ fn list_all_expands_json_and_joins_title() {
         "s2",
         Some(&meta_json(&[fake_meta("c.pdf", r"D:\att\s2\c.pdf", "pdf")])),
     );
+    crate::attachment_assets::migrate_legacy_from(&conn, std::path::Path::new(r"D:\att")).unwrap();
 
     let all = list_all_on(&conn).unwrap();
-    assert_eq!(all.len(), 3, "两条消息共 3 个附件, got: {}", all.len());
+    assert_eq!(all.len(), 3, "三条不同内容资产, got: {}", all.len());
     // 按消息 id 倒序:最新的 m3 在最前
     assert_eq!(all[0].message_id, m3);
     assert_eq!(all[0].session_title, "翻译记录");

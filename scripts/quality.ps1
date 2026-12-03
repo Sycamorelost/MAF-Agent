@@ -1,4 +1,4 @@
-#requires -Version 5.1
+﻿#requires -Version 5.1
 <#
   质量巡检：一条命令跑完全部本地门，并汇总关键指标。
 

@@ -5,9 +5,10 @@
 
 .composer.composer-docked {
   width: 100%;
-  max-width: min(100%, var(--chat-max-w));
+  /* 外侧预留与消息区相同的左右留白;内侧输入卡仍与正文严格等宽。 */
+  max-width: min(100%, calc(var(--chat-max-w) + var(--pad-x) + var(--pad-x)));
   margin: 0 auto;
-  padding: var(--space-2) 0 var(--space-3);
+  padding: var(--space-2) var(--pad-x) var(--space-3);
   background: transparent;
   flex-shrink: 0;
   z-index: var(--z-base);
@@ -21,7 +22,7 @@
   background: var(--bg-surface);
   box-shadow: var(--shadow-composer);
 }
-.composer-docked textarea { min-height: 44px; padding-top: var(--space-2); }
+.composer-docked textarea { min-height: calc(44px * var(--ui-scale)); padding-top: var(--space-2); }
 /* 聚焦只把线色转为品牌线,不再叠加 2px 光环(避免双重描边) */
 .composer-docked .composer-box:focus-within {
   background: var(--bg-surface);
@@ -126,7 +127,7 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   cursor: pointer;
-  transition: .15s;
+  transition: var(--transition-ui);
   white-space: nowrap;
   min-width: 0; max-width: calc(220px * var(--ui-scale));
 }
@@ -231,7 +232,7 @@
   border: none;
   border-radius: 50%;
   cursor: pointer;
-  transition: .15s;
+  transition: var(--transition-ui);
 }
 .composer .send svg { display: block; width: 18px; height: 18px; }
 .composer .send:hover { background: var(--ink-hover); }
@@ -243,15 +244,15 @@
   width: var(--ctl-h);
   height: var(--ctl-h);
   padding: 0;
-  background: #e5484d;
+  background: var(--btn-danger-bg);
   color: #fff;
   border: none;
   border-radius: 50%;
   cursor: pointer;
-  transition: .15s;
+  transition: var(--transition-ui);
 }
 .composer .stop-btn svg { display: block; width: 14px; height: 14px; }
-.composer .stop-btn:hover { background: #d13c41; }
+.composer .stop-btn:hover { background: var(--btn-danger-bg-hover); }
 
 /* 输入条控件统一度量:附件圆钮 / 联网 / 思考 / 权限 / 模型选择器
    28px 固定高 + line-height:1 + nowrap + 不压缩;超长名称在文字 span 内省略。
@@ -287,7 +288,7 @@
   border: none;
   border-radius: 50%;
   cursor: pointer;
-  transition: .15s;
+  transition: var(--transition-ui);
 }
 .tool-plus:hover { background: var(--bg-hover); color: var(--text-1); }
 .tool-plus:disabled { opacity: .5; cursor: not-allowed; }
@@ -302,7 +303,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-s);
   cursor: pointer;
-  transition: .15s;
+  transition: var(--transition-ui);
 }
 .composer-model:hover { border-color: var(--border-strong); color: var(--text-1); }
 .composer-model:disabled { opacity: .5; cursor: not-allowed; }

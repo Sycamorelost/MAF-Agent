@@ -1,0 +1,176 @@
+/* 开发工作台新增卡片(项目画像 / 验证 / 设计契约)
+   统一沿用 _tokens 的字号、间距与圆角,保证缩放(setRoot font-size)时同步放大。 */
+
+.dwb-card {
+  border: none;
+  border-radius: var(--radius-m);
+  background: var(--bg-surface);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+}
+
+.dwb-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.dwb-card-head .sp { flex: 1; }
+
+.dwb-card-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--font-caption);
+  font-weight: 600;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+
+.dwb-card-sub {
+  font-size: var(--font-mini);
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.dwb-muted { font-size: var(--font-mini); color: var(--text-3); line-height: 1.6; overflow-wrap: anywhere; }
+.dwb-err { font-size: var(--font-mini); color: var(--err); overflow-wrap: anywhere; }
+.dwb-ok { color: var(--ok); }
+.dwb-warn { color: var(--warn); }
+
+/* 运行页:开发服务器 + 验证卡纵向堆叠,整列滚动。
+   外层复用终端页签的无内边距容器(终端需要满幅),这里补回与其它页签一致的内边距,
+   否则运行页文字会贴到检查器面板左右边缘。 */
+.dwb-stack {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  overflow: auto;
+}
+.dwb-stack .devserver-panel { height: auto; flex: 0 0 auto; overflow: visible; padding: 0; }
+.dwb-stack > .dwb-card { flex: none; }
+
+.dwb-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); min-width: 0; }
+
+.dwb-chip {
+  font-size: var(--font-mini);
+  padding: 1px var(--space-1);
+  border-radius: var(--radius-s);
+  background: var(--bg-hover);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.dwb-chip.mono { font-family: var(--font-mono); }
+.dwb-chip.ok { background: var(--ok-soft); color: var(--ok); }
+.dwb-chip.bad { background: var(--err-soft); color: var(--err); }
+.dwb-chip.warn { background: var(--warn-soft); color: var(--warn); }
+
+.dwb-app {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--bg-hover) 55%, transparent);
+  min-width: 0;
+}
+
+.dwb-app-head { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+
+.dwb-app-name {
+  font-size: var(--font-micro);
+  font-weight: 600;
+  color: var(--text-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.dwb-app-dir {
+  flex: none;
+  font-size: var(--font-mini);
+  font-family: var(--font-mono);
+  color: var(--text-4);
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dwb-app-meta { font-size: var(--font-mini); color: var(--text-3); overflow-wrap: anywhere; }
+
+.dwb-missing { font-size: var(--font-mini); color: var(--warn); line-height: 1.6; overflow-wrap: anywhere; }
+
+/* ---------- 验证卡 ---------- */
+
+.dwb-verify-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+
+.dwb-verify-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-micro);
+  color: var(--text-2);
+  min-width: 0;
+}
+
+.dwb-verify-step .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dwb-verify-step .st { flex: none; font-size: var(--font-mini); }
+.dwb-verify-step .st.passed { color: var(--ok); }
+.dwb-verify-step .st.failed { color: var(--err); }
+.dwb-verify-step .st.not_run { color: var(--text-4); }
+.dwb-verify-step .st.partial { color: var(--warn); }
+.dwb-verify-step .st.skipped { color: var(--text-4); }
+
+.dwb-verify-out {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--bg-side);
+  font-family: var(--font-mono);
+  font-size: var(--font-mini);
+  max-height: calc(120px * var(--ui-scale));
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+}
+
+/* ---------- 设计契约卡 ---------- */
+
+.dwb-contract-section { display: flex; flex-direction: column; gap: 2px; }
+.dwb-contract-label { font-size: var(--font-mini); color: var(--text-4); }
+.dwb-contract-body { font-size: var(--font-micro); color: var(--text-2); line-height: 1.6; overflow-wrap: anywhere; }
+
+/* ---------- 变更集卡 ---------- */
+
+.dwb-cs-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+
+.dwb-cs-file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-mini);
+  min-width: 0;
+}
+
+.dwb-cs-file .p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); }
+.dwb-cs-file .s { flex: none; }
+.dwb-cs-file .s.conflict { color: var(--err); }
+.dwb-cs-file .s.changed { color: var(--warn); }
+.dwb-cs-file .s.same { color: var(--text-4); }

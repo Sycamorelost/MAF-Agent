@@ -11,6 +11,7 @@ import type {
 import type { QuoteRef } from '../../lib/quote';
 import type { SkippedFile } from '../../lib/attachmentDrop';
 import { DEFAULT_THINKING_LEVEL, type ThinkingSelection } from '../../stores/thinking';
+import { mergeAttachmentDraft } from '../../lib/attachmentDraft';
 
 interface ChatComposerAreaProps {
   sessionId: string;
@@ -79,7 +80,7 @@ export function ChatComposerArea({
 
   /** 附件中心导入完成:追加待发区;图片补读 data URL 供视觉模型使用 */
   const handleCenterImported = useCallback(async (metas: AttachmentMeta[]) => {
-    setPendingAttachments((prev) => [...prev, ...metas]);
+    setPendingAttachments((prev) => mergeAttachmentDraft(prev, metas));
     const imgs: Record<string, string> = {};
     for (const m of metas) {
       if (m.kind !== 'image') continue;
@@ -131,6 +132,7 @@ export function ChatComposerArea({
         }
         model={{
           name: current ? current.model : '未配置模型',
+          full: current ? `${current.providerId}/${current.model}` : '未配置模型',
           ready: !!current,
           onOpen: onOpenModelSwitch,
         }}

@@ -27,6 +27,9 @@ const PRESET_APPS: { exe: string; label: string }[] = [
 ];
 
 export function FullTrustPanel({ fullTrust }: { fullTrust: boolean }) {
+  // GUI 自动化底层是 Windows UI Automation;其它平台后端只有编译占位,按钮必须灰显
+  const guiSupported =
+    typeof navigator !== "undefined" && /windows/i.test(navigator.userAgent);
   // ---- GUI 自动化 ----
   const [policy, setPolicy] = useState<GuiPolicy | null>(null);
   const [apps, setApps] = useState<string[]>([]);
@@ -100,6 +103,9 @@ export function FullTrustPanel({ fullTrust }: { fullTrust: boolean }) {
         改成「逐次审批」或「工作区」后自动关闭。可操作的进程由白名单限定,句柄有存活时间,输入有字数上限。
       </div>
       {!fullTrust && <div className="mcp-warn">当前不是「完全信任」,以下功能处于关闭状态。</div>}
+      {!guiSupported && (
+        <div className="mcp-warn">当前系统不是 Windows,GUI 自动化不可用(仅 Windows 支持)。</div>
+      )}
 
       {/* GUI 自动化(Windows UI Automation) */}
       <div className="mcp-policy-desc">
@@ -170,6 +176,7 @@ export function FullTrustPanel({ fullTrust }: { fullTrust: boolean }) {
             />
             <button
               className="btn btn-xs"
+              disabled={!guiSupported}
               onClick={() => {
                 addApp(customApp);
                 setCustomApp("");
@@ -177,7 +184,11 @@ export function FullTrustPanel({ fullTrust }: { fullTrust: boolean }) {
             >
               添加
             </button>
-            <button className="btn btn-xs" disabled={guiBusy} onClick={onSaveApps}>
+            <button
+              className="btn btn-xs"
+              disabled={guiBusy || !guiSupported}
+              onClick={onSaveApps}
+            >
               保存白名单
             </button>
           </div>
@@ -185,7 +196,11 @@ export function FullTrustPanel({ fullTrust }: { fullTrust: boolean }) {
       </details>
 
       <div className="mcp-server-actions">
-        <button className="btn btn-xs" disabled={!fullTrust} onClick={onListWindows}>
+        <button
+          className="btn btn-xs"
+          disabled={!fullTrust || !guiSupported}
+          onClick={onListWindows}
+        >
           枚举可见窗口
         </button>
         <span className="cap-meta">
@@ -206,7 +221,11 @@ export function FullTrustPanel({ fullTrust }: { fullTrust: boolean }) {
                   {w.process} · hwnd {w.hwnd}
                 </span>
               </div>
-              <button className="btn btn-xs" disabled={!fullTrust} onClick={() => onProbe(w)}>
+              <button
+                className="btn btn-xs"
+                disabled={!fullTrust || !guiSupported}
+                onClick={() => onProbe(w)}
+              >
                 查看元素
               </button>
             </div>

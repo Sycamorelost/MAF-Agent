@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { trayMenuAction, trayMenuFit, type TrayMenuAction } from '../lib/ipc/window';
 import { useThemeStore } from '../stores/theme';
 import '../styles/trayMenu.css';
 
 /** 托盘自定义菜单动作:交给后端执行并收起菜单。 */
-const act = (action: string) => {
-  void invoke('tray_menu_action', { action }).catch(() => {});
+const act = (action: TrayMenuAction) => {
+  void trayMenuAction(action).catch(() => {});
 };
 
 /**
@@ -31,7 +31,7 @@ export default function TrayMenu() {
       const h = ch + 4;
       if (Math.abs(w - sent.current.w) < 1 && Math.abs(h - sent.current.h) < 1) return;
       sent.current = { w, h };
-      void invoke('tray_menu_fit', {
+      void trayMenuFit({
         width: w,
         height: h,
         cardWidth: cw,

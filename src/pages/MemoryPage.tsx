@@ -4,7 +4,7 @@ import MemPanel from '../components/MemPanel';
 import { LongTermMemoryPanel } from '../components/LongTermMemoryPanel';
 import { IconBrain } from '../components/icons';
 import { useSessionsStore } from '../stores/sessions';
-import { sessionPath } from '../lib/workbench';
+import { sessionOpenPath } from '../lib/workspace/openSession';
 
 type Tab = 'native' | 'longterm';
 
@@ -82,7 +82,7 @@ export default function MemoryPage() {
             )}
             {selected && (
               <div className="memory-goto">
-                <button className="btn ghost" onClick={() => nav(sessionPath(selected))}>
+                <button className="btn ghost" onClick={() => nav(sessionOpenPath(selected))}>
                   打开该会话
                 </button>
               </div>
@@ -93,8 +93,7 @@ export default function MemoryPage() {
         <div className="memory-longterm">
           <h2>长期记忆(知识图谱)</h2>
           <p className="set-desc">
-            由「长期记忆」MCP 工具跨会话共享的知识图谱;可按实体类型查看分布、关系网络与明细。
-            数据保存在数据目录的 mcp-memory.jsonl。
+            「长期记忆」MCP 工具跨会话共享的知识图谱,可按实体查看分布、关系与明细。数据存于数据目录 mcp-memory.jsonl。
           </p>
           <LongTermMemoryPanel />
         </div>

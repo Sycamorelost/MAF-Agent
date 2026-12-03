@@ -60,7 +60,12 @@ pub(super) async fn exec(name: &str, args: &Value, session_id: Option<&str>) -> 
                         "web_fetch",
                         &serde_json::json!({ "url": url, "query": query, "error": e }).to_string(),
                     );
-                    (format!("抓取失败:{e}"), false)
+                    (
+                        format!(
+                            "抓取失败:{e}。该地址可能超时或禁止抓取;请改用证据块中的其他 URL,或对同一子问题补检一次(每轮最多 2 次),不要反复抓同一地址。"
+                        ),
+                        false,
+                    )
                 }
             }
         }

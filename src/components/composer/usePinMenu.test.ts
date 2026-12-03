@@ -55,4 +55,34 @@ describe('computeMenuPos', () => {
     expect(pos.placement).toBe('down');
     expect(pos.maxHeight).toBeGreaterThanOrEqual(96);
   });
+
+  it('右对齐时浮层右边缘贴齐锚点右边缘', () => {
+    const pos = computeMenuPos(
+      { top: 600, bottom: 628, left: 900, right: 980 },
+      VIEWPORT,
+      { width: 300, minHeight: 120 },
+      'right',
+    );
+    expect(pos.left).toBe(980 - 300);
+    expect(pos.placement).toBe('up');
+  });
+
+  it('右对齐且右侧溢出时钳制到窗口内,保留 8px 边距', () => {
+    const pos = computeMenuPos(
+      { top: 600, bottom: 628, left: 990, right: 1060 },
+      VIEWPORT,
+      { width: 300, minHeight: 120 },
+      'right',
+    );
+    expect(pos.left).toBe(1000 - 300 - 8);
+  });
+
+  it('默认左对齐时忽略 right 字段', () => {
+    const pos = computeMenuPos(
+      { top: 600, bottom: 628, left: 120, right: 260 },
+      VIEWPORT,
+      { width: 176, minHeight: 120 },
+    );
+    expect(pos.left).toBe(120);
+  });
 });

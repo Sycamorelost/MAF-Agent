@@ -11,7 +11,7 @@ use super::super::markdown::Block;
 use super::super::refs::{Label, LabelKind};
 use super::super::style::DocStyle;
 use super::field;
-use super::image::image_para;
+use super::image::{image_bytes_para, image_para};
 use super::metrics;
 use super::numbering::{self, NumberingIds};
 use super::table::table_block;
@@ -149,6 +149,46 @@ pub(super) fn add_block(
             }
             docx.add_table(table_block(header, rows, aligns, style))
         }
+        Block::Code { lang, lines }
+            if matches!(
+                lang.trim().to_ascii_lowercase().as_str(),
+                "chart" | "echarts"
+            ) =>
+        {
+            let source = lines.join("\n");
+            let rendered = serde_json::from_str::<serde_json::Value>(&source)
+                .map_err(|e| format!("图表 JSON 解析失败:{e}"))
+                .and_then(|value| {
+                    let spec = crate::chart::ChartSpec::from_document_json(&value)?;
+                    let png = spec.render_png()?;
+                    Ok((spec, png))
+                });
+            match rendered {
+                Ok((spec, png)) => match image_bytes_para(&png, brk) {
+                    Some(p) => {
+                        docx = docx.add_paragraph(p);
+                        if let Some(note) = spec.footnote() {
+                            docx = docx.add_paragraph(add_text_runs(
+                                Paragraph::new().style("Caption"),
+                                &note,
+                                style,
+                            ));
+                        }
+                        docx
+                    }
+                    None => docx.add_paragraph(add_text_runs(
+                        Paragraph::new().style("BodyText").page_break_before(brk),
+                        "［图表 PNG 编码失败或超过 20MB］",
+                        style,
+                    )),
+                },
+                Err(error) => docx.add_paragraph(add_text_runs(
+                    Paragraph::new().style("BodyText").page_break_before(brk),
+                    &format!("［图表渲染失败：{error}］"),
+                    style,
+                )),
+            }
+        }
         Block::Code { lines, .. } => {
             docx.add_paragraph(code_para(lines, style).page_break_before(brk))
         }
@@ -279,6 +319,15 @@ pub(super) fn add_text_runs_with(
     force_bold: bool,
 ) -> Paragraph {
     for seg in inline::parse_inline(text) {
+        if seg.emphasis == Emphasis::Citation {
+            let mut run = Run::new().add_text(seg.text);
+            run.run_property = run
+                .run_property
+                .clone()
+                .vert_align(VertAlignType::SuperScript);
+            p = p.add_run(run);
+            continue;
+        }
         // 公式:写入占位符,打包后由 math_docx / svg_docx 落地
         if seg.emphasis == Emphasis::Math {
             let token = if style.formula_mode == super::super::FormulaMode::Svg {
@@ -298,7 +347,7 @@ pub(super) fn add_text_runs_with(
             Emphasis::Code => run
                 .fonts(metrics::mono_fonts(style))
                 .shading(Shading::new().fill("F2F2F2")),
-            Emphasis::Normal | Emphasis::Math => run,
+            Emphasis::Normal | Emphasis::Math | Emphasis::Citation => run,
         };
         if force_bold {
             run = run.bold();

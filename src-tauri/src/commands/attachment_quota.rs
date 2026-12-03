@@ -1,6 +1,6 @@
 //! 附件会话配额:统计单会话去重后的附件用量,并在保存/复用前做权威校验。
 //!
-//! 用量按「磁盘路径」去重(同一文件被多次复用不会重复计入),容量按元数据 size 求和。
+//! 用量按「资产 id / 历史路径」去重；共享引用不重复，显式 copy id 独立计量。
 //! 配额上限来自设置(`attachment_session_max_files` / `attachment_session_max_mb`),
 //! 每次写入前读取,改设置后即时生效。
 
@@ -16,8 +16,10 @@ pub struct SessionUsage {
     pub files: usize,
     /// 去重后的总字节数
     pub bytes: u64,
-    /// 已计入用量(同会话引用过)的路径集合
+    /// 已计入用量的历史路径集合
     pub paths: HashSet<String>,
+    /// 按资产 id 去重；同散列但不同 copy id 的独立副本分别计量
+    pub asset_ids: HashSet<String>,
 }
 
 /// 统计某会话的附件用量(按路径去重)。可测试核心。
@@ -25,6 +27,27 @@ pub(crate) fn session_usage_on(
     conn: &rusqlite::Connection,
     session_id: &str,
 ) -> Result<SessionUsage, String> {
+    let mut usage = SessionUsage::default();
+    let mut assets = conn
+        .prepare(
+            "SELECT a.id,a.size FROM attachment_references r
+             JOIN attachment_assets a ON a.id=r.asset_id WHERE r.session_id=?1
+             GROUP BY a.id,a.size",
+        )
+        .map_err(|e| e.to_string())?;
+    let asset_rows = assets
+        .query_map([session_id], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+        })
+        .map_err(|e| e.to_string())?;
+    for row in asset_rows {
+        let (id, size) = row.map_err(|e| e.to_string())?;
+        if usage.asset_ids.insert(id) {
+            usage.files += 1;
+            usage.bytes = usage.bytes.saturating_add(size.max(0) as u64);
+        }
+    }
+    drop(assets);
     let mut stmt = conn
         .prepare(
             "SELECT attachments FROM messages
@@ -34,11 +57,13 @@ pub(crate) fn session_usage_on(
     let rows = stmt
         .query_map(rusqlite::params![session_id], |r| r.get::<_, String>(0))
         .map_err(|e| e.to_string())?;
-    let mut usage = SessionUsage::default();
     for row in rows {
         let raw: String = row.map_err(|e| e.to_string())?;
         let list: Vec<AttachmentMeta> = serde_json::from_str(&raw).unwrap_or_default();
         for meta in list {
+            if meta.asset_id.is_some() {
+                continue;
+            }
             if usage.paths.insert(meta.path.clone()) {
                 usage.files += 1;
                 usage.bytes = usage.bytes.saturating_add(meta.size);
@@ -48,17 +73,15 @@ pub(crate) fn session_usage_on(
     Ok(usage)
 }
 
-/// 纯校验:给定当前用量、目标路径(Some = 复用已有文件,None = 新增)与字节数,
-/// 判断是否仍可加入。返回中文拒绝原因。
-/// 复用已在会话中的同一路径不会增加用量,直接放行(兼容历史超配额数据)。
+/// 纯校验：身份可以是新资产 id 或历史路径；同身份复用不增加用量。
 pub(crate) fn quota_violation(
     usage: &SessionUsage,
-    path: Option<&str>,
+    identity: Option<&str>,
     size: u64,
     quota: AttachmentQuota,
 ) -> Option<String> {
-    if let Some(p) = path
-        && usage.paths.contains(p)
+    if let Some(id) = identity
+        && (usage.paths.contains(id) || usage.asset_ids.contains(id))
     {
         return None;
     }
@@ -78,28 +101,27 @@ pub(crate) fn quota_violation(
     None
 }
 
-/// 读取设置中的当前配额(供前端展示与后端校验共用同一口径)。
-pub(crate) fn current_quota() -> AttachmentQuota {
-    crate::settings::attachment_quota()
-}
-
-/// 保存/复用前的权威校验:超配额直接拒绝。
-pub(crate) fn check_quota_on(
+/// 资产引用配额：同一资产在同会话的任意数量引用只计一次。
+pub(crate) fn check_asset_quota_on(
     conn: &rusqlite::Connection,
     session_id: &str,
-    path: Option<&str>,
+    asset_id: &str,
     size: u64,
 ) -> Result<(), String> {
-    // 防御异常值:单个文件本身也不应超过容量配额的展示范围
-    let quota = current_quota();
     if size > MAX_ATTACHMENT_SESSION_MAX_MB as u64 * 1024 * 1024 {
         return Err("附件容量超出配额可表达范围".into());
     }
+    let quota = current_quota();
     let usage = session_usage_on(conn, session_id)?;
-    match quota_violation(&usage, path, size, quota) {
+    match quota_violation(&usage, Some(asset_id), size, quota) {
         Some(reason) => Err(reason),
         None => Ok(()),
     }
+}
+
+/// 读取设置中的当前配额(供前端展示与后端校验共用同一口径)。
+pub(crate) fn current_quota() -> AttachmentQuota {
+    crate::settings::attachment_quota()
 }
 
 #[cfg(test)]
@@ -130,6 +152,8 @@ mod tests {
             chunk_count: None,
             summary: None,
             extract_note: None,
+            asset_id: None,
+            reference_id: None,
         }
     }
 

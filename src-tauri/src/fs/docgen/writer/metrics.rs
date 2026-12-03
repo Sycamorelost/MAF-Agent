@@ -16,10 +16,23 @@ pub(super) fn body_fonts(s: &DocStyle) -> RunFonts {
 }
 
 pub(super) fn heading_fonts(s: &DocStyle) -> RunFonts {
+    fonts_for(s, &s.heading_east_asia)
+}
+
+pub(super) fn heading_fonts_at(s: &DocStyle, level: usize) -> RunFonts {
+    let font = s
+        .heading_east_asia_levels
+        .as_ref()
+        .and_then(|fonts| fonts.get(level))
+        .unwrap_or(&s.heading_east_asia);
+    fonts_for(s, font)
+}
+
+fn fonts_for(s: &DocStyle, east_asia: &str) -> RunFonts {
     RunFonts::new()
         .ascii(s.latin.as_str())
         .hi_ansi(s.latin.as_str())
-        .east_asia(s.heading_east_asia.as_str())
+        .east_asia(east_asia)
         .hint("eastAsia")
 }
 

@@ -387,7 +387,7 @@ export function AgentEditorForm({
                       </button>
                     )}
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 4 }}>
+                  <div style={{ fontSize: 'var(--font-caption)', color: 'var(--text-2)', marginTop: 4 }}>
                     关联后,保存时会把 system_prompt 写入该文件,加载时也从该文件读取。
                   </div>
                 </div>
@@ -421,7 +421,7 @@ export function AgentEditorForm({
                       </button>
                     )}
                   </div>
-                  <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 4 }}>
+                  <div style={{ fontSize: 'var(--font-caption)', color: 'var(--text-2)', marginTop: 4 }}>
                     工具策略 JSON 数组,如 ["mcp__fs__read", "mcp__shell__exec"]。
                   </div>
                 </div>
@@ -453,7 +453,7 @@ export function AgentEditorForm({
                     从文件导入 Prompt…
                   </button>
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 4 }}>
+                <div style={{ fontSize: 'var(--font-caption)', color: 'var(--text-2)', marginTop: 4 }}>
                   选择一个 .md / .txt 文件,将其内容填入上方 system_prompt。
                 </div>
               </div>

@@ -1,4 +1,4 @@
-﻿import { invoke } from '@tauri-apps/api/core';
+﻿﻿import { invoke } from '@tauri-apps/api/core';
 
 import type { MessageRow, BranchInfo } from './types';
 
@@ -22,10 +22,6 @@ export interface AppendMessageInput {
 export const appendMessage = (input: AppendMessageInput) =>
   invoke<MessageRow>('append_message', { input });
 
-/** 列出分支可见消息(branchId 缺省 = 会话当前激活分支)。 */
-export const listMessages = (sessionId: string, branchId?: string) =>
-  invoke<MessageRow[]>('list_messages', { sessionId, branchId: branchId ?? null });
-
 export interface MessagePage {
   messages: MessageRow[];
   has_more: boolean;
@@ -45,18 +41,7 @@ export const listMessagesPage = (
     limit,
   });
 
-/** 清空当前激活分支的自有消息(其他分支不受影响)。 */
-export const clearMessages = (sessionId: string) =>
-  invoke<void>('clear_messages', { sessionId });
-
 export const deleteMessage = (id: number) => invoke<void>('delete_message', { id });
-
-/** 删除当前激活分支中 id >= fromId 的全部自有消息(放弃分支尾部),返回删除条数。 */
-export const deleteMessagesFrom = (sessionId: string, fromId: number) =>
-  invoke<number>('delete_messages_from', { sessionId, fromId });
-
-export const updateMessage = (id: number, content: string) =>
-  invoke<void>('update_message', { id, content });
 
 // ============ 会话分支树(F4) ============
 

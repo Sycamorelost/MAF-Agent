@@ -1,5 +1,17 @@
 //! V16–V22 迁移 SQL。
 
+/// V28:项目前身的 folders 表；V29 在迁移编排中更名为 projects。
+pub(super) const MIGRATION_V28_FOLDERS: &str = "
+CREATE TABLE IF NOT EXISTS folders (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  path TEXT NOT NULL DEFAULT '',
+  sort INTEGER NOT NULL DEFAULT 0,
+  created TEXT NOT NULL,
+  updated TEXT NOT NULL
+);
+";
+
 /// V16(学习规划板块 P1):自学单元 / 测验 / 测验作答 / 复习队列四表。
 /// study_units 每个知识点一份自学材料(UNIQUE 幂等);quizzes 每次生成一行(保留作答历史);
 /// reviews 每个知识点一行 SM-2-lite 排期(due 为 YYYY-MM-DD,便于字符串比较)。

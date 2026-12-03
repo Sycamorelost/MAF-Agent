@@ -144,7 +144,25 @@ fn official_template_applies_gb9704_margins_and_numbering() {
     let text = plain_text(&doc);
     assert!(text.contains("一、总则"), "公文一级编号未生效: {text}");
     assert!(text.contains("二、分则"), "公文一级编号未递增: {text}");
-    assert!(styles_xml(&bytes).contains("仿宋_GB2312"));
+    let styles = styles_xml(&bytes);
+    assert!(styles.contains("仿宋_GB2312"));
+    assert!(
+        styles.contains(r#"w:line="560""#),
+        "公文固定行距必须为 28 磅"
+    );
+    for (level, font) in [
+        ("Heading1", "黑体"),
+        ("Heading2", "楷体_GB2312"),
+        ("Heading3", "仿宋_GB2312"),
+        ("Heading4", "仿宋_GB2312"),
+    ] {
+        let start = styles.find(&format!(r#"w:styleId="{level}""#)).unwrap();
+        let end = styles[start..].find("</w:style>").unwrap();
+        assert!(
+            styles[start..start + end].contains(&format!(r#"w:eastAsia="{font}""#)),
+            "{level} 未使用 {font}"
+        );
+    }
 }
 
 #[test]

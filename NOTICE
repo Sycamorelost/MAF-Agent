@@ -2,78 +2,83 @@ myAgent
 Copyright 2026 梧桐吾桐及其团队
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
-This product references the following third-party works.
+This product is open source under the Apache License 2.0. It references or
+bundles the third-party works listed below, each of which retains its own
+license. This notice documents those attributions to satisfy license
+requirements; the full text of each license is available from the respective
+upstream project. Exact versions are locked in package.json / pnpm-lock.yaml
+and src-tauri/Cargo.toml / Cargo.lock.
 
 -------------------------------------------------------------------------------
-1. Cherry Studio
+1. Cherry Studio (architecture reference, NOT bundled)
    Copyright (c) CherryHQ and contributors
    https://github.com/CherryHQ/cherry-studio
    License: GNU Affero General Public License v3.0 (AGPL-3.0)
    (license text: https://github.com/CherryHQ/cherry-studio/blob/main/LICENSE)
 
-   Reference scope: architecture and interaction concepts only — e.g. the
-   provider / API-key management model, multi-provider abstraction, and the
+   Scope: architecture and interaction concepts only — e.g. the provider /
+   API-key management model, multi-provider abstraction, and the
    desktop-assistant layout. No Cherry Studio source code, styles, or assets
    are copied into this repository and no Cherry Studio dependency is bundled.
-   The reference is documented here for transparency and to credit the
-   original project. If any source code from Cherry Studio is ever
-   incorporated, the combined work must be distributed under AGPL-3.0.
+   If any Cherry Studio source code is ever incorporated, the combined work
+   must be distributed under AGPL-3.0.
 
 -------------------------------------------------------------------------------
-2. MCP reference servers (runtime, not bundled)
-   https://github.com/modelcontextprotocol/servers
-   License: MIT
-   Launched via npx when the application starts (not distributed in the package):
-   - @modelcontextprotocol/server-filesystem         (built-in "项目文件")
-   - @modelcontextprotocol/server-memory             (built-in "长期记忆")
-   - @modelcontextprotocol/server-sequential-thinking (built-in "顺序思考")
+2. Components launched at runtime via npx (NOT bundled in the installer)
+   - MCP reference servers
+     https://github.com/modelcontextprotocol/servers
+     License: MIT
+     Built-in services: "项目文件" (server-filesystem), "长期记忆"
+     (server-memory), "顺序思考" (server-sequential-thinking).
+   - agent-search-mcp
+     Copyright (c) lennney and contributors
+     https://github.com/lennney/agent-search-mcp
+     License: Apache License 2.0
+     Built-in "联网搜索" default service (zero-API-key multi-engine search).
 
-3. agent-search-mcp (runtime, not bundled)
-   Copyright (c) lennney and contributors
-   https://github.com/lennney/agent-search-mcp
-   License: Apache License 2.0
-   Launched via npx when the application starts as the built-in "联网搜索"
-   default service (zero-API-key multi-engine aggregation); not distributed
-   in the package.
-
-4. ppt-rs (bundled)
-   https://crates.io/crates/ppt-rs
-   License: Apache License 2.0
-   Compiled into the application and used by the built-in `slides_export`
-   tool to generate .pptx presentations.
-
-5. Core desktop and frontend components (bundled)
-   - Tauri, @tauri-apps/api: Apache-2.0 OR MIT
+-------------------------------------------------------------------------------
+3. Bundled desktop and frontend components
+   - Tauri, @tauri-apps/api, tauri-plugin-log, tauri-plugin-dialog:
+     Apache-2.0 OR MIT
      https://github.com/tauri-apps/tauri
-   - React, React DOM, React Router, Zustand, Virtua: MIT
+   - React, React DOM, React Router, Zustand, Virtua, dnd-kit, xterm.js
+     (@xterm/xterm and addons): MIT
    - TypeScript: Apache-2.0
-   - Vite, react-markdown, remark-gfm, remark-math, rehype-katex,
-     rehype-highlight, KaTeX, Mermaid, PptxGenJS: MIT
+   - Vite: MIT
+   - react-markdown, remark-gfm, remark-math, rehype-katex, rehype-highlight,
+     KaTeX, Mermaid: MIT
+   - pdfjs-dist: Apache-2.0 (PDF preview rendering)
+     https://github.com/mozilla/pdf.js
    - ECharts: Apache-2.0
    - highlight.js: BSD-3-Clause
-   These components provide the desktop shell, user interface, routing,
-   state management, Markdown and formula rendering, diagrams, charts,
-   syntax highlighting, virtualized lists, and presentation generation.
 
-6. Core Rust components (bundled)
-   - SQLite: Public Domain; rusqlite: MIT
-   - tokio: MIT
+   These provide the desktop shell, window and system APIs, user interface,
+   routing, state management, Markdown / formula / diagram / chart rendering,
+   code highlighting, PDF preview, virtualized lists, drag-and-drop sorting,
+   and the embedded terminal.
+
+-------------------------------------------------------------------------------
+4. Bundled Rust components
+   - SQLite: Public Domain; rusqlite: MIT (bundled SQLite build)
+   - tokio, portable-pty: MIT (async runtime + cross-platform PTY backend for
+     the built-in terminal)
    - reqwest, serde, serde_json, serde_yaml, futures, async-trait, base64,
      aes-gcm, sha2, rand, regex, image, rust_xlsxwriter, thiserror, uuid,
-     windows: MIT OR Apache-2.0
-   - rmcp, charts-rs: Apache-2.0
+     http, chrono, roxmltree, quick-xml, tiktoken, windows: MIT OR Apache-2.0
+   - encoding_rs: (Apache-2.0 OR MIT) AND BSD-3-Clause
+   - rmcp (MCP Rust SDK), charts-rs, ppt-rs (.pptx export): Apache-2.0
    - docx-rs, calamine, pdf-extract, zip, sysinfo, log: MIT
    - notify: CC0-1.0
-   - encoding_rs: (Apache-2.0 OR MIT) AND BSD-3-Clause
-   These components provide local persistence, asynchronous execution,
-   HTTP, serialization, encryption, document parsing, image and spreadsheet
-   processing, MCP integration, file watching, and Windows system APIs.
 
-   The exact versions are locked in package.json / pnpm-lock.yaml and
-   src-tauri/Cargo.toml / Cargo.lock. This notice groups the principal direct
-   dependencies; all transitive dependencies retain their own licenses.
-   License texts and copyright notices are available from the respective
-   upstream projects and package metadata.
+   These provide local persistence, asynchronous execution, HTTP and MCP
+   transport, serialization, encryption, token estimation, document and
+   spreadsheet parsing, XML / ZIP processing, image handling, chart and image
+   generation, file watching, system-state snapshots, the PTY terminal, and
+   Windows system APIs (including Media.Ocr, UI Automation and SendInput).
+
+   The above lists the principal direct dependencies; all transitive
+   dependencies retain their own licenses. License texts and copyright notices
+   are available from the respective upstream projects and package metadata.
 
 -------------------------------------------------------------------------------
 Image text recognition (`ocr_extract`) uses the OCR capability provided by
@@ -82,9 +87,8 @@ is bundled with this product; available languages depend on the OCR language
 packs installed on the system.
 
 Cherry Studio is licensed separately under AGPL-3.0 and is referenced at the
-architecture level only, as described in section 1. The MCP reference servers
-(section 2) and agent-search-mcp (section 3) are launched via npx at
-application startup and are not redistributed with this product. ppt-rs
-(section 4) is compiled into the application under Apache-2.0. Sections 5
-and 6 acknowledge the principal bundled dependencies; their inclusion does
-not imply endorsement by the respective authors.
+architecture level only (section 1). The runtime components in section 2 are
+launched via npx at application startup and are not redistributed with this
+product. The components in sections 3 and 4 are compiled or bundled into the
+application under their respective licenses; their inclusion does not imply
+endorsement by the respective authors.

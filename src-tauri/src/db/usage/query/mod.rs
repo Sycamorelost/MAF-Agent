@@ -5,8 +5,9 @@
 //!   cost         = (input - cached) × miss_price + cached × hit_price + output × output_price
 //!   currency     = CNY;USD 来源按快照内 fx_rate 换算并标注
 //!   coverage     = 有定价的成功请求 / 成功请求
-//!   缓存命中     = cached(仅厂商上报的请求);未命中 = Σ MAX(input - cached, 0);
-//!                  未上报 cached 的请求计入「未知」,既不算命中也不算未命中
+//!   缓存三态     = 命中(cached)/ 未命中(uncached_input_tokens)/ 未知(厂商未上报);
+//!                  未命中由解析层落库,聚合只求和,不再用 MAX(input - cached, 0) 推断;
+//!                  命中与未命中用同一条件(已上报缓存的成功请求),未知不进分母。
 //!
 //! 成本一律用纳元(1e-9 元)聚合;旧记录只有微元 cost_micro 时按 ×1000 兜底,
 //! 保证历史数字不跳变、聚合不丢精度。
@@ -14,6 +15,8 @@
 //! 拆分:`totals` 负责总览聚合,`entries` 负责明细与 Key 健康度,`hourly` 负责热力图,
 //! `tokens` 负责复算输入;本文件保留共享类型与聚合入口(summary)。
 
+#[cfg(test)]
+mod cache_tests;
 mod entries;
 mod hourly;
 #[cfg(test)]
@@ -118,12 +121,20 @@ pub struct UsageTotals {
     pub output_tokens: i64,
     /// 命中输入(仅 cached_tokens 非空的成功请求)
     pub cached_tokens: i64,
-    /// 未命中输入 = Σ MAX(input - cached, 0)
+    /// 未命中输入 = Σ uncached_input_tokens(仅已上报缓存的成功请求)
     pub uncached_input_tokens: i64,
     /// 成功但厂商未上报 cached_tokens 的请求数(未知 ≠ 0 命中)
     pub cache_unknown_requests: i64,
-    /// 缓存命中率 = cached / (cached + uncached),分母 0 → 0.0
+    /// 缓存命中 Token 占比 = cached / (cached + uncached),分母 0 → 0.0
     pub cache_hit_rate: f64,
+    /// 缓存命中(cached > 0)的成功请求数
+    pub hit_requests: i64,
+    /// 已上报缓存的成功请求数(请求命中率分母)
+    pub reported_requests: i64,
+    /// 请求命中率 = hit_requests / reported_requests,分母 0 → 0.0
+    pub request_hit_rate: f64,
+    /// 旧口径(cache_mode = legacy)的成功请求数:数值沿用回填值,不重算
+    pub legacy_requests: i64,
 }
 
 /// 一个分组(按模型 / provider / Key / 助手)。
@@ -150,6 +161,12 @@ pub struct UsageGroup {
     pub cached_tokens: i64,
     /// 该分组未命中输入 token(口径同总览)
     pub uncached_input_tokens: i64,
+    /// 该分组厂商未上报缓存的成功请求数(未知 ≠ 0 命中)
+    pub cache_unknown_requests: i64,
+    /// 该分组缓存命中(cached > 0)的成功请求数
+    pub hit_requests: i64,
+    /// 该分组已上报缓存的成功请求数(请求命中率分母)
+    pub reported_requests: i64,
 }
 
 /// 归因汇总(总览 + 分组)。
@@ -169,6 +186,10 @@ pub struct SessionUsageStats {
     pub uncached_tokens: i64,
     pub total_tokens: i64,
     pub cache_unknown_requests: i64,
+    /// 缓存命中(cached > 0)的成功请求数
+    pub hit_requests: i64,
+    /// 已上报缓存的成功请求数(请求命中率分母)
+    pub reported_requests: i64,
 }
 
 /// 时间下界(秒):now - days*86400。
@@ -204,7 +225,8 @@ pub fn summary_on(
     let sql = format!(
         "SELECT {key_expr} AS k, {name_expr} AS nm,
                 COUNT(*),
-                COALESCE(SUM(total_tokens), 0),
+                COALESCE(SUM(COALESCE(total_tokens,
+                     COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0))), 0),
                 SUM(CASE WHEN status <> 'success' THEN 1 ELSE 0 END),
                 SUM(CASE WHEN status = 'rate_limited' THEN 1 ELSE 0 END),
                 CAST(AVG(CASE WHEN status = 'success' THEN first_token_ms END) AS INTEGER),
@@ -213,8 +235,11 @@ pub fn summary_on(
                 COALESCE(SUM(CASE WHEN status = 'success' AND cached_tokens IS NOT NULL
                                   THEN cached_tokens ELSE 0 END), 0),
                 COALESCE(SUM(CASE WHEN status = 'success' AND cached_tokens IS NOT NULL
-                                       AND input_tokens IS NOT NULL
-                                  THEN MAX(input_tokens - cached_tokens, 0) ELSE 0 END), 0)
+                                  THEN COALESCE(uncached_input_tokens, 0) ELSE 0 END), 0),
+                SUM(CASE WHEN status = 'success' AND cached_tokens IS NULL THEN 1 ELSE 0 END),
+                SUM(CASE WHEN status = 'success' AND cached_tokens IS NOT NULL THEN 1 ELSE 0 END),
+                SUM(CASE WHEN status = 'success' AND cached_tokens IS NOT NULL AND cached_tokens > 0
+                         THEN 1 ELSE 0 END)
          FROM usage_record WHERE created_at >= ?1{FILTER_SQL}
          GROUP BY k ORDER BY 4 DESC, 3 DESC LIMIT 51"
     );
@@ -242,6 +267,9 @@ pub fn summary_on(
                 uncosted_requests: r.get::<_, Option<i64>>(8)?.unwrap_or(0),
                 cached_tokens: r.get::<_, Option<i64>>(9)?.unwrap_or(0),
                 uncached_input_tokens: r.get::<_, Option<i64>>(10)?.unwrap_or(0),
+                cache_unknown_requests: r.get::<_, Option<i64>>(11)?.unwrap_or(0),
+                reported_requests: r.get::<_, Option<i64>>(12)?.unwrap_or(0),
+                hit_requests: r.get::<_, Option<i64>>(13)?.unwrap_or(0),
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -263,6 +291,10 @@ pub fn summary_on(
             uncosted_requests: totals.uncosted_requests - sum(|g| g.uncosted_requests),
             cached_tokens: totals.cached_tokens - sum(|g| g.cached_tokens),
             uncached_input_tokens: totals.uncached_input_tokens - sum(|g| g.uncached_input_tokens),
+            cache_unknown_requests: totals.cache_unknown_requests
+                - sum(|g| g.cache_unknown_requests),
+            hit_requests: totals.hit_requests - sum(|g| g.hit_requests),
+            reported_requests: totals.reported_requests - sum(|g| g.reported_requests),
         });
     }
 
@@ -292,15 +324,18 @@ pub fn session_stats_on(
     conn: &Connection,
     session_id: &str,
 ) -> rusqlite::Result<SessionUsageStats> {
+    // 与总览同口径:未命中取解析层落库值,命中/未命中同一条件,合计统一兜底。
     let sql = "SELECT COUNT(*),
-                COALESCE(SUM(input_tokens), 0),
-                COALESCE(SUM(output_tokens), 0),
+                COALESCE(SUM(COALESCE(input_tokens, 0)), 0),
+                COALESCE(SUM(COALESCE(output_tokens, 0)), 0),
                 COALESCE(SUM(CASE WHEN cached_tokens IS NOT NULL THEN cached_tokens ELSE 0 END), 0),
-                COALESCE(SUM(CASE WHEN cached_tokens IS NOT NULL AND input_tokens IS NOT NULL
-                                  THEN MAX(input_tokens - cached_tokens, 0) ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN cached_tokens IS NOT NULL
+                                  THEN COALESCE(uncached_input_tokens, 0) ELSE 0 END), 0),
                 COALESCE(SUM(COALESCE(total_tokens,
                      COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0))), 0),
-                SUM(CASE WHEN cached_tokens IS NULL THEN 1 ELSE 0 END)
+                SUM(CASE WHEN cached_tokens IS NULL THEN 1 ELSE 0 END),
+                SUM(CASE WHEN cached_tokens IS NOT NULL THEN 1 ELSE 0 END),
+                SUM(CASE WHEN cached_tokens IS NOT NULL AND cached_tokens > 0 THEN 1 ELSE 0 END)
          FROM usage_record WHERE session_id = ?1 AND status = 'success'";
     conn.query_row(sql, params![session_id], |r| {
         Ok(SessionUsageStats {
@@ -311,6 +346,8 @@ pub fn session_stats_on(
             uncached_tokens: r.get(4)?,
             total_tokens: r.get(5)?,
             cache_unknown_requests: r.get::<_, Option<i64>>(6)?.unwrap_or(0),
+            reported_requests: r.get::<_, Option<i64>>(7)?.unwrap_or(0),
+            hit_requests: r.get::<_, Option<i64>>(8)?.unwrap_or(0),
         })
     })
 }

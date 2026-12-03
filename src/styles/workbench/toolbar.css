@@ -12,17 +12,29 @@
    收起态不渲染(由会话头按钮开合)。
    ★ 断点保持在中屏以下:760–1280 的「中等屏幕」两栏仍在流内,可收起、可拖宽。 */
 @media (max-width: 760px) {
-  .wb-inspector {
-    position: fixed;
-    top: var(--titlebar-h);
-    right: 0;
-    bottom: 0;
-    z-index: var(--z-drawer);
-    box-shadow: var(--shadow-card-h);
+  /* 分屏面板始终留在分割树内,不受抽屉式浮层规则影响 */
+  .wb-inspector.is-embedded {
+    position: static;
+    z-index: auto;
+    box-shadow: none;
   }
 }
 @media (max-width: 560px) {
   .task-grid { grid-template-columns: minmax(0, 1fr); }
+  /* 极窄窗:工具条右侧动作区压缩,避免模型选择器把发送按钮挤出 */
+  .composer-bar .toolbar-actions { gap: var(--space-1); }
+  .composer-bar .toolbar-actions .btn,
+  .composer-bar .toolbar-actions .tool-chip { padding: 0 var(--space-2); }
+}
+
+/* 窄窗(≤760):预览操作栏/检查器操作区换行,不再横向溢出 */
+@media (max-width: 760px) {
+  .pv-actionbar { flex-wrap: wrap; row-gap: var(--space-1); }
+  .pv-actionbar-group { flex-wrap: wrap; }
+  .pv-actionbar-pagenum { margin-left: 0; }
+  .insp-ctx-actions { flex-wrap: wrap; row-gap: var(--space-1); }
+  .chat-head { min-width: 0; }
+  .chat-head .chat-title { flex: 0 1 auto; min-width: 0; }
 }
 
 /* ---------- 工具流水按任务分组(§5.4) ---------- */

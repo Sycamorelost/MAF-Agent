@@ -83,3 +83,30 @@ pub(super) fn diagram_tool_def() -> ToolDef {
         }),
     )
 }
+
+pub(super) fn chart_tool_def() -> ToolDef {
+    tool(
+        "chart_export",
+        "把数据图表导出为独立 PNG/SVG 并登记产物。chart 可传 ChartSpec:type(bar/line/pie/scatter/heatmap)、title、categories、series[{name,values}]、unit、source;也可传常用 ECharts option 子集:title.text、xAxis.data、yAxis.name、series[{type,name,data}](饼图 data 为 {name,value})。所有数值都会校验,不支持的数据形状会明确报错;format 为 png/svg,默认 png;path 省略时写到 outputs/charts/chart.<ext>。",
+        json!({
+            "type": "object",
+            "properties": {
+                "chart": {
+                    "type": "object",
+                    "description": "ChartSpec 或常用 ECharts option;ChartSpec 需要 categories 与 series",
+                    "properties": {
+                        "type": { "type": "string", "enum": ["bar", "line", "area", "pie", "doughnut", "scatter", "heatmap"] },
+                        "title": { "type": ["string", "object"], "description": "ChartSpec 标题文本,或 ECharts {text}" },
+                        "categories": { "type": "array", "items": { "type": ["string", "number"] }, "maxItems": 12 },
+                        "series": { "type": "array", "description": "ChartSpec 使用 values;ECharts 使用 data,最多 3 条" },
+                        "unit": { "type": "string" }, "source": { "type": "string" },
+                        "xAxis": { "type": ["object", "array"] }, "yAxis": { "type": ["object", "array"] }
+                    }
+                },
+                "format": { "type": "string", "enum": ["png", "svg"], "description": "输出格式,默认 png" },
+                "path": { "type": "string", "description": "输出路径;扩展名自动按 format 修正" }
+            },
+            "required": ["chart"]
+        }),
+    )
+}

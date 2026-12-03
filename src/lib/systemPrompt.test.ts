@@ -55,8 +55,20 @@ describe('withBase(R3 分层)', () => {
     expect(BASE_IDENTITY).toContain('以当前智能体设定为准');
   });
 
-  it('Base 层规模受控:契约 ≤ 1550 字符(含报告质量契约后放宽)', () => {
-    expect(BASE_PHYSICAL_CONTRACT.length).toBeLessThanOrEqual(1550);
+  it('Base 层规模受控:契约 ≤ 1900 字符(含工程交付门禁)', () => {
+    expect(BASE_PHYSICAL_CONTRACT.length).toBeLessThanOrEqual(1900);
+  });
+
+  it('所有项目开发任务共享文档、测试、复用、解耦和验收门禁', () => {
+    for (const rule of [
+      '开发文档→冻结测试→解耦实现→专项测试→全仓回归→实机验收',
+      '优先复用项目现有模块、依赖、工具链与设计体系',
+      '禁止重复造轮子',
+      '新文件 ≤400 行 / 24KB',
+      '未运行、环境缺失和人工待验',
+    ]) {
+      expect(BASE_PHYSICAL_CONTRACT).toContain(rule);
+    }
   });
 
   it('报告质量契约:结论先行、主张可追溯、口径一致、图表与引用规范、成稿自检', () => {

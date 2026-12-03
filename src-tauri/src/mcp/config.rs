@@ -101,7 +101,8 @@ fn default_true() -> bool {
 ///     启动时自动注入已保存的 Tavily 搜索 Key,供联网搜索「MCP 调用」模式直接复用。
 /// v5:「联网搜索」默认换为 **agent-search-mcp**(github.com/lennney/agent-search-mcp,112 GitHub stars,Apache2.0),
 ///     零 Key、9 引擎并行、原生中文适配;Tavily 官方 MCP 保留但降为「付费档可选预置」(需显式启用)。
-pub const PRESETS_VERSION: u32 = 5;
+/// v6:旧配置缺少 `is_preset` 时,按仍与内置命令/参数一致的同名项恢复标记,启用 npx 缓存直启。
+pub const PRESETS_VERSION: u32 = 6;
 
 /// 预置服务清单(官方 npm 包,stdio,无需 API Key)。
 /// 全部 `enabled: true` —— 开箱即用(v2);安全边界由审批弹窗、目录白名单与审计兜底。

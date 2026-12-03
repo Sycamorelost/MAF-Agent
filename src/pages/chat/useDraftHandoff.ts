@@ -5,6 +5,7 @@ import { useSessionsStore } from '../../stores/sessions';
 import type { AttachmentMeta } from '../../lib/ipc';
 import type { SkippedFile } from '../../lib/attachmentDrop';
 import * as ipc from '../../lib/ipc';
+import { mergeAttachmentDraft } from '../../lib/attachmentDraft';
 type DraftAttachments = { metas: AttachmentMeta[]; images: Record<string, string> };
 interface DraftHandoffParams {
   sessionId: string | undefined;
@@ -27,7 +28,7 @@ export function useDraftHandoff({
   useEffect(() => {
     if (!sessionId) return;
     const items = useAttachmentInsertStore.getState().consume(sessionId);
-    if (items?.length) setPendingAttachments((prev) => [...prev, ...items]);
+    if (items?.length) setPendingAttachments((prev) => mergeAttachmentDraft(prev, items));
   }, [sessionId]);
   // 预填文本:消费待填内容(如深入研究新建的会话跳转至此)
   useEffect(() => {
@@ -55,7 +56,7 @@ export function useDraftHandoff({
       }
     }
     if (draftAtt) {
-      setPendingAttachments(draftAtt.metas);
+      setPendingAttachments(mergeAttachmentDraft([], draftAtt.metas));
       setPendingImages(draftAtt.images);
     }
     if (d) {
@@ -121,7 +122,7 @@ export function useDraftHandoff({
       }
     }
     if (newMetas.length) {
-      setPendingAttachments((prev) => [...prev, ...newMetas]);
+      setPendingAttachments((prev) => mergeAttachmentDraft(prev, newMetas));
       setPendingImages(newImages);
     }
     if (notice) onNotice(notice);

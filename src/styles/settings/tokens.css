@@ -1,32 +1,7 @@
-/* ============ P2:能力令牌(预授权) ============ */
-.cap-scopes { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
-.cap-scope {
-  border: 1px solid var(--border);
-  background: var(--bg-main);
-  color: var(--text-2);
-  border-radius: 999px;
-  padding: 0 var(--space-3);
-  font-size: var(--font-caption);
-  cursor: pointer;
-}
-.cap-scope.on { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
-.cap-form { display: flex; align-items: flex-end; gap: var(--space-3); margin-top: var(--space-3); flex-wrap: wrap; }
-.cap-field { flex: 1 1 200px; }
-.cap-field-sm { flex: 0 0 130px; }
-.cap-list { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
-.cap-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  border: 1px solid var(--border);
-  background: var(--bg-main);
-  border-radius: var(--radius-m);
-  padding: var(--space-2) var(--space-3);
-}
+/* ============ 设置页:GUI 自动化自检行 ============ */
 .cap-row-main { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; flex: 1 1 auto; }
 .cap-row-main strong { font-size: var(--font-caption); color: var(--text-1); font-weight: 600; }
 .cap-meta { font-size: var(--font-caption); color: var(--text-3); }
-.cap-scope-tags { display: flex; gap: 4px; flex-wrap: wrap; }
 
 /* ============ P2:GUI 自动化自检列表 ============ */
 .gui-win-list, .gui-elem-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
@@ -180,7 +155,7 @@
   text-align: left;
   cursor: pointer;
   box-sizing: border-box;
-  transition: border-color .15s, box-shadow .15s, background .15s, border-bottom-left-radius .15s, border-bottom-right-radius .15s;
+  transition: border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out), background var(--motion-base) var(--ease-out), border-bottom-left-radius var(--motion-base) var(--ease-out), border-bottom-right-radius var(--motion-base) var(--ease-out);
   position: relative;
   flex: none;
 }
@@ -206,7 +181,7 @@
 /* 进度条:紧凑头里的一条细线,直观看到完成比例 */
 .chat-todos-progress {
   flex: none;
-  width: 56px;
+  width: calc(56px * var(--ui-scale));
   height: 4px;
   border-radius: 2px;
   background: rgba(120, 120, 120, .18);
@@ -217,7 +192,7 @@
   height: 100%;
   border-radius: 2px;
   background: var(--brand, #3b82f6);
-  transition: width .28s ease;
+  transition: width var(--motion-slow) var(--ease-out);
 }
 .chat-todos-summary .chat-todo-elapsed,
 .chat-todo-elapsed {
@@ -252,7 +227,7 @@
 .chat-todos-summary .done-text { color: var(--ok); }
 .chat-todos-summary .summary-label {
   display: inline-block;
-  font-size: 11px;
+  font-size: var(--font-micro);
   padding: 0 6px;
   border-radius: 3px;
   margin-right: 4px;
@@ -280,18 +255,18 @@
 .choice {
   position: relative; border: 1px solid var(--border); border-radius: var(--radius-l);
   background: var(--bg-surface); padding: var(--space-4);
-  display: flex; flex-direction: column; gap: var(--space-3); text-align: left; transition: .15s;
+  display: flex; flex-direction: column; gap: var(--space-3); text-align: left; transition: var(--transition-ui);
 }
 .choice:hover { border-color: var(--border-strong); box-shadow: var(--shadow-card); }
 .choice.on { border-color: var(--brand); background: var(--brand-soft); box-shadow: var(--shadow-card); }
 .choice-mark {
   position: absolute; top: var(--space-3); right: var(--space-3);
-  width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border);
+  width: calc(20px * var(--ui-scale)); height: calc(20px * var(--ui-scale)); border-radius: 50%; border: 1px solid var(--border);
   display: flex; align-items: center; justify-content: center; color: transparent; background: var(--bg-surface);
 }
 .choice.on .choice-mark { background: var(--brand); border-color: var(--brand); color: #fff; }
 .choice-ic {
-  width: 40px; height: 40px; border-radius: var(--radius-m);
+  width: calc(40px * var(--ui-scale)); height: calc(40px * var(--ui-scale)); border-radius: var(--radius-m);
   background: var(--bg-side); color: var(--text-2);
   display: flex; align-items: center; justify-content: center;
 }
@@ -312,17 +287,6 @@
   background: var(--brand-soft); border: 1px solid var(--brand-line); color: var(--brand-deep);
   font-size: var(--font-mini); font-weight: 600;
 }
-
-.matrix { width: 100%; border-collapse: collapse; font-size: var(--font-caption); }
-.matrix th {
-  font-size: var(--font-micro); font-weight: 600; color: var(--text-3); text-align: left;
-  padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); background: var(--bg-side);
-}
-.matrix td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); color: var(--text-2); vertical-align: top; }
-.matrix tr:last-child td { border-bottom: none; }
-.matrix td.k { font-weight: 600; color: var(--text-1); white-space: nowrap; }
-.matrix th.on { color: var(--brand-deep); background: var(--brand-soft); }
-.matrix td.on { background: color-mix(in srgb, var(--brand) 8%, var(--bg-surface)); }
 
 /* 设置页说明条(对齐 ui-design 的 set-note) */
 .set-note {
@@ -350,7 +314,7 @@
 .set-toggle-arrow {
   flex: none;
   color: var(--text-3);
-  transition: transform .15s ease;
+  transition: transform var(--motion-base) var(--ease-out);
 }
 .set-toggle-arrow.open { transform: rotate(90deg); }
 .set-native-mem {
@@ -412,7 +376,7 @@
 }
 .ltm-graph { display: block; width: 100%; height: auto; max-height: calc(320px * var(--ui-scale)); }
 .ltm-edge { stroke: var(--text-4); stroke-opacity: .35; stroke-width: 1; }
-.ltm-node-label { font-size: 10px; fill: var(--text-3); }
+.ltm-node-label { font-size: var(--font-mini); fill: var(--text-3); }
 .ltm-search { width: 100%; margin-bottom: var(--space-2); }
 .ltm-entities {
   display: flex; flex-direction: column; gap: var(--space-1);

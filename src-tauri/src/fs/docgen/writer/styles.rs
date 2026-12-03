@@ -42,7 +42,7 @@ pub(super) fn styles_for(s: &DocStyle) -> Styles {
                 .q_format(true)
                 .ui_priority(9)
                 .bold()
-                .fonts(metrics::heading_fonts(s))
+                .fonts(metrics::heading_fonts_at(s, idx))
                 .size(*size)
                 .color("000000")
                 .align(AlignmentType::Left)

@@ -11,9 +11,6 @@ export const listProviderTemplates = () =>
 export const saveApiKey = (providerId: string, apiKey: string) =>
   invoke<void>('save_api_key', { providerId, apiKey });
 
-export const hasApiKey = (providerId: string) =>
-  invoke<boolean>('has_api_key', { providerId });
-
 export const deleteApiKey = (providerId: string) =>
   invoke<void>('delete_api_key', { providerId });
 

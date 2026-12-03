@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
+import { UI_SCALE_EVENT } from './uiScale';
 
 /**
  * 可拖拽调宽的侧栏 hook(布局统一改造)。
@@ -113,6 +114,17 @@ export function usePanelWidth(
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  // 默认宽度跟随 UI 缩放;用户拖过宽度的面板保留自定义值。
+  useEffect(() => {
+    const onScale = () => {
+      const stored = readStored(key, Number.NaN, min, max);
+      if (Number.isFinite(stored)) return;
+      setWidth(readCssWidth(WIDTH_VARS[key], def, min, max));
+    };
+    window.addEventListener(UI_SCALE_EVENT, onScale);
+    return () => window.removeEventListener(UI_SCALE_EVENT, onScale);
+  }, [key, def, min, max]);
 
   /** 视口封顶后的实际可拖范围上限(窄窗下拖不到超出主区可承受的宽度) */
   const effMax = Math.max(min, Math.min(max, Math.round(viewportW * VIEWPORT_RATIO)));

@@ -137,6 +137,10 @@ export interface AttachmentMeta {
   summary?: string | null;
   /** 提取失败/无文本的原因(F7 失败显性化) */
   extract_note?: string | null;
+  /** 内容资产 id；历史消息在 v44 迁移后补齐 */
+  asset_id?: string | null;
+  /** 消息引用 id；发送前草稿为空 */
+  reference_id?: string | null;
 }
 
 export interface Frontmatter {

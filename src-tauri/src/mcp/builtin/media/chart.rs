@@ -6,18 +6,26 @@
 use charts_rs::{BarChart, HeatmapChart, LineChart, PieChart, ScatterChart, Series};
 use serde_json::Value;
 
-use super::slides::clip;
+/// 按字符截断,避免图题与图例溢出。
+fn clip(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        return s.to_string();
+    }
+    let mut out: String = s.chars().take(max.saturating_sub(1)).collect();
+    out.push('…');
+    out
+}
 
 /// 图表渲染方式。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(super) enum ChartStyle {
+pub(crate) enum ChartStyle {
     #[default]
     Native,
     Raster,
 }
 
 impl ChartStyle {
-    pub(super) fn parse(raw: Option<&str>) -> ChartStyle {
+    pub(crate) fn parse(raw: Option<&str>) -> ChartStyle {
         match raw.unwrap_or("").trim().to_ascii_lowercase().as_str() {
             "raster" | "png" | "image" => ChartStyle::Raster,
             _ => ChartStyle::Native,
@@ -27,7 +35,7 @@ impl ChartStyle {
 
 /// 受支持的数据图表类型。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum ChartKind {
+pub(crate) enum ChartKind {
     Bar,
     Line,
     Pie,
@@ -49,7 +57,7 @@ impl ChartKind {
 
 /// 与 LLM 约定的图表数据结构;渲染前先整体校验,不做静默丢弃。
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct ChartSpec {
+pub(crate) struct ChartSpec {
     pub kind: ChartKind,
     pub title: String,
     pub categories: Vec<String>,
@@ -59,7 +67,7 @@ pub(super) struct ChartSpec {
 }
 
 /// 原生图表与光栅图表共用的单位/来源脚注。
-pub(super) fn footnote(unit: &str, source: &str) -> Option<String> {
+pub(crate) fn footnote(unit: &str, source: &str) -> Option<String> {
     match (unit.is_empty(), source.is_empty()) {
         (true, true) => None,
         (false, true) => Some(format!("单位:{unit}")),
@@ -69,7 +77,7 @@ pub(super) fn footnote(unit: &str, source: &str) -> Option<String> {
 }
 
 impl ChartSpec {
-    pub(super) fn new(
+    pub(crate) fn new(
         kind: &str,
         title: &str,
         categories: Vec<String>,
@@ -90,7 +98,7 @@ impl ChartSpec {
     }
 
     /// 严格解析 raster 图表入参:不截断、不丢弃,任何缺口都报错。
-    pub(super) fn from_json(v: &Value) -> Result<ChartSpec, String> {
+    pub(crate) fn from_json(v: &Value) -> Result<ChartSpec, String> {
         let cats = v
             .get("categories")
             .and_then(Value::as_array)
@@ -168,8 +176,94 @@ impl ChartSpec {
         )
     }
 
+    /// DOCX / 独立图件共用入口:既接受 ChartSpec,也接受常用 ECharts option 子集。
+    pub(crate) fn from_document_json(v: &Value) -> Result<ChartSpec, String> {
+        if v.get("categories").is_some() {
+            return Self::from_json(v);
+        }
+        let raw_series = v
+            .get("series")
+            .and_then(Value::as_array)
+            .ok_or("ECharts option 缺少 series 数组")?;
+        let first = raw_series.first().ok_or("ECharts series 为空")?;
+        let kind = first.get("type").and_then(Value::as_str).unwrap_or("bar");
+        let axis = |key: &str| {
+            let value = v.get(key)?;
+            if let Some(items) = value.as_array() {
+                items.first()
+            } else {
+                Some(value)
+            }
+        };
+        let title = v
+            .get("title")
+            .and_then(|t| {
+                t.as_str()
+                    .map(str::to_string)
+                    .or_else(|| t.get("text")?.as_str().map(str::to_string))
+            })
+            .unwrap_or_default();
+        let unit = axis("yAxis")
+            .and_then(|y| y.get("name"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let categories_value = if kind.eq_ignore_ascii_case("pie") {
+            let data = first
+                .get("data")
+                .and_then(Value::as_array)
+                .ok_or("饼图 series[0].data 必须是数组")?;
+            let categories: Vec<String> = data
+                .iter()
+                .map(|item| {
+                    item.get("name")
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                        .ok_or("饼图 data 每项必须含 name")
+                })
+                .collect::<Result<_, _>>()?;
+            let values: Vec<Value> = data
+                .iter()
+                .map(|item| {
+                    item.get("value")
+                        .cloned()
+                        .ok_or("饼图 data 每项必须含 value")
+                })
+                .collect::<Result<_, _>>()?;
+            return Self::from_json(&serde_json::json!({
+                "type": kind,
+                "title": title,
+                "categories": categories,
+                "series": [{"name": first.get("name").and_then(Value::as_str).unwrap_or("系列1"), "values": values}],
+                "unit": unit,
+                "source": v.get("source").and_then(Value::as_str).unwrap_or("")
+            }));
+        } else {
+            axis("xAxis")
+                .and_then(|x| x.get("data"))
+                .cloned()
+                .ok_or("ECharts option 缺少 xAxis.data;或直接提供 categories")?
+        };
+        let series: Vec<Value> = raw_series
+            .iter()
+            .map(|s| {
+                serde_json::json!({
+                    "name": s.get("name").and_then(Value::as_str).unwrap_or(""),
+                    "values": s.get("data").cloned().unwrap_or(Value::Null)
+                })
+            })
+            .collect();
+        Self::from_json(&serde_json::json!({
+            "type": kind,
+            "title": title,
+            "categories": categories_value,
+            "series": series,
+            "unit": unit,
+            "source": v.get("source").and_then(Value::as_str).unwrap_or("")
+        }))
+    }
+
     /// 缺值、长度不一致、空数据与非法数值都给出可定位错误。
-    pub(super) fn validate(&self) -> Result<(), String> {
+    pub(crate) fn validate(&self) -> Result<(), String> {
         if self.categories.is_empty() {
             return Err("图表缺少 categories(分类轴数据为空)".into());
         }
@@ -203,19 +297,19 @@ impl ChartSpec {
     }
 
     /// 图例下方的一行注释:单位与来源。
-    pub(super) fn footnote(&self) -> Option<String> {
+    pub(crate) fn footnote(&self) -> Option<String> {
         footnote(&self.unit, &self.source)
     }
 
     /// 渲染为 PNG 字节(1200×640 画布,按宽度等比缩放)。
-    pub(super) fn render_png(&self) -> Result<Vec<u8>, String> {
+    pub(crate) fn render_png(&self) -> Result<Vec<u8>, String> {
         self.validate()?;
         let svg = self.render_svg()?;
         charts_rs::svg_to_png_with_size(&svg, Some(1200), None)
             .map_err(|e| format!("图表光栅化失败:{e}"))
     }
 
-    fn render_svg(&self) -> Result<String, String> {
+    pub(crate) fn render_svg(&self) -> Result<String, String> {
         let map_err = |e: charts_rs::Error| format!("图表渲染失败:{e}");
         let series: Vec<Series> = self
             .series
@@ -299,74 +393,6 @@ impl ChartSpec {
     }
 }
 
-/// PNG 文件头校验(测试与落盘前自检共用)。
 #[cfg(test)]
-pub(super) fn is_png(bytes: &[u8]) -> bool {
-    bytes.starts_with(&[0x89, b'P', b'N', b'G'])
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn spec(kind: &str) -> ChartSpec {
-        ChartSpec::new(
-            kind,
-            "季度营收",
-            vec!["Q1".into(), "Q2".into(), "Q3".into()],
-            vec![("营收".into(), vec![10.0, 12.0, 15.0])],
-            "万元",
-            "财务系统",
-        )
-        .unwrap()
-    }
-
-    #[test]
-    fn renders_png_magic_for_all_kinds() {
-        for kind in ["bar", "line", "pie", "scatter", "heatmap"] {
-            let png = spec(kind).render_png().unwrap();
-            assert!(is_png(&png), "{kind} 未输出 PNG 魔数");
-            assert!(png.len() > 1000, "{kind} PNG 过小");
-        }
-    }
-
-    #[test]
-    fn rejects_empty_and_mismatched_data() {
-        assert!(ChartSpec::new("bar", "", vec![], vec![], "", "").is_err());
-        assert!(
-            ChartSpec::new(
-                "bar",
-                "",
-                vec!["A".into(), "B".into()],
-                vec![("s".into(), vec![1.0])],
-                "",
-                ""
-            )
-            .is_err()
-        );
-        assert!(
-            ChartSpec::new(
-                "line",
-                "",
-                vec!["A".into()],
-                vec![("s".into(), vec![f64::NAN])],
-                "",
-                ""
-            )
-            .is_err()
-        );
-        let bad = serde_json::json!({
-            "categories": ["A", "B"],
-            "series": [{ "name": "s", "values": [1] }]
-        });
-        assert!(ChartSpec::from_json(&bad).unwrap_err().contains("不一致"));
-    }
-
-    #[test]
-    fn footnote_mentions_unit_and_source() {
-        let s = spec("bar");
-        assert_eq!(s.footnote().unwrap(), "单位:万元 · 来源:财务系统");
-        assert_eq!(ChartStyle::parse(Some("raster")), ChartStyle::Raster);
-        assert_eq!(ChartStyle::parse(None), ChartStyle::Native);
-    }
-}
+#[path = "chart_tests.rs"]
+mod tests;

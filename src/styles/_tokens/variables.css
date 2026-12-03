@@ -58,8 +58,18 @@
   --z-print: 2147483647;
 
   /* ---- 动效:全应用统一一套抽屉动画(侧栏开合、主面板切换共用) ---- */
-  --drawer-dur:  .24s;
-  --drawer-ease: cubic-bezier(.22,.61,.36,1);
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 240ms;
+  --ease-out: cubic-bezier(.22,.61,.36,1);
+  --ease-in-out: cubic-bezier(.4,0,.2,1);
+  --ease-pop: cubic-bezier(.2,.8,.3,1.1);
+  /* 通用控件过渡:只过渡颜色/阴影/位移,禁止隐式 all(会过渡布局属性) */
+  --transition-ui: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+  --drawer-dur: var(--motion-slow);
+  --drawer-ease: var(--ease-out);
 
   /* ---- 字号阶梯(全部乘以 --ui-scale:设置页「字体大小」等比缩放字号/间距/圆角) ---- */
   --ui-scale: 1;
@@ -144,6 +154,35 @@
   --ctl-h:   calc(28px * var(--ui-scale));
   --ctl-pad: calc(10px * var(--ui-scale));
 
+  /* ---- 控件底色/边框(按钮四档唯一来源;禁止各页面另写底色) ----
+     默认次级 = 白底浅边框;primary = 墨黑;brand = 品牌蓝;ghost = 透明 */
+  --btn-r: var(--radius-m);
+  --btn-bg: var(--bg-surface);
+  --btn-bg-hover: var(--bg-hover);
+  --btn-bg-active: var(--bg-active);
+  --btn-border: var(--border);
+  --btn-border-hover: var(--border-strong);
+  --btn-fg: var(--text-1);
+  --btn-primary-bg: var(--ink);
+  --btn-primary-bg-hover: var(--ink-hover);
+  --btn-brand-bg: var(--brand);
+  --btn-brand-bg-hover: var(--brand-deep);
+  --btn-danger-bg: var(--err);
+  --btn-danger-bg-hover: color-mix(in srgb, var(--err) 82%, #000);
+  --radius-pill: 999px;
+
+  /* ---- 文本高亮(搜索命中/引用强调,随主题变化,不再退回浏览器黄底) ---- */
+  --hl-bg: color-mix(in srgb, var(--brand) 22%, transparent);
+  --hl-fg: var(--text-1);
+
+  /* ---- 媒体黑底(图片/视频信箱区域)与终端深色局部主题 ---- */
+  --media-bg: #000;
+  --term-bg: #1e1e1e;
+  --term-bg-deep: #111;
+  --term-panel: #252526;
+  --term-panel-2: #2d2d2d;
+  --term-btn-bg-hover: #37373d;
+
   /* ---- 字体栈 ---- */
   --font:  "Inter","PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC","Segoe UI","Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;
   --font-mono: "JetBrains Mono","Cascadia Code","Consolas","Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",monospace;
@@ -151,6 +190,7 @@
   /* ---- 布局（跨页面硬约束；栏宽/栏高随 --ui-scale 等比,避免字大栏窄） ---- */
   --mempanel-w:   calc(320px * var(--ui-scale));
   --sidebar-w:    calc(280px * var(--ui-scale));   /* 侧栏展开态宽度(可拖拽 200–320) */
+  --wb-inspector-w: calc(352px * var(--ui-scale)); /* 检查器默认宽;窄断点在 toolbar.css 降档 */
   --titlebar-h:   calc(38px * var(--ui-scale));
   /* 对话页内容宽度:正文基准宽 ≈ 15px 中文 48 字/行(40–50 舒适区);
      输入卡与正文同轴同宽,共用 --content-w(设置 → 外观与首页可调)。 */
@@ -191,4 +231,16 @@ body{
 
 /* ---- 文本溢出工具类 ---- */
 .ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 多行截断:统一 1/2/3 行,避免各页面重复 -webkit-box 组合 */
+.clamp-1,.clamp-2,.clamp-3{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}
+.clamp-1{-webkit-line-clamp:1;line-clamp:1}
+.clamp-2{-webkit-line-clamp:2;line-clamp:2}
+.clamp-3{-webkit-line-clamp:3;line-clamp:3}
+/* 长英文/路径/URL 强制断行(中文仍按正常规则换行) */
+.break-any{overflow-wrap:anywhere;word-break:break-word}
+
+/* ---- 文本高亮(随主题,替代浏览器默认黄底) ---- */
+mark{background:var(--hl-bg);color:var(--hl-fg);padding:0 2px;border-radius:2px}
+::selection{background:var(--brand-soft);color:var(--text-1)}
 

@@ -23,6 +23,14 @@ const KIND_LABEL: Record<string, string> = {
   other: '其他',
 };
 
+/** 缓存语义标记:同一 cached 数值在包含式 / 排他式下含义不同,必须标出来。 */
+const CACHE_MODE_LABEL: Record<string, string> = {
+  openai_inclusive: '包含式',
+  anthropic_exclusive: '排他式',
+  unknown: '未知',
+  legacy: '旧口径',
+};
+
 export function UsageEntries({ data }: { data: UsageData }) {
   const [openRow, setOpenRow] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -89,7 +97,9 @@ export function UsageEntries({ data }: { data: UsageData }) {
                 <th>Key</th>
                 <th>状态</th>
                 <th>Token</th>
-                <th>缓存命中</th>
+                <th>命中</th>
+                <th>未命中</th>
+                <th>缓存写入</th>
                 <th>成本</th>
                 <th>首字</th>
               </tr>
@@ -125,6 +135,15 @@ export function UsageEntries({ data }: { data: UsageData }) {
                     <td className="mono">{e.total_tokens != null ? fmtNum(e.total_tokens) : '—'}</td>
                     <td className="mono">
                       {e.cached_tokens != null ? fmtNum(e.cached_tokens) : '未知'}
+                      {e.cache_mode && (
+                        <span className="set-hint"> {CACHE_MODE_LABEL[e.cache_mode] ?? e.cache_mode}</span>
+                      )}
+                    </td>
+                    <td className="mono">
+                      {e.uncached_input_tokens != null ? fmtNum(e.uncached_input_tokens) : '未知'}
+                    </td>
+                    <td className="mono">
+                      {e.cache_write_tokens != null ? fmtNum(e.cache_write_tokens) : '—'}
                     </td>
                     <td className="mono">
                       {fmtCostNano(e.cost_nano)}
@@ -134,7 +153,7 @@ export function UsageEntries({ data }: { data: UsageData }) {
                   </tr>
                   {openRow === e.id && (
                     <tr>
-                      <td colSpan={10}>
+                      <td colSpan={12}>
                         <div className="set-hint">
                           {e.cost_source ? `来源:${e.cost_source} · ` : ''}
                           {e.pricing_snapshot ? (
@@ -150,7 +169,7 @@ export function UsageEntries({ data }: { data: UsageData }) {
               ))}
               {data.entries.length === 0 && (
                 <tr>
-                  <td colSpan={10}>暂无记录</td>
+                  <td colSpan={12}>暂无记录</td>
                 </tr>
               )}
             </tbody>

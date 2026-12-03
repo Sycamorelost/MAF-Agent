@@ -66,16 +66,14 @@ pub async fn mcp_list_tools(
 
 /// 带 HITL 审批的工具调用 —— ChatStream 调用链:
 ///   1. 检查 session_allowed(会话内已标记的"始终允许") → 跳过审批
-///   2. 检查能力令牌(命中作用域即放行,与 dispatcher 主链路一致)
-///   3. register → emit Tauri event → await oneshot
-///   4. 收到 Allow → runtime.call_tool;收到 Deny → 返回 error
+///   2. register → emit Tauri event → await oneshot
+///   3. 收到 Allow → runtime.call_tool;收到 Deny → 返回 error
 #[tauri::command]
 pub async fn mcp_call_tool_with_approval(
     call: McpToolCall,
     app: AppHandle,
     runtime: State<'_, McpRuntime>,
     approvals: State<'_, ApprovalStore>,
-    capability: State<'_, mcp::CapabilityStore>,
 ) -> Result<mcp::McpToolResult, String> {
     // Phase 5e:ChatStream 真正走这里;Phase 5d 前端可以直接调测试
     let dir = data_dir_fn();
@@ -88,7 +86,7 @@ pub async fn mcp_call_tool_with_approval(
         return Ok(runtime.call_tool(call, dir).await);
     }
 
-    // 完全信任:跳过能力令牌和审批弹窗,直接调用(只保留审计)
+    // 完全信任:跳过审批弹窗,直接调用(只保留审计)
     let policy = mcp::approval::load_policy(&dir);
     if policy.mode == mcp::ApprovalMode::Full {
         mcp::audit(
@@ -97,26 +95,6 @@ pub async fn mcp_call_tool_with_approval(
             &call.server_name,
             &call.tool_name,
             "mode=full;跳过审批直接执行",
-        );
-        return Ok(runtime.call_tool(call, dir).await);
-    }
-
-    // 能力令牌(仅非完全信任模式消费;Full 模式已在上方提前返回)
-    let risk = mcp::approval::assess_risk(&call.server_name, &call.tool_name, &call.arguments);
-    let scope = mcp::builtin::capability_scope(&call.server_name, &call.tool_name, risk);
-    if let Some(cap) = capability.consume(scope) {
-        mcp::audit(
-            &dir,
-            "capability_use",
-            &call.server_name,
-            &call.tool_name,
-            &format!(
-                "cap={} label={} scope={} remaining={:?}",
-                cap.id,
-                cap.label,
-                scope.label(),
-                cap.remaining()
-            ),
         );
         return Ok(runtime.call_tool(call, dir).await);
     }
@@ -218,38 +196,4 @@ pub async fn mcp_resolve_approval(
 pub async fn mcp_clear_session_allowed(approvals: State<'_, ApprovalStore>) -> Result<(), String> {
     approvals.clear_session().await;
     Ok(())
-}
-
-// ============ Phase 6:白名单 Shell 命令(执行内核见 mcp::shell) ============
-
-#[tauri::command]
-pub async fn shell_whitelist_exec(
-    cmd: String,
-    args: Vec<String>,
-    cwd: Option<String>,
-    confirm_danger: Option<bool>,
-) -> Result<String, String> {
-    let data_dir = crate::paths::data_dir();
-    let cwd = cwd.as_deref();
-    let policy = crate::mcp::approval::load_policy(&data_dir);
-    let full = crate::mcp::approval::effective_mode(&policy, &data_dir, None)
-        == crate::mcp::ApprovalMode::Full;
-    // IPC 直调无会话上下文:不带取消与本轮预算
-    let ctl = crate::mcp::shell::ExecCtl::default();
-    if full {
-        if let Some(pattern) = crate::mcp::shell::dangerous_pattern(&cmd, &args)
-            && !confirm_danger.unwrap_or(false)
-        {
-            return Err(format!(
-                "DANGEROUS_CONFIRM:检测到高风险命令 `{}`(格式化/删数据/改系统等不可逆操作),\
-请确认后再执行。",
-                pattern.trim()
-            ));
-        }
-        // 该命令由设置页直接触发,无会话上下文 → 走全局默认工作区根
-        crate::mcp::shell::run_unrestricted(&cmd, &args, cwd, None, ctl).await
-    } else {
-        crate::mcp::shell::run(&cmd, &args, cwd, None, ctl).await
-    }
-    .map(|o| o.text)
 }

@@ -2,13 +2,6 @@ import { invoke } from '@tauri-apps/api/core';
 
 /** 工作区(相对路径基准目录)相关 IPC。 */
 
-export interface FsEntry {
-  name: string;
-  rel: string;
-  is_dir: boolean;
-  bytes: number;
-}
-
 export interface FsWriteResult {
   rel: string;
   bytes: number;
@@ -29,9 +22,6 @@ export interface FsBackup {
 
 export const fsWorkspaceInfo = () =>
   invoke<{ root: string; backups: string }>('fs_workspace_info');
-
-export const fsList = (rel?: string) =>
-  invoke<FsEntry[]>('fs_list', { rel: rel ?? null });
 
 /** 列出备份。sessionId 为字符串时只返回该会话的备份;null 时返回全部(全局回退)。 */
 export const fsBackupList = (sessionId?: string | null) =>
@@ -65,6 +55,30 @@ export const fsReadText = (
 
 /** 读取备份内容(diff 视图用;仅文本,截断 20 万字符)。 */
 export const fsBackupRead = (id: string) => invoke<string>('fs_backup_read', { id });
+
+/** 写入文本(自动建父目录;覆盖前备份)。 */
+export const fsWriteText = (path: string, content: string, sessionId?: string | null) =>
+  invoke<FsWriteResult>('fs_write_text', { path, content, sessionId: sessionId ?? null });
+
+/** 删除文件(先备份)。 */
+export const fsDelete = (path: string, sessionId?: string | null) =>
+  invoke<FsWriteResult>('fs_delete', { path, sessionId: sessionId ?? null });
+
+export interface FsSnapshot {
+  text: string;
+  bytes: number;
+}
+
+/**
+ * 精确读取整份文本(变更集冲突检测用)。
+ * 不存在返回 null;超过上限直接报错,不会返回截断内容。
+ */
+export const fsReadSnapshot = (path: string, sessionId?: string | null, maxBytes?: number) =>
+  invoke<FsSnapshot | null>('fs_read_snapshot', {
+    path,
+    maxBytes: maxBytes ?? null,
+    sessionId: sessionId ?? null,
+  });
 
 /** 在系统文件管理器中定位文件(目录直接打开)。传入会话 id 时按该会话工作区解析相对路径。 */
 export const fsReveal = (path: string, sessionId?: string | null) =>

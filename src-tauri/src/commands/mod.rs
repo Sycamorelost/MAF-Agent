@@ -5,9 +5,11 @@ pub mod attachment;
 pub mod attachment_center;
 pub mod attachment_quota;
 pub mod attachment_rejects;
-pub mod capability;
 pub mod datadir;
 pub mod deliverable;
+pub mod devserver;
+pub mod devverify;
+pub mod devworkbench;
 pub mod diagnostics;
 pub mod doc;
 pub mod export;
@@ -18,6 +20,10 @@ pub mod mcp_diagnosis;
 pub mod memory;
 pub mod notes;
 pub mod popout;
+pub mod preview_binary;
+pub mod preview_office;
+pub mod preview_source;
+pub mod preview_zip;
 pub mod projects;
 pub mod provider;
 pub mod search;
@@ -25,7 +31,9 @@ pub mod search_attachments;
 pub mod settings;
 pub mod snap_guard;
 pub mod tasks;
+pub mod terminal;
 pub mod tray;
+pub mod docfile;
 pub mod tutorial;
 pub mod websearch;
 /// 汇总所有 command handler,供 Builder.invoke_handler 注册。
@@ -97,14 +105,25 @@ macro_rules! all_commands {
             crate::commands::datadir::restart_app,
             // attachment(迭代 D1 / F7 附件中心);命令注册使用子模块原始路径。
             crate::commands::attachment::save::save_attachment,
+            crate::commands::attachment::save::save_attachment_from_path,
             crate::commands::attachment::save::extract_text_preview,
             crate::commands::attachment::save::read_attachment_data,
+            crate::commands::attachment::save::preview_get_asset_info,
+            crate::commands::attachment::save::preview_get_asset_info_by_path,
+            crate::commands::attachment::save::preview_read_attachment_text,
+            // M2 Office 结构化预览(docx/xlsx/pptx)
+            crate::commands::preview_office::preview_read_office,
+            // 统一 ZIP 预览(附件/产物/工作区)
+            crate::commands::preview_zip::preview_read_zip,
+            // 统一二进制预览(附件/产物/工作区)
+            crate::commands::preview_binary::preview_read_binary,
             crate::commands::attachment::center::list_all_attachments,
             crate::commands::attachment::center::insert_attachment_to_session,
             crate::commands::attachment::center::delete_attachment,
             // 会话级文档清单 + 附件中心导入(复用已解析块,不重新提取)
             crate::commands::attachment::center::list_session_docs,
             crate::commands::attachment::center::import_attachment_from_center,
+            crate::commands::attachment::center::copy_attachment_from_center,
             // 附件中心增强(F7.1):批量清理 / 失败重试 / 拒绝原因留存
             crate::commands::attachment_center::delete_attachments_batch,
             crate::commands::attachment_center::retry_attachment_extract,
@@ -179,19 +198,39 @@ macro_rules! all_commands {
             // 通用导出(另存为令牌 / 打印导出 PDF)
             crate::commands::export::pick_save_path,
             crate::commands::export::export_pdf,
+            // 文件阅读器:原生打开文件(md / txt)
+            crate::commands::export::pick_doc_file,
             // 全局搜索
             crate::commands::search::search_all,
             // 小窗 Popout
             crate::commands::popout::toggle_popout,
             crate::commands::popout::popout_open_state,
-            crate::commands::popout::move_popout,
-            crate::commands::popout::dock_popout,
             crate::commands::popout::set_popout_alpha,
+            // 文件阅读器:整份读取(不设字符上限)
+            crate::commands::docfile::doc_read_text,
             // 窗口行为:最大化 / 还原(关闭 Aero Snap 后仍需保留按钮能力)
             crate::commands::snap_guard::toggle_main_maximize,
             // 托盘自定义菜单动作(显示主窗 / 小窗 / 收起 / 退出)
             crate::commands::tray::tray_menu_action,
             crate::commands::tray::tray_menu_fit,
+            // M3 PTY 终端(用户交互 shell;Agent shell_exec 不经过这里)
+            crate::commands::terminal::shell::terminal_list_shells,
+            crate::commands::terminal::shell::terminal_create,
+            crate::commands::terminal::shell::terminal_input,
+            crate::commands::terminal::shell::terminal_resize,
+            crate::commands::terminal::shell::terminal_stop,
+            crate::commands::terminal::shell::terminal_list,
+            crate::commands::terminal::shell::terminal_replay,
+            // M4 项目画像(只读探测,无网络无执行)
+            crate::commands::devworkbench::dev_project_profile,
+            crate::commands::devworkbench::dev_project_profile_clear_cache,
+            // M5 本机 HTTP 健康探测(仅回环地址)
+            crate::commands::devverify::dev_http_probe,
+            // M5 开发服务器进程监管器(启动/停止/状态/列表)
+            crate::commands::devserver::dev_server_start,
+            crate::commands::devserver::dev_server_stop,
+            crate::commands::devserver::dev_server_status,
+            crate::commands::devserver::dev_server_list,
             // 知识库 / 笔记库(迭代 D8)
             crate::commands::notes::notes_list,
             crate::commands::notes::notes_get,
@@ -230,15 +269,8 @@ macro_rules! all_commands {
             crate::commands::mcp::mcp_get_tool_log,
             crate::commands::mcp::mcp_get_approval_policy,
             crate::commands::mcp::mcp_set_approval_policy,
-            // Phase 6:白名单 shell 命令(直接 Rust,极简安全)
-            crate::commands::mcp::shell_whitelist_exec,
             // C2:P0a 稳定性保底 —— mcp_doctor 诊断命令(二进制存在/版本/能否启动/失败原因)
             crate::commands::mcp_diagnosis::mcp_doctor,
-            // P2:能力令牌(预授权,仅内存)
-            crate::commands::capability::mcp_issue_capability,
-            crate::commands::capability::mcp_list_capabilities,
-            crate::commands::capability::mcp_revoke_capability,
-            crate::commands::capability::mcp_clear_capabilities,
             // P2:GUI 自动化策略与自检
             crate::commands::gui::gui_get_policy,
             crate::commands::gui::gui_save_policy,
@@ -248,16 +280,12 @@ macro_rules! all_commands {
             crate::commands::fs::fs_workspace_info,
             crate::commands::fs::fs_list,
             crate::commands::fs::fs_read_text,
+            crate::commands::fs::fs_read_snapshot,
             crate::commands::fs::fs_write_text,
             crate::commands::fs::fs_delete,
             crate::commands::fs::fs_backup_list,
             crate::commands::fs::fs_backup_read,
             crate::commands::fs::fs_restore,
-            crate::commands::fs::fs_export_docx,
-            crate::commands::fs::fs_export_xlsx,
-            crate::commands::fs::fs_extract_text,
-            crate::commands::fs::fs_zip_list,
-            crate::commands::fs::fs_zip_extract,
             crate::commands::fs::fs_open_workspace,
             crate::commands::fs::fs_pick_workspace_dir,
             crate::commands::fs::fs_open_backups,

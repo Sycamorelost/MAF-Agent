@@ -124,6 +124,15 @@ const TEMPLATES: &[Template] = &[
         ],
         hints: "论文体:摘要+关键词各一段,章节用 1/1.1/1.1.1 编号,表题在上、图注在下,参考文献 [1] 悬挂缩进。",
     },
+    Template {
+        id: "nature-article",
+        name: "Nature 学术文章",
+        profile: Profile::Paper,
+        numbering: HeadingNumbering::None,
+        keys: &["Nature 投稿", "Nature article"],
+        skeleton: &["摘要", "引言", "结果", "讨论", "Methods", "参考文献"],
+        hints: "Nature 学术文章:摘要不超过 200 词,正文引用为上标数字,Methods 不含图表,图注少于 300 词。",
+    },
     thesis::TEMPLATE,
     book::TEMPLATE,
     Template {
@@ -249,6 +258,7 @@ pub fn lookup(id: &str) -> Option<&'static Template> {
     let canonical = match key.as_str() {
         "公文" | "gongwen" => "official",
         "论文" | "学术论文" => "paper",
+        "nature" | "nature_article" | "自然论文" => "nature-article",
         "学位论文" | "毕业论文" | "thesis" => "thesis",
         "书稿" | "图书" | "book" => "book",
         "实验" | "实验报告" | "experiment" => "lab",
@@ -300,6 +310,15 @@ fn hits(text: &str, keys: &[&str]) -> usize {
     keys.iter().filter(|k| text.contains(*k)).count()
 }
 
+/// 最终版式的环境提示;当前仅公文需要本机字体可用性检查。
+pub fn font_warnings(style: &DocStyle) -> Vec<String> {
+    if style.heading_east_asia_levels.is_some() {
+        official::missing_font_warnings(style)
+    } else {
+        Vec::new()
+    }
+}
+
 /// 模板对应的版式(基础版式 + 模板覆盖)。
 pub fn style_of(id: &str) -> DocStyle {
     let t = lookup(id).unwrap_or(&TEMPLATES[TEMPLATES.len() - 1]);
@@ -319,72 +338,5 @@ pub fn style_of(id: &str) -> DocStyle {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn lookup_supports_ids_aliases_and_chinese() {
-        assert_eq!(lookup("paper").unwrap().id, "paper");
-        assert_eq!(lookup("论文").unwrap().id, "paper");
-        assert_eq!(lookup(" 纪要 ").unwrap().id, "minutes");
-        assert!(lookup("unknown").is_none());
-    }
-
-    #[test]
-    fn detects_official_by_document_number() {
-        let t = detect("关于××的请示", "××〔2026〕3 号\n主送机关:…");
-        assert_eq!(t.id, "official");
-    }
-
-    #[test]
-    fn detects_paper_lab_and_summary() {
-        assert_eq!(detect("排课问题研究", "摘要:本文…关键词:约束").id, "paper");
-        assert_eq!(detect("实验三 排课 CSP", "实验目的:…").id, "lab");
-        assert_eq!(detect("9 月工作总结", "完成情况:…").id, "summary");
-        assert_eq!(detect("周报", "本周完成若干事项").id, "summary");
-    }
-
-    #[test]
-    fn unknown_text_falls_back_to_general() {
-        assert_eq!(detect("随手记", "今天天气不错").id, "general");
-    }
-
-    #[test]
-    fn official_style_uses_gb9704_metrics() {
-        let s = style_of("official");
-        assert_eq!(s.margin_top, 2098);
-        assert_eq!(s.margin_bottom, 1984);
-        assert_eq!(s.margin_left, 1587);
-        assert_eq!(s.margin_right, 1474);
-        assert_eq!(s.body_size, 32); // 三号
-        assert_eq!(s.fixed_line, Some(580)); // 每页 22 行
-        assert_eq!(s.east_asia, "仿宋_GB2312");
-        assert_eq!(s.numbering, HeadingNumbering::Official);
-    }
-
-    #[test]
-    fn registers_thesis_and_book_with_specs() {
-        assert_eq!(lookup("thesis").unwrap().id, "thesis");
-        assert_eq!(lookup("学位论文").unwrap().id, "thesis");
-        assert_eq!(lookup("book").unwrap().id, "book");
-        let t = spec_of("thesis");
-        assert!(t.native_numbering && t.sectioned && t.declaration_page);
-        assert!(t.cover_fields.contains(&"指导教师"));
-        let b = spec_of("book");
-        assert!(b.chapter_list && b.chapter_first_page);
-        assert!(!b.declaration_page);
-        // 旧模板参数不受影响
-        assert!(!spec_of("paper").native_numbering);
-        assert!(!spec_of("general").sectioned);
-    }
-
-    #[test]
-    fn paper_and_lab_styles_keep_academic_metrics() {
-        let p = style_of("paper");
-        assert_eq!(p.body_size, 24);
-        assert_eq!(p.numbering, HeadingNumbering::Academic);
-        let l = style_of("lab");
-        assert!(l.three_line);
-        assert_eq!(l.numbering, HeadingNumbering::Official);
-    }
-}
+#[path = "tests.rs"]
+mod tests;

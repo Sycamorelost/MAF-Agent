@@ -103,7 +103,7 @@
   justify-content: space-between;
   gap: var(--space-2);
 }
-.handoff-option-name { font-size: var(--font-sub); font-weight: 600; color: var(--text-1); }
+.handoff-option-name { min-width: 0; font-size: var(--font-sub); font-weight: 600; color: var(--text-1); }
 .handoff-option-tokens { font-size: var(--font-micro); color: var(--text-4); }
 .handoff-option.active .handoff-option-tokens { color: var(--brand); }
 .handoff-option-desc { font-size: var(--font-caption); color: var(--text-3); margin-top: 4px; }

@@ -24,6 +24,7 @@ mod tests;
 mod chunk;
 mod read;
 mod search;
+pub(crate) mod stats;
 mod store;
 
 #[allow(unused_imports)]

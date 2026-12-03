@@ -14,7 +14,7 @@
 
 mod budget;
 mod engine;
-mod fetch;
+pub(crate) mod fetch;
 mod filter;
 pub(crate) mod page;
 mod policy;

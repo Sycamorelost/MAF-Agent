@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { copyText } from '../../lib/format';
 import type { ChatSelectionTool } from './useChatSelectionToolbar';
 
 interface ChatSelectionToolbarProps {
@@ -19,7 +20,7 @@ export function ChatSelectionToolbar({ selection, onClose, onQuote }: ChatSelect
       <button
         className="sel-ft-btn"
         onClick={() => {
-          void navigator.clipboard.writeText(selection.text).catch(() => {});
+          void copyText(selection.text);
           onClose();
         }}
         title="复制"

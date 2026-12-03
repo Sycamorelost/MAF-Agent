@@ -1,14 +1,21 @@
-//! 附件中心顶部栏:搜索、类型筛选、批量管理 / 拒绝记录入口;批量模式下附带操作条。
+//! 附件中心顶部栏:搜索、会话筛选、类型筛选、视图切换、批量管理 / 拒绝记录入口。
 
-import type { Kind } from './shared';
+import type { SessionOption } from '../../lib/attachments/filter';
 import { KIND_FILTERS } from './shared';
+import { Dropdown } from '../../components/Dropdown';
 import { IconCheck, IconInfo, IconSearch, IconTrash, IconX } from '../../components/icons';
+import type { Kind } from './shared';
 
 export interface AttachmentsHeaderProps {
   q: string;
   onQuery: (v: string) => void;
   kind: 'all' | Kind;
   onKind: (k: 'all' | Kind) => void;
+  sessionId: string;
+  onSession: (id: string) => void;
+  sessions: SessionOption[];
+  view: 'table' | 'card';
+  onView: (v: 'table' | 'card') => void;
   batchMode: boolean;
   selectedCount: number;
   shownCount: number;
@@ -26,6 +33,11 @@ export function AttachmentsHeader({
   onQuery,
   kind,
   onKind,
+  sessionId,
+  onSession,
+  sessions,
+  view,
+  onView,
   batchMode,
   selectedCount,
   shownCount,
@@ -37,6 +49,11 @@ export function AttachmentsHeader({
   onDeleteSelected,
   onOpenRejects,
 }: AttachmentsHeaderProps) {
+  const kindLabel = KIND_FILTERS.find((f) => f.key === kind)?.label ?? '全部';
+  const sessionLabel = sessionId === 'all'
+    ? '全部会话'
+    : (sessions.find((s) => s.id === sessionId)?.title ?? '全部会话');
+
   return (
     <>
       <div className="att-head">
@@ -55,16 +72,45 @@ export function AttachmentsHeader({
             </button>
           )}
         </div>
-        <div className="att-kinds">
-          {KIND_FILTERS.map((f) => (
-            <button
-              key={f.key}
-              className={`att-kind ${kind === f.key ? 'active' : ''}`}
-              onClick={() => onKind(f.key)}
-            >
-              {f.label}
-            </button>
-          ))}
+        <Dropdown
+          label={`会话：${sessionLabel}`}
+          title="按会话筛选"
+          ariaLabel="按会话筛选"
+          minWidth={200}
+          items={[
+            { key: 'all', label: '全部会话', checked: sessionId === 'all' },
+            ...sessions.map((s) => ({
+              key: s.id,
+              label: s.title,
+              hint: `${s.count} 个文件`,
+              checked: sessionId === s.id,
+            })),
+          ]}
+          onSelect={onSession}
+        />
+        <Dropdown
+          label={`类型：${kindLabel}`}
+          title="按文件类型筛选"
+          ariaLabel="按文件类型筛选"
+          minWidth={140}
+          items={KIND_FILTERS.map((f) => ({ key: f.key, label: f.label, checked: kind === f.key }))}
+          onSelect={(key) => onKind(key as 'all' | Kind)}
+        />
+        <div className="att-view" role="group" aria-label="视图">
+          <button
+            type="button"
+            className={`att-kind${view === 'table' ? ' active' : ''}`}
+            onClick={() => onView('table')}
+          >
+            列表
+          </button>
+          <button
+            type="button"
+            className={`att-kind${view === 'card' ? ' active' : ''}`}
+            onClick={() => onView('card')}
+          >
+            卡片
+          </button>
         </div>
         <div className="att-actions">
           <button

@@ -11,10 +11,10 @@
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import * as ipc from '../../lib/ipc';
+import { popoutOpenState, setPopoutAlpha, togglePopout } from '../../lib/ipc/window';
 import { useSessionsStore } from '../../stores/sessions';
 import { toErrorMessage } from '../../pages/chat/streamErrors';
 import { IconPlus, IconX } from '../icons';
@@ -60,7 +60,7 @@ function PopoutApp() {
     const un = listen('popout_shown', () => {
       if (alive) setOpened(true);
     });
-    invoke<boolean>('popout_open_state')
+    popoutOpenState()
       .then((v) => { if (alive && v) setOpened(true); })
       .catch(() => {});
     void refreshSessions().catch(() => {});
@@ -150,7 +150,7 @@ function PopoutApp() {
   // 透明度 → Rust 分层窗口
   useEffect(() => {
     localStorage.setItem('popout_opacity', String(opacity));
-    void invoke('set_popout_alpha', { alphaPct: opacity }).catch(() => {});
+    void setPopoutAlpha(opacity).catch(() => {});
   }, [opacity]);
 
   const pick = async (targetId: string) => {
@@ -239,7 +239,7 @@ function PopoutApp() {
           <button
             className="popout-x"
             title="关闭小窗(Esc)"
-            onClick={() => void invoke<boolean>('toggle_popout').catch(() => {})}
+            onClick={() => void togglePopout().catch(() => {})}
           >
             <IconX size={14} />
           </button>

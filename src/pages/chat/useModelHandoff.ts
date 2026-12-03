@@ -5,6 +5,10 @@ import { useSessionsStore } from '../../stores/sessions';
 import type { MemoryStrategy, SessionRow } from '../../lib/ipc';
 import * as ipc from '../../lib/ipc';
 import { estimateTokens } from '../../lib/memoryInject';
+import { resolveSessionModel } from './sessionModel';
+
+/** 兼容旧引用:会话模型解析已抽到 sessionModel.ts(纯函数,便于单测)。 */
+export { resolveSessionModel };
 
 /** D3.2:模型切换完成后的横幅数据。 */
 export interface SwitchBanner {
@@ -39,22 +43,6 @@ export function useModelHandoff({
   const [showInjected, setShowInjected] = useState(false);
   const prevModelRef = useRef<string | null>(null);
 
-  /** 解析会话记录的模型(provider/model;兼容旧的裸模型名)→ 首个可用目标(P1)。 */
-  const resolveSessionModel = (modelId: string | null) => {
-    if (!modelId) return null;
-    const { templates, hasKey } = useProvidersStore.getState();
-    const ready = templates.filter((t) => hasKey[t.id] && t.models.length > 0);
-    const i = modelId.indexOf('/');
-    if (i > 0) {
-      const pid = modelId.slice(0, i);
-      const m = modelId.slice(i + 1);
-      const t = ready.find((x) => x.id === pid);
-      return t && t.models.includes(m) ? { providerId: pid, model: m } : null;
-    }
-    const t = ready.find((x) => x.models.includes(modelId));
-    return t ? { providerId: t.id, model: modelId } : null;
-  };
-
   // 会话切换:重置交接弹窗与横幅
   useEffect(() => {
     setSwitchBanner(null);
@@ -63,7 +51,8 @@ export function useModelHandoff({
 
   // P1:进入会话时用会话记录的模型覆盖全局选择(每个对话可自定义模型),并同步交接基线
   useEffect(() => {
-    const target = resolveSessionModel(session?.model_id ?? null);
+    const { templates, hasKey } = useProvidersStore.getState();
+    const target = resolveSessionModel(session?.model_id ?? null, templates, hasKey);
     if (target) {
       prevModelRef.current = `${target.providerId}/${target.model}`;
       if (current?.providerId !== target.providerId || current?.model !== target.model) {
@@ -75,23 +64,26 @@ export function useModelHandoff({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, session?.model_id]);
 
-  /** 用户在弹窗中选定模型:显式触发切换与记忆交接(P1 显式化)。 */
+  /** 用户在弹窗中选定模型:显式触发切换与记忆交接(P1 显式化)。
+   *  双写:全局选择(单页现状) + 本会话 model_id(多面板并行时本会话立即生效)。 */
   const onPickModel = (providerId: string, model: string) => {
     const from =
       prevModelRef.current ?? (current ? `${current.providerId}/${current.model}` : null);
     const to = `${providerId}/${model}`;
     selectModel(providerId, model);
     prevModelRef.current = to;
+    if (sessionId) void setSessionModel(sessionId, to);
     if (from && from !== to && sessionId) setHandoff({ from, to });
   };
 
-  /** 取消交接:把模型回滚到切换前,避免静默切换(P4)。 */
+  /** 取消交接:把模型回滚到切换前,避免静默切换(P4);本会话同步回滚。 */
   const onCancelHandoff = () => {
     if (handoff) {
       const i = handoff.from.indexOf('/');
       if (i > 0) {
         prevModelRef.current = handoff.from;
         selectModel(handoff.from.slice(0, i), handoff.from.slice(i + 1));
+        if (sessionId) void setSessionModel(sessionId, handoff.from);
       }
     }
     setHandoff(null);

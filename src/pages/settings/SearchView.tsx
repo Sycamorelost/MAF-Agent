@@ -101,7 +101,7 @@ export function SearchView({
 
               {/* 高级区:自定义 MCP 服务(折叠,用 presetOnly 控制展开) */}
               <details className="set-details" style={{ marginTop: 'var(--space-2)' }}>
-                <summary style={{ cursor: 'pointer', color: 'var(--text-dim)', fontSize: 12 }}>
+                <summary style={{ cursor: 'pointer', color: 'var(--text-dim)', fontSize: 'var(--font-caption)' }}>
                   高级:自定义 MCP 搜索服务
                 </summary>
                 <div className="set-stack" style={{ marginTop: 'var(--space-2)' }}>
@@ -116,7 +116,7 @@ export function SearchView({
                       {mcpServerNames
                         .filter((n) => n !== '联网搜索')
                         .map((n) => (
-                          <option key={n} value={n}>
+                          <option key={n} value={n} title={n}>
                             {n}
                           </option>
                         ))}
@@ -131,7 +131,7 @@ export function SearchView({
                     >
                       <option value="">自动(挑名字含 search 的工具)</option>
                       {(searchCfg?.mcp_tool_names ?? []).map((t) => (
-                        <option key={t} value={t}>
+                        <option key={t} value={t} title={t}>
                           {t}
                         </option>
                       ))}
@@ -139,7 +139,7 @@ export function SearchView({
                   </div>
                   {/* 已启动 server 的工具列表预览 */}
                   {searchCfg && searchCfg.mcp_tool_names.length > 0 && (
-                    <div className="set-hint" style={{ color: 'var(--text-dim)', fontSize: 12 }}>
+                    <div className="set-hint" style={{ color: 'var(--text-dim)', fontSize: 'var(--font-caption)' }}>
                       已启动,工具:{searchCfg.mcp_tool_names.join('、')}
                     </div>
                   )}
@@ -207,7 +207,7 @@ export function SearchView({
             </div>
           )}
           {!searchTestStatus && !searchTesting && (
-            <div className="set-hint" style={{ marginTop: 'var(--space-1)', color: 'var(--text-dim)', fontSize: 12 }}>
+            <div className="set-hint" style={{ marginTop: 'var(--space-1)', color: 'var(--text-dim)', fontSize: 'var(--font-caption)' }}>
               「测试搜索」按当前选择立即执行(无需先保存),以便确认切换是否真的生效。
             </div>
           )}

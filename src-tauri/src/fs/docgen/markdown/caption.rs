@@ -54,7 +54,7 @@ pub(super) fn labeled_block(t: &str) -> Option<Block> {
     }
 }
 
-pub(super) fn is_reference_heading(text: &str) -> bool {
+pub(crate) fn is_reference_heading(text: &str) -> bool {
     let norm: String = text
         .chars()
         .filter(|c| !c.is_whitespace() && !matches!(c, '*' | '_' | '#'))

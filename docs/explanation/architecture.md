@@ -42,7 +42,7 @@
 | 构建块 | 位置 | 职责 |
 |---|---|---|
 | 前端应用 | `src/` | 路由（`pages/`）、组件（`components/`）、状态（`stores/`）、IPC 封装（`lib/ipc/`）、令牌化样式（`styles/`） |
-| IPC 命令层 | `src-tauri/src/commands/` | 187 个 `#[tauri::command]` 入口，参数校验与错误映射 |
+| IPC 命令层 | `src-tauri/src/commands/` | 210 个 `#[tauri::command]` 入口，参数校验与错误映射 |
 | Provider 层 | `src-tauri/src/provider/` | 服务商模板、模型卡、Key 轮换、DPAPI/AES-GCM 密钥链、计价 |
 | 会话与存储 | `src-tauri/src/db/` | schema 与迁移（`SCHEMA_VERSION`）、消息、分支、用量、索引、压缩快照 |
 | MCP / 工具层 | `src-tauri/src/mcp/` | 客户端（stdio / Streamable HTTP）、内置工具、审批与安全策略、命名空间 |

@@ -18,7 +18,8 @@ const SUMMARIZE_SYSTEM: &str = r#"你是 myAgent 的记忆提炼器。根据「�
 4. 「会话摘要」3-6 句滚动更新;「关键事实与结论」用列表;「待办 / 未决问题」用 - [ ] 复选框。
 5. 只记录长期有价值的信息(事实、结论、偏好、约束、待办);寒暄、闲聊、一次性细节不记录。
 6. 总长度控制在 2000 tokens 以内;逼近上限时优先压缩低价值细节,保留事实与待办。
-7. 「文档摘要」节只依据输入中给出的文档骨架与对话结论来写:每份文档 1-2 行(讲什么、关键结论、后续去哪查)。没有正文依据时不要编造数字、页码或原文。"#;
+7. 「文档摘要」节只依据输入中给出的文档骨架与对话结论来写:每份文档 1-2 行(讲什么、关键结论、后续去哪查)。没有正文依据时不要编造数字、页码或原文。
+8. 合并语义重复的条目;后续对话推翻旧结论时必须删除或改写旧条目,不得让矛盾结论并存。已完成待办应移除,需要保留记录时标记为 - [x] 并注明完成结论。"#;
 
 #[derive(Debug, Deserialize)]
 pub struct SummarizeMemoryInput {
@@ -250,6 +251,13 @@ mod tests {
             reasoning: String::new(),
             partial: false,
         }
+    }
+
+    #[test]
+    fn summarize_prompt_requires_consolidation_and_completion_updates() {
+        assert!(SUMMARIZE_SYSTEM.contains("合并语义重复"));
+        assert!(SUMMARIZE_SYSTEM.contains("推翻旧结论"));
+        assert!(SUMMARIZE_SYSTEM.contains("- [x]"));
     }
 
     /// P0-1 回归:批次必须按 id 升序排列(旧实现反序取最近 N 条)。

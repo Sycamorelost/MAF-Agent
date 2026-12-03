@@ -27,9 +27,10 @@ export function normalizeUrl(url: string): string {
   const kept = (query ?? '')
     .split('&')
     .filter((p) => p && !/^(utm_|from=|spm=|src=|ref=|share_token=)/.test(p));
-  // 「?」前的空白必须一并去掉，否则再次规范化会继续 trim，破坏幂等性。
-  const out = head.trim().replace(/\/+$/, '').toLowerCase();
-  return kept.length ? `${out}?${kept.join('&')}` : out;
+  // 「?」前后的空白与斜杠要去干净:去尾斜杠后可能留下空格,
+  // 再次规范化会继续 trim → 必须在这里一次收敛,保证幂等。
+  const out = head.trim().replace(/\/+$/, '').trim().toLowerCase();
+  return (kept.length ? `${out}?${kept.join('&')}` : out).trim();
 }
 
 /** 多条子查询的结果合并:URL 去重、同域最多 2 条、总量截断并重新编号。 */
@@ -56,7 +57,9 @@ const RULES = `使用规则：
 - 结论句必须能对应到某条片段或题干推导，否则标注「需核实」。
 - 「结论」级来源（只给答案、无推导）只能作为待验证线索，不得作为结论依据；与推导冲突时以推导为准并说明分歧。
 - 多源冲突时并列列出各源说法，并写明裁决依据（权威性 / 时间 / 与推导一致性）。
-- 只有单一来源支撑的结论标注「单一来源」；证据不足标「来源不足」，来源矛盾标「来源冲突（已并列）」。`;
+- 只有单一来源支撑的结论标注「单一来源」；证据不足标「来源不足」，来源矛盾标「来源冲突（已并列）」。
+- 需要正文细节、核对单一来源或验证片段是否断章取义时，直接用 web_fetch 打开上面已给出的 URL，不要用同一检索式重复搜索。
+- 每个子问题最多补检 2 次：优先换关键词或换来源；只有 web_fetch 失败（超时 / 403 / 空正文）才回退到检索补检，且同一地址不重复抓取。`;
 
 function fragment(text: string): string {
   const flat = text.replace(/\s+/g, ' ').trim();
@@ -64,14 +67,22 @@ function fragment(text: string): string {
   return chars.length > MAX_FRAGMENT ? `${chars.slice(0, MAX_FRAGMENT).join('')}…` : flat;
 }
 
+/** 注入时间的本地格式(YYYY-MM-DD HH:mm),供模型判断证据新鲜度。 */
+export function formatFetchedAt(d: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 /** 生成注入给模型的证据块(空来源返回空串,调用方据此跳过注入)。 */
-export function buildEvidenceBlock(sources: SourceItem[]): string {
+export function buildEvidenceBlock(sources: SourceItem[], now: Date = new Date()): string {
   if (sources.length === 0) return '';
   const rows = sources.map((s) => {
     const date = (s.published ?? '').slice(0, 10) || '日期未知';
     const kind = s.evidence || '观点';
     const text = fragment(s.summary?.trim() || s.snippet || '（无摘要）');
-    return `[${s.id}] ${s.title} | ${domainOf(s.url)} | ${date} | 证据类型：${kind}\n片段：${text}`;
+    // 带上完整 URL:模型需要原文时可直接 web_fetch,不必用同一检索式重搜
+    const link = s.url?.trim() ? `URL：${s.url.trim()}` : 'URL：（该条只有摘要，需另行核实）';
+    return `[${s.id}] ${s.title} | ${domainOf(s.url)} | ${date} | 证据类型：${kind}\n${link}\n片段：${text}`;
   });
-  return `【联网证据 · 共 ${sources.length} 条】\n${rows.join('\n\n')}\n\n${RULES}`;
+  return `【联网证据 · 共 ${sources.length} 条 · 检索于 ${formatFetchedAt(now)}】\n${rows.join('\n\n')}\n\n${RULES}`;
 }

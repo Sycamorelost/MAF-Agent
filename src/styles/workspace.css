@@ -1,0 +1,381 @@
+/* 工作区:标签条 + 分割树 + 面板(会话 / 文件阅读器)。
+ * 视觉约束:单一容器圆角/边框,工具栏与内容不再分层;全部尺寸随 --ui-scale 缩放。
+ */
+
+.wsp {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: var(--bg-frame);
+  color: var(--text-1);
+}
+
+/* ---------- 标签条:与面板共用主会话底板,不再是一条独立白条 ---------- */
+
+.wsp-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: var(--space-1) var(--space-2) 0;
+  background: transparent;
+}
+
+.wsp-tab-list {
+  display: flex; align-items: stretch; gap: 0; flex: 1 1 auto;
+  min-width: 0; height: calc(30px * var(--ui-scale));
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+}
+
+.wsp-tab-list::-webkit-scrollbar { display: none; }
+
+/* 浏览器式标签:等分宽度,数量增加时一起收窄,低于最小宽度后横向滚动 */
+.wsp-tab {
+  position: relative; display: flex; align-items: center;
+  flex: 1 1 0; min-width: calc(84px * var(--ui-scale)); max-width: calc(220px * var(--ui-scale));
+  height: auto; padding: 0 calc(2px * var(--ui-scale)) 0 var(--space-2);
+  border: 1px solid transparent; border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+  background: transparent; color: var(--text-2); cursor: default;
+}
+
+/* 标签之间的细分隔线;悬停或激活时隐藏相邻线 */
+.wsp-tab + .wsp-tab::before {
+  content: ''; position: absolute; left: 0; top: 26%; bottom: 26%;
+  width: 1px; background: var(--border);
+}
+
+.wsp-tab:hover::before,
+.wsp-tab:hover + .wsp-tab::before,
+.wsp-tab.is-on::before,
+.wsp-tab.is-on + .wsp-tab::before { background: transparent; }
+
+.wsp-tab:hover { background: var(--bg-hover); color: var(--text-1); }
+
+.wsp-tab.is-on {
+  border-color: var(--border);
+  border-bottom-color: var(--bg-surface);
+  background: var(--bg-surface);
+  color: var(--text-1);
+}
+
+.wsp-tab.is-dragging { opacity: .6; }
+
+.wsp-tab-main {
+  display: flex; align-items: center; gap: calc(4px * var(--ui-scale));
+  flex: 1 1 auto; min-width: 0; height: 100%; padding: 0;
+  border: 0; background: transparent; color: inherit;
+  font-size: var(--font-caption); cursor: inherit;
+}
+
+.wsp-tab-icon { display: inline-flex; flex: 0 0 auto; color: currentColor; opacity: .8; }
+
+.wsp-tab-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wsp-tab-x {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 auto; width: calc(20px * var(--ui-scale)); height: calc(20px * var(--ui-scale));
+  margin: 0 calc(2px * var(--ui-scale)); padding: 0;
+  border: 0; border-radius: var(--radius-s); background: transparent;
+  color: var(--text-3); opacity: 0; cursor: pointer;
+}
+
+/* 浏览器行为:非当前标签收起关闭键,悬停/激活时再显示,避免标签拥挤 */
+.wsp-tab:hover .wsp-tab-x,
+.wsp-tab.is-on .wsp-tab-x,
+.wsp-tab-x:focus-visible { opacity: 1; }
+
+.wsp-tab-x:hover { background: var(--bg-surface); color: var(--text-1); }
+
+.wsp-add { flex: 0 0 auto; }
+
+/* 「+」:无箭头图标按钮,与 .wsp-icon-btn 同宽、不收缩,避免被截断 */
+.wsp-add .dd-trigger {
+  width: calc(24px * var(--ui-scale)); min-width: calc(24px * var(--ui-scale));
+  flex: 0 0 auto; overflow: visible;
+}
+
+/* 标签条里的下拉(添加面板 / 布局)不参与收缩,避免文字被压成「布…」 */
+.wsp-tabs > .dd { flex: 0 0 auto; }
+
+.wsp-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(24px * var(--ui-scale));
+  height: calc(24px * var(--ui-scale));
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.wsp-icon-btn:hover { background: var(--bg-hover); color: var(--text-1); }
+/* 已打开检查器的面板:入口保持品牌色,提示当前检查器归属 */
+.wsp-icon-btn.is-on { color: var(--brand); }
+
+.wsp-tabs-gap { flex: 0 0 auto; width: calc(4px * var(--ui-scale)); }
+
+/* ---------- 分割树 ---------- */
+
+.wsp-body {
+  flex: 1 1 auto;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.wsp-split {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.wsp-split.is-row { flex-direction: row; }
+.wsp-split.is-column { flex-direction: column; }
+
+.wsp-split-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.wsp-divider {
+  flex: 0 0 auto;
+  background: transparent;
+  position: relative;
+  z-index: var(--z-base);
+}
+
+.wsp-divider.is-row {
+  width: calc(6px * var(--ui-scale));
+  cursor: col-resize;
+}
+
+.wsp-divider.is-column {
+  height: calc(6px * var(--ui-scale));
+  cursor: row-resize;
+}
+
+.wsp-divider::after {
+  content: '';
+  position: absolute;
+  inset: 30%;
+  border-radius: var(--radius-s);
+  background: var(--border);
+  opacity: 0;
+}
+
+.wsp-divider:hover::after { opacity: 1; }
+
+/* ---------- 面板 ---------- */
+
+.wsp-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--bg-frame);
+}
+
+.wsp-cell.is-active { border-color: var(--brand-line); }
+.wsp-cell.is-dragging { opacity: .72; }
+
+.wsp-pane-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 0 0 auto;
+  min-width: 0;
+  height: calc(26px * var(--ui-scale));
+  padding: 0 var(--space-1) 0 calc(4px * var(--ui-scale));
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+.wsp-pane-head:active { cursor: grabbing; }
+
+.wsp-pane-grip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--text-4);
+}
+
+.wsp-pane-title {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(4px * var(--ui-scale));
+  min-width: 0;
+  color: var(--text-2);
+  font-size: var(--font-micro);
+}
+
+.wsp-pane-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wsp-pane-pick { display: inline-flex; min-width: 0; max-width: 70%; }
+
+.wsp-pane-select {
+  height: calc(20px * var(--ui-scale));
+  padding: 0 calc(4px * var(--ui-scale));
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--font-micro);
+}
+
+.wsp-pane-select:hover { border-color: var(--border); background: var(--bg-surface); }
+
+.wsp-pane-spacer { flex: 1 1 auto; }
+
+.wsp-pane-x { width: calc(20px * var(--ui-scale)); height: calc(20px * var(--ui-scale)); }
+
+.wsp-pane-body {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.wsp-pane-body > * {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.wsp-cell > .docw { flex: 1 1 auto; min-height: 0; }
+
+.wsp-empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-4);
+  color: var(--text-3);
+  font-size: var(--font-caption);
+  text-align: center;
+}
+
+.wsp-empty-tip { color: var(--text-3); }
+
+/* ---------- 分屏热区 ---------- */
+
+.wsp-dz {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-base);
+}
+
+.wsp-dz-zone {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed transparent;
+  border-radius: var(--radius-s);
+  transition: background var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out);
+}
+
+.wsp-dz-zone.is-left { left: 0; top: 25%; bottom: 25%; width: 25%; }
+.wsp-dz-zone.is-right { right: 0; top: 25%; bottom: 25%; width: 25%; }
+.wsp-dz-zone.is-top { top: 0; left: 25%; right: 25%; height: 25%; }
+.wsp-dz-zone.is-bottom { bottom: 0; left: 25%; right: 25%; height: 25%; }
+.wsp-dz-zone.is-center { inset: 25%; }
+
+.wsp-dz-zone.is-over {
+  border-color: var(--brand-line);
+  background: var(--brand-soft);
+}
+
+.wsp-dz-tip {
+  max-width: 90%;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--bg-surface);
+  color: var(--brand);
+  font-size: var(--font-micro);
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.wsp-dz-zone.is-over .wsp-dz-tip { opacity: 1; }
+
+/* ---------- 拖拽浮层 / 提示 ---------- */
+
+.wsp-drag-chip {
+  position: fixed;
+  z-index: var(--z-toast);
+  max-width: calc(240px * var(--ui-scale));
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--brand-line);
+  border-radius: var(--radius-s);
+  background: var(--bg-surface);
+  color: var(--brand);
+  font-size: var(--font-caption);
+  box-shadow: var(--shadow-card-h);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.wsp-drag-chip.is-ghost { position: fixed; }
+
+.wsp-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(28px * var(--ui-scale));
+  transform: translateX(-50%);
+  z-index: var(--z-toast);
+  max-width: min(calc(560px * var(--ui-scale)), 92vw);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-m);
+  background: var(--ink);
+  color: var(--bg-surface);
+  font-size: var(--font-caption);
+  box-shadow: var(--shadow-card-h);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+/* 窄窗口:标签条只保留图标按钮与布局入口,避免溢出 */
+@media (max-width: 720px) {
+  .wsp-tabs { gap: calc(2px * var(--ui-scale)); }
+  .wsp-tab {
+    max-width: calc(150px * var(--ui-scale));
+    min-width: calc(60px * var(--ui-scale));
+  }
+}

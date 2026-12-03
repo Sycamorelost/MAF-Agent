@@ -16,10 +16,6 @@ export const listSessions = () => invoke<SessionRow[]>('list_sessions');
 /** 已归档会话列表(侧栏「已归档」分组)。 */
 export const listArchivedSessions = () => invoke<SessionRow[]>('list_archived_sessions');
 
-/** 单个会话归档 / 恢复(V41)。 */
-export const setSessionArchived = (id: string, archived: boolean) =>
-  invoke<void>('set_session_archived', { id, archived });
-
 /** 批量归档 / 恢复,返回处理条数。 */
 export const setSessionsArchived = (ids: string[], archived: boolean) =>
   invoke<number>('set_sessions_archived', { ids, archived });
@@ -30,8 +26,6 @@ export const setSessionsProject = (ids: string[], projectId: string | null) =>
 
 /** 批量删除会话,返回删除条数。 */
 export const deleteSessions = (ids: string[]) => invoke<number>('delete_sessions', { ids });
-
-export const getSession = (id: string) => invoke<SessionRow | null>('get_session', { id });
 
 // ============ harness 任务清单 ============
 
@@ -86,17 +80,6 @@ export const deleteSessionIfEmpty = (id: string) =>
 export const pruneEmptySessions = (graceSecs?: number) =>
   invoke<string[]>('prune_empty_sessions', { graceSecs: graceSecs ?? null });
 
-export const updateSessionSettings = (
-  id: string,
-  systemPrompt: string | null,
-  maxContextMessages: number,
-) =>
-  invoke<void>('update_session_settings', {
-    id,
-    systemPrompt,
-    maxContextMessages,
-  });
-
 /** 更新会话的对话内联网开关。 */
 export const setSessionWebSearch = (id: string, enabled: boolean) =>
   invoke<void>('set_session_web_search', { id, enabled });
@@ -125,9 +108,6 @@ export const deleteAgentTemplate = (agentId: string) =>
 
 /** 恢复所有被用户删除的内置智能体(默认助手除外的内置)。 */
 export const restoreBuiltinAgents = () => invoke<void>('restore_builtin_agents');
-
-export const exportAgentTemplate = (agentId: string) =>
-  invoke<string>('export_agent_template', { agentId });
 
 /** 导出智能体并弹出原生「另存为」对话框;用户取消返回 null,成功返回实际写入路径。 */
 export const exportAgentToFile = (agentId: string) =>

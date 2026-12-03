@@ -323,12 +323,15 @@ pub fn resolve_text(text: &str, scan: &Scan, line: usize, diags: &mut Vec<Diagno
             match scan.lookup(key) {
                 Some(label) => out.push_str(&label.kind.render(label.number)),
                 None => {
-                    diags.push(Diagnostic::new(
-                        Severity::Warning,
-                        "REF-UNKNOWN",
-                        format!("引用了不存在的标签 {key},已保留原文"),
-                        line,
-                    ));
+                    // 非图表/章节前缀交给文献引用层；未知文献只由该层提示一次。
+                    if key_kind(key).is_some() {
+                        diags.push(Diagnostic::new(
+                            Severity::Warning,
+                            "REF-UNKNOWN",
+                            format!("引用了不存在的标签 {key},已保留原文"),
+                            line,
+                        ));
+                    }
                     out.extend(&chars[i..=end]);
                 }
             }
@@ -381,19 +384,14 @@ fn caption_kind_of(clean: &str, marker: Option<&str>) -> Option<LabelKind> {
 }
 
 fn key_kind(key: &str) -> Option<LabelKind> {
-    let prefix = key.split_once('-').map(|(p, _)| p)?;
-    LabelKind::from_prefix(prefix)
+    LabelKind::from_prefix(key.split_once('-').map(|(p, _)| p)?)
 }
 
 /// 生成合法 Word 书签名(`_Ref_` 前缀,仅字母/数字/下划线)。
 fn bookmark_name(key: &str) -> String {
     let mut name = String::from("_Ref_");
     for c in key.chars() {
-        if c.is_ascii_alphanumeric() {
-            name.push(c);
-        } else {
-            name.push('_');
-        }
+        name.push(if c.is_ascii_alphanumeric() { c } else { '_' });
     }
     name.truncate(40);
     name

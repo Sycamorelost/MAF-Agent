@@ -15,6 +15,9 @@ interface Item {
 
 type Filter = 'all' | 'ok' | 'err';
 
+/** 单次渲染的工具流水条数:超出部分折叠为「显示更早」。 */
+const RENDER_STEP = 200;
+
 function fmtTime(created: string): string {
   const m = /(\d{2}):(\d{2}):(\d{2})/.exec(created);
   return m ? `${m[1]}:${m[2]}:${m[3]}` : created;
@@ -30,6 +33,7 @@ export function ToolStreamTab({ data }: { data: WorkbenchData }) {
   const [filter, setFilter] = useState<Filter>('all');
   /** 「跳过」的失败项(仅本视图内隐藏,不改动消息数据)。 */
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
+  const [limit, setLimit] = useState(RENDER_STEP);
 
   const all: Item[] = useMemo(
     () => data.traces.map((s, i) => ({ s, k: `${s.messageId}:${i}` })),
@@ -51,6 +55,10 @@ export function ToolStreamTab({ data }: { data: WorkbenchData }) {
     ({ s, k }) =>
       !skipped.has(k) && (filter === 'all' || (filter === 'ok' ? s.trace.ok : !s.trace.ok)),
   );
+  // 窗口化:默认只渲染最近 RENDER_STEP 条,更早的按需展开。
+  // 长会话一次挂满几百条流水会拖慢页签切换与流式渲染。
+  const hiddenCount = Math.max(0, visible.length - limit);
+  const shown = hiddenCount > 0 ? visible.slice(-limit) : visible;
 
   const filters: [Filter, string, number][] = [
     ['all', '全部', all.length],
@@ -95,7 +103,16 @@ export function ToolStreamTab({ data }: { data: WorkbenchData }) {
         <span className="n">倒序 · 保留 7 天</span>
       </div>
       {visible.length === 0 && <div className="insp-empty">该筛选下没有工具调用。</div>}
-      {visible.map(({ s, k }) => {
+      {hiddenCount > 0 && (
+        <button
+          type="button"
+          className="insp-more"
+          onClick={() => setLimit((n) => n + RENDER_STEP)}
+        >
+          显示更早的 {Math.min(hiddenCount, RENDER_STEP)} 条(共 {hiddenCount} 条未显示)
+        </button>
+      )}
+      {shown.map(({ s, k }) => {
         const jump = () => {
           if (s.messageId > 0) setSearchParams({ msg: String(s.messageId) });
         };

@@ -1,5 +1,9 @@
 //! 会话生成的模块级 runtime:生成的生命周期不随页面组件挂载/卸载而变化。
 //!
+//! 并行结论:单进程 + 每会话独立异步任务。run 本体由后端 `tauri::async_runtime`
+//! 独立推进,前端只对同一 sessionId 互斥(`runBySession`),跨会话并行、不设全局
+//! 队列或上限;多进程会造成状态双写、SQLite 写锁与 MCP/终端句柄重复,故不采用。
+//!
 //! 后端把每个 chunk 以 `chat:run { run_id, seq, chunk }` 广播,结束时发
 //! `chat:run_end { run_id, status }`;这里全局只监听一次,按 seq 去重后写入
 //! messages store,结束时统一落库。页面重挂只需继续读 store;

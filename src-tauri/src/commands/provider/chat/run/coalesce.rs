@@ -282,8 +282,12 @@ mod tests {
                 finish_reason: None,
                 prompt_tokens: None,
                 completion_tokens: None,
+                total_tokens: None,
                 reasoning_tokens: None,
                 cached_tokens: None,
+                cache_write_tokens: None,
+                uncached_input_tokens: None,
+                cache_mode: crate::provider::CacheMode::Unknown,
             },
             StreamChunk::Error {
                 message: "failed".into(),

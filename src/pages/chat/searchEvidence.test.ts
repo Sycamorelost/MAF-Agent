@@ -6,6 +6,7 @@ import {
   MAX_SOURCES,
   buildEvidenceBlock,
   domainOf,
+  formatFetchedAt,
   mergeSources,
   normalizeUrl,
 } from './searchEvidence';
@@ -46,7 +47,7 @@ describe('mergeSources(P0-2 跨检索式合并)', () => {
 });
 
 describe('buildEvidenceBlock(P0-3 证据分级注入)', () => {
-  it('输出标题/域名/日期/证据类型与片段', () => {
+  it('输出标题/域名/日期/证据类型、完整 URL 与片段', () => {
     const block = buildEvidenceBlock([
       item(1, 'https://example.edu.cn/p', {
         title: '预编码定义',
@@ -55,9 +56,21 @@ describe('buildEvidenceBlock(P0-3 证据分级注入)', () => {
         published: '2024-05-01T08:00:00Z',
       }),
     ]);
-    expect(block).toContain('【联网证据 · 共 1 条】');
+    expect(block).toContain('【联网证据 · 共 1 条');
     expect(block).toContain('[1] 预编码定义 | example.edu.cn | 2024-05-01 | 证据类型：原理');
+    expect(block).toContain('URL：https://example.edu.cn/p');
     expect(block).toContain('片段：预编码是在发送端……');
+  });
+
+  it('检索时间与「优先 web_fetch、每轮最多补检 2 次」规则随证据注入', () => {
+    const block = buildEvidenceBlock(
+      [item(1, 'https://a.com/x')],
+      new Date(2026, 11, 2, 9, 5),
+    );
+    expect(block).toContain('检索于 2026-12-02 09:05');
+    expect(block).toContain('web_fetch');
+    expect(block).toContain('最多补检 2 次');
+    expect(formatFetchedAt(new Date(2026, 0, 3, 8, 7))).toBe('2026-01-03 08:07');
   });
 
   it('携带答案页规则、冲突规则与单一来源标注要求', () => {

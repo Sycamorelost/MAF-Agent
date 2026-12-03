@@ -154,13 +154,45 @@ pub fn write_tool_defs() -> Vec<ToolDef> {
                     "subtitle": { "type": "string", "description": "副标题(封面用,可选)" },
                     "template": {
                         "type": "string",
-                        "enum": ["official", "paper", "thesis", "book", "lab", "practice", "summary", "notice", "minutes", "general", "whitepaper", "manual", "news"],
+                        "enum": ["official", "paper", "nature-article", "thesis", "book", "lab", "practice", "summary", "notice", "minutes", "general", "whitepaper", "manual", "news"],
                         "description": "文体模板;省略则按标题与需求自动识别;thesis 学位论文 / book 书稿(支持尾注与索引) / whitepaper 品牌白皮书 / manual 版本手册 / news 新闻稿"
                     },
                     "profile": {
                         "type": "string",
                         "enum": ["experiment", "paper", "practice", "general"],
                         "description": "旧版用途参数,优先用 template"
+                    },
+                    "doc_kind": {
+                        "type": "string",
+                        "enum": ["article", "experiment-report", "official", "business", "manual", "book", "general"],
+                        "description": "文档用途;article / experiment-report 默认启用学术引用与质量检查,其他类型不启用"
+                    },
+                    "citation_style": {
+                        "type": "string",
+                        "enum": ["auto", "none", "gb7714", "nature"],
+                        "description": "引用样式;auto 按用途选择,显式值优先;none 不处理引用"
+                    },
+                    "strict_academic": { "type": "boolean", "description": "额外启用 Nature 结构与质量检查;不改变中文字体" },
+                    "official_strict": { "type": "boolean", "description": "启用正式公文结构件并强制 official 版式:版头红线、主送、落款、版记与奇偶页码;默认 false,不影响普通 official" },
+                    "references": {
+                        "type": "array",
+                        "description": "CSL-JSON 文献数组;正文用 [@id] 或 [@a; @b] 引用,按首次出现顺序编号并自动生成 References/参考文献",
+                        "items": {
+                            "type": "object",
+                            "required": ["id", "type", "title"],
+                            "properties": {
+                                "id": { "type": "string" },
+                                "type": { "type": "string", "description": "如 article-journal / book / chapter / dataset / preprint / webpage" },
+                                "title": { "type": "string" },
+                                "author": { "type": "array", "items": { "type": "object", "properties": { "family": { "type": "string" }, "given": { "type": "string" }, "literal": { "type": "string" } } } },
+                                "container-title": { "type": "string" },
+                                "container-title-short": { "type": "string" },
+                                "volume": { "type": "string" }, "issue": { "type": "string" }, "page": { "type": "string" },
+                                "publisher": { "type": "string" }, "publisher-place": { "type": "string" },
+                                "issued": { "type": "object", "properties": { "date-parts": { "type": "array" } } },
+                                "DOI": { "type": "string" }, "URL": { "type": "string" }
+                            }
+                        }
                     },
                     "toc": { "type": "boolean", "description": "是否生成自动目录;省略时按文体默认" },
                     "meta": {
@@ -207,13 +239,45 @@ pub fn write_tool_defs() -> Vec<ToolDef> {
                     "body": { "type": "string", "description": "正文,按 Markdown 解析;表格用管道语法,表题紧邻表格上一行;公式用 $...$ / $$...$$ 写 LaTeX 原式" },
                     "template": {
                         "type": "string",
-                        "enum": ["official", "paper", "thesis", "book", "lab", "practice", "summary", "notice", "minutes", "general", "whitepaper", "manual", "news"],
+                        "enum": ["official", "paper", "nature-article", "thesis", "book", "lab", "practice", "summary", "notice", "minutes", "general", "whitepaper", "manual", "news"],
                         "description": "文体模板:official 公文 / paper 论文 / thesis 学位论文 / book 书稿 / lab 实验报告 / practice 实践调研 / summary 工作总结 / notice 通知 / minutes 会议纪要 / whitepaper 品牌白皮书 / manual 版本手册 / news 新闻稿 / general 通用;省略则自动识别"
                     },
                     "profile": {
                         "type": "string",
                         "enum": ["experiment", "paper", "practice", "general"],
                         "description": "旧版用途参数,优先用 template;两者都省略时自动识别"
+                    },
+                    "doc_kind": {
+                        "type": "string",
+                        "enum": ["article", "experiment-report", "official", "business", "manual", "book", "general"],
+                        "description": "文档用途;article / experiment-report 默认启用学术引用与质量检查,其他类型不启用"
+                    },
+                    "citation_style": {
+                        "type": "string",
+                        "enum": ["auto", "none", "gb7714", "nature"],
+                        "description": "引用样式;auto 按用途选择,显式值优先;none 不处理引用"
+                    },
+                    "strict_academic": { "type": "boolean", "description": "额外启用 Nature 结构与质量检查;不改变中文字体" },
+                    "official_strict": { "type": "boolean", "description": "启用正式公文结构件并强制 official 版式:版头红线、主送、落款、版记与奇偶页码;默认 false,不影响普通 official" },
+                    "references": {
+                        "type": "array",
+                        "description": "CSL-JSON 文献数组;正文用 [@id] 或 [@a; @b] 引用,按首次出现顺序编号并自动生成 References/参考文献",
+                        "items": {
+                            "type": "object",
+                            "required": ["id", "type", "title"],
+                            "properties": {
+                                "id": { "type": "string" },
+                                "type": { "type": "string", "description": "如 article-journal / book / chapter / dataset / preprint / webpage" },
+                                "title": { "type": "string" },
+                                "author": { "type": "array", "items": { "type": "object", "properties": { "family": { "type": "string" }, "given": { "type": "string" }, "literal": { "type": "string" } } } },
+                                "container-title": { "type": "string" },
+                                "container-title-short": { "type": "string" },
+                                "volume": { "type": "string" }, "issue": { "type": "string" }, "page": { "type": "string" },
+                                "publisher": { "type": "string" }, "publisher-place": { "type": "string" },
+                                "issued": { "type": "object", "properties": { "date-parts": { "type": "array" } } },
+                                "DOI": { "type": "string" }, "URL": { "type": "string" }
+                            }
+                        }
                     },
                     "toc": { "type": "boolean", "description": "是否生成自动目录;省略时学术类默认开启" },
                     "meta": {
@@ -292,6 +356,7 @@ pub fn write_tool_defs() -> Vec<ToolDef> {
             }),
         ),
     ];
+    super::docx_fields::add_docx_shared_fields(&mut defs);
     defs.extend(super::media::write_media_tool_defs());
     defs
 }

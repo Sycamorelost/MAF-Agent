@@ -34,12 +34,20 @@ export interface UsageTotals {
   output_tokens: number;
   /** 缓存命中输入 token(成功请求;厂商未上报的不计入) */
   cached_tokens: number;
-  /** 未命中输入 token(成功请求) */
+  /** 未命中输入 token(成功请求;解析层按语义算出,聚合只求和) */
   uncached_input_tokens: number;
   /** 厂商未上报缓存用量的成功请求数(未知 ≠ 0 命中) */
   cache_unknown_requests: number;
-  /** 缓存命中率 0..1,分母为(命中 + 未命中)输入 token */
+  /** 缓存命中 Token 占比 0..1,分母为(命中 + 未命中)输入 token */
   cache_hit_rate: number;
+  /** 缓存命中(cached > 0)的成功请求数 */
+  hit_requests: number;
+  /** 已上报缓存的成功请求数(请求命中率分母) */
+  reported_requests: number;
+  /** 请求命中率 0..1 = hit_requests / reported_requests */
+  request_hit_rate: number;
+  /** 旧口径(cache_mode = legacy)的成功请求数:数值沿用回填值,不重算 */
+  legacy_requests: number;
 }
 
 export interface UsageGroup {
@@ -60,6 +68,12 @@ export interface UsageGroup {
   cached_tokens: number;
   /** 该分组未命中输入 token */
   uncached_input_tokens: number;
+  /** 该分组厂商未上报缓存的成功请求数 */
+  cache_unknown_requests: number;
+  /** 该分组缓存命中(cached > 0)的成功请求数 */
+  hit_requests: number;
+  /** 该分组已上报缓存的成功请求数(请求命中率分母) */
+  reported_requests: number;
 }
 
 export interface UsageSummary {
@@ -91,6 +105,12 @@ export interface UsageEntry {
   reasoning_tokens: number | null;
   /** 缓存命中输入 token(V17;null = 厂商未返回,未知 ≠ 0) */
   cached_tokens: number | null;
+  /** 缓存写入 token(V46;Anthropic 的 cache_creation_input_tokens) */
+  cache_write_tokens: number | null;
+  /** 未命中输入 token(V46;解析层按语义算出) */
+  uncached_input_tokens: number | null;
+  /** 缓存口径标记:openai_inclusive / anthropic_exclusive / unknown / legacy */
+  cache_mode: string | null;
   first_token_ms: number | null;
   total_ms: number | null;
   created_at: number;
@@ -135,6 +155,10 @@ export interface SessionUsageStats {
   uncached_tokens: number;
   total_tokens: number;
   cache_unknown_requests: number;
+  /** 缓存命中(cached > 0)的成功请求数 */
+  hit_requests: number;
+  /** 已上报缓存的成功请求数 */
+  reported_requests: number;
 }
 
 /** 时间筛选 → invoke 参数(Tauri 会把 camelCase 映射到 Rust snake_case)。 */
@@ -191,16 +215,6 @@ export const exportUsageEntriesXlsx = (p: {
 
 export const sessionUsageStats = (sessionId: string) =>
   invoke<SessionUsageStats>('session_usage_stats', { sessionId });
-
-export interface RunMetricEvent {
-  id: number;
-  session_id: string;
-  created: string;
-  payload: Record<string, unknown>;
-}
-
-export const listRunMetrics = (sessionId?: string, limit = 100) =>
-  invoke<RunMetricEvent[]>('list_run_metrics', { sessionId: sessionId ?? null, limit });
 
 export const exportRunMetrics = (
   format: 'json' | 'csv',

@@ -7,11 +7,18 @@
 /// 把宿主 PATH + 常见用户安装路径(homebrew / cargo / npm / volta / local bin)拼接,
 /// 避免 GUI 启动的子进程 PATH 过短找不到 npx / uvx / cargo / node 等。
 pub fn build_enhanced_path() -> String {
+    #[cfg(windows)]
+    let sep = ';';
+    #[cfg(not(windows))]
+    let sep = ':';
+
     let mut dirs: Vec<String> = Vec::new();
 
-    // 宿主原有 PATH 最优先(先插前面,保持原有顺序)
+    // 宿主原有 PATH 最优先(拆分后逐段入列,便于去重:宿主 PATH 自身常有重复段)
     if let Ok(path) = std::env::var("PATH") {
-        dirs.push(path);
+        for seg in path.split(sep) {
+            dirs.push(seg.to_string());
+        }
     }
 
     // === 常见用户安装路径 ===
@@ -57,17 +64,24 @@ pub fn build_enhanced_path() -> String {
         dirs.push("/bin".into());
     }
 
-    #[cfg(windows)]
-    let sep = ';';
-    #[cfg(not(windows))]
-    let sep = ':';
-
     let mut seen = std::collections::HashSet::new();
-    dirs.into_iter()
-        .filter(|d| !d.is_empty())
-        .filter(|d| seen.insert(d.clone()))
-        .collect::<Vec<_>>()
-        .join(sep.to_string().as_str())
+    let mut out: Vec<String> = Vec::new();
+    for d in dirs {
+        let d = d.trim().trim_matches('"').to_string();
+        if d.is_empty() {
+            continue;
+        }
+        // Windows 路径大小写不敏感:`C:\Foo` 与 `c:\foo` 视为同一段
+        let key = if cfg!(windows) {
+            d.to_lowercase()
+        } else {
+            d.clone()
+        };
+        if seen.insert(key) {
+            out.push(d);
+        }
+    }
+    out.join(&sep.to_string())
 }
 
 /// C6:该环境变量名是否属于敏感信息(不应被 MCP 子进程继承)。

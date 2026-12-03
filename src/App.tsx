@@ -26,6 +26,10 @@ import './styles/tools.css';
 import './styles/memory.css';
 import './styles/settings.css';
 import './styles/workbench.css';
+import './styles/docwin.css';
+import './styles/dropdown.css';
+import './styles/select.css';
+import './styles/workspace.css';
 import 'katex/dist/katex.min.css';
 
 // PERF-4:页面按路由懒加载,首屏只加载布局与当前页,避免 8 MB+ 单包一次性解析。
@@ -36,6 +40,8 @@ const NotesPage = lazy(() => import('./pages/NotesPage'));
 const AttachmentsPage = lazy(() => import('./pages/AttachmentsPage'));
 const ArchivePage = lazy(() => import('./pages/ArchivePage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+// 工作区:主窗口内 1–6 分栏(会话 / 文件阅读器混排)
+const WorkspacePage = lazy(() => import('./pages/WorkspacePage'));
 
 /** 首页门:工作台页已并入会话页,首页永远是 HomePage。 */
 function HomeGate() {
@@ -140,6 +146,8 @@ function MainApp() {
               <Routes>
                 <Route path="/" element={<HomeGate />} />
                 <Route path="/chat/:id" element={<SessionGate />} />
+                {/* 工作区:单/多会话与文件阅读器统一在同一页分栏 */}
+                <Route path="/workspace" element={<WorkspacePage />} />
                 {/* 工作台页已并入会话页,/work 路由不再注册;旧 /work/:id 链接直接由通配回首页 */}
                 <Route path="/memory" element={<MemoryPage />} />
                 {/* 知识库独立入口(侧栏「知识库」);旧 /notes 深链保留(?id= 直接定位笔记) */}
@@ -209,8 +217,11 @@ export default function App() {
     // 托盘菜单窗口只需要主题与样式,不做会话/Provider 初始化
     if (label === 'tray-menu') return;
     // 应用名称固定为 myAgent;显式同步原生标题栏,避免任务栏/Alt-Tab 显示 dev server 地址
-    document.title = 'myAgent';
-    void getCurrentWindow().setTitle('myAgent');
+    // 文档窗/多会话窗用各自的原生标题,不能被主窗名称覆盖
+    if (label === 'main') {
+      document.title = 'myAgent';
+      void getCurrentWindow().setTitle('myAgent');
+    }
 
     // 主窗口启动时清掉遗留空会话(5 分钟宽限,避免误删刚创建还没发消息的会话)
     if (label === 'main') void useSessionsStore.getState().pruneEmpty(300);

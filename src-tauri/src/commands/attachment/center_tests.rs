@@ -1,4 +1,5 @@
 use super::*;
+use crate::attachment::AttachmentMeta;
 
 fn setup() -> rusqlite::Connection {
     let conn = rusqlite::Connection::open_in_memory().unwrap();
@@ -40,7 +41,23 @@ fn meta(name: &str, path: &str, doc_id: Option<&str>) -> AttachmentMeta {
         chunk_count: None,
         summary: None,
         extract_note: None,
+        asset_id: None,
+        reference_id: None,
     }
+}
+
+#[test]
+fn m1_same_path_is_one_asset_with_traceable_references() {
+    let conn = setup();
+    let attachment = meta("shared.pdf", r"D:\att\s1\shared.pdf", None);
+    add_msg(&conn, "s1", std::slice::from_ref(&attachment));
+    add_msg(&conn, "s1", std::slice::from_ref(&attachment));
+    crate::attachment_assets::migrate_legacy_from(&conn, std::path::Path::new(r"D:\att")).unwrap();
+
+    let entries = list_all_on(&conn).unwrap();
+    assert_eq!(entries.len(), 1, "同一内容在中心只显示一个资产");
+    assert_eq!(entries[0].reference_count, 2);
+    assert_eq!(entries[0].references.len(), 2);
 }
 
 #[test]

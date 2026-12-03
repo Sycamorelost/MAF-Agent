@@ -4,6 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 import * as ipc from '../lib/ipc';
+import { fmtDateTime } from '../lib/time';
 import { uiConfirm } from '../components/confirmService';
 import {
   IconNote,
@@ -201,12 +202,6 @@ export default function NotesPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [selId, dirty, busy, save]);
 
-  const fmtDate = (s: string) => {
-    if (!s) return '';
-    const d = new Date(s);
-    return Number.isNaN(d.getTime()) ? s : d.toLocaleString('zh-CN');
-  };
-
   return (
     <div className="notes-page">
       <div className="notes-detail">
@@ -300,7 +295,7 @@ export default function NotesPage() {
               )}
             </div>
             <div className="notes-foot">
-              <span>{meta?.updated ? `更新于 ${fmtDate(meta.updated)}` : '尚未保存'}</span>
+              <span>{meta?.updated ? `更新于 ${fmtDateTime(meta.updated)}` : '尚未保存'}</span>
               <span className="sp" />
               {status ? <span className="status">{status}</span> : dirty ? <span>未保存</span> : null}
             </div>

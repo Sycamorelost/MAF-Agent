@@ -287,6 +287,12 @@ impl Design {
             );
         }
         svg.push_str("</svg>");
+        if [&self.title, &self.subtitle, &self.author, &self.date]
+            .into_iter()
+            .any(|text| !text.is_ascii())
+        {
+            super::diagram::ensure_cjk_font_family()?;
+        }
         let bytes = charts_rs::svg_to_png_with_size(&svg, Some(self.width), Some(self.height))
             .map_err(|e| format!("SVG 光栅化失败:{e}"))?;
         Ok(ComposeOutput {

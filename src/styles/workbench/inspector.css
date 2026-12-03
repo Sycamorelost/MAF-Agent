@@ -1,14 +1,27 @@
 /* 设置页(工作台模式)的卡片与说明样式见 settings.css:
-   .choice-* / .matrix / .set-note
+   .choice-* / .set-note
    对齐 ui-design board 08/09 的「设置页对齐 settings.css」约束。 */
 
-/* ---------- P6:右栏检查器(产物 / 变更 / 上下文 / 流水) ---------- */
+/* ---------- 检查器分屏面板(工具流水 / 终端 / 运行 / 计划 / 性能) ---------- */
+/* 开合与宽度都由工作区分割树管理,这里只负责面板内部布局与页签动画。 */
 .wb-inspector {
-  width: var(--wb-inspector-w, 352px); flex: none; display: flex; flex-direction: column; min-height: 0;
+  flex: 1 1 auto; min-width: 0; min-height: 0;
+  display: flex; flex-direction: column;
   background: var(--bg-frame);
   border-radius: 12px;
   overflow: hidden;
 }
+/* 页签切换入场:时长/缓动复用既有抽屉 token */
+.wb-inspector .tab-enter {
+  animation: drawer-in-right var(--drawer-dur) var(--drawer-ease) backwards;
+}
+/* 分屏格自身已有边框/圆角,内部面板不再重复画一层 */
+.wb-inspector.is-embedded {
+  width: 100%; height: 100%;
+  border-radius: 0;
+  background: transparent;
+}
+
 .wb-inspector-head {
   display: flex; align-items: center; gap: var(--space-2);
   padding: var(--space-4) var(--space-4) var(--space-2);
@@ -20,23 +33,33 @@
   border-radius: var(--radius-s); padding: 0 var(--space-1);
   font-family: var(--font-mono);
 }
-.wb-inspector-head .sp { flex: 1; }
-/* 标签页:改为圆角胶囊选中态,不用整条下划分隔线 */
+.wb-inspector-head .sp { flex: 1; }/* 标签页:圆角胶囊选中态。窄窗(240px)+ 1.3× 字号时 5 个页签放不下 → 换行,
+   而不是横向滚动把最后一个页签裁掉(裁掉等于看不全)。 */
 .wb-inspector-tabs {
-  display: flex; align-items: stretch; flex: none;
+  display: flex; align-items: stretch; flex: none; flex-wrap: wrap;
   gap: var(--space-1); padding: 0 var(--space-3) var(--space-2); background: transparent;
 }
 .wb-inspector-tab {
-  flex: 1; min-width: 0; padding: var(--space-2) var(--space-1); border: none;
+  flex: 0 0 auto; padding: var(--space-2) var(--space-2); border: none;
   border-radius: var(--radius-s); background: transparent;
   font-size: var(--font-micro); color: var(--text-3); text-align: center; white-space: nowrap;
-  transition: background .15s, color .15s;
+  transition: background var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
 }
 .wb-inspector-tab:hover { background: color-mix(in srgb, var(--bg-hover) 72%, transparent); color: var(--text-1); }
-.wb-inspector-tab.on { background: var(--bg-surface); color: var(--brand-deep); font-weight: 600; box-shadow: var(--shadow-card); }
+.wb-inspector-tab.active { background: var(--bg-surface); color: var(--brand-deep); font-weight: 600; box-shadow: var(--shadow-card); }
 .wb-inspector-body { flex: 1; min-height: 0; overflow: auto; padding: var(--space-3) var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+/* 性能页与其他正文页签共用完全相同的左右内边距,只由内部面板滚动。 */
+.wb-inspector-body-perf { overflow: hidden; }
 
 .insp-list { display: flex; flex-direction: column; gap: var(--space-3); padding: 0; }
+/* 工具流水窗口化:只渲染最近一段,更早的按需展开,避免长会话一次挂满 DOM */
+.insp-more {
+  width: 100%; padding: var(--space-2); font-size: var(--font-micro);
+  color: var(--text-3); background: var(--bg-hover);
+  border: 1px dashed var(--border); border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.insp-more:hover { color: var(--text-1); border-color: var(--brand-line); }
 .insp-empty { padding: var(--space-4) var(--space-2); font-size: var(--font-micro); color: var(--text-4); line-height: 1.7; }
 .insp-err { padding: var(--space-1) var(--space-2); font-size: var(--font-micro); color: var(--err); }
 

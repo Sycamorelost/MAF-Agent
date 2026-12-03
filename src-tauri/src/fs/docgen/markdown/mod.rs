@@ -15,8 +15,8 @@ mod table;
 mod tests;
 
 use super::inline;
-pub(crate) use caption::caption_kind;
-use caption::{image_line, is_caption, is_reference_heading, labeled_block};
+pub(crate) use caption::{caption_kind, is_reference_heading};
+use caption::{image_line, is_caption, labeled_block};
 use list::{list_marker, parse_list};
 use table::{is_table_line, parse_table};
 

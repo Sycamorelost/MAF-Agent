@@ -35,3 +35,8 @@
   cursor: zoom-in;
   display: block;
 }
+
+/* 附件中心音频/视频预览 */
+.att-modal.att-media { width:min(560px, 92vw); }
+.att-media-body { display:flex; align-items:center; justify-content:center; padding:var(--space-3); }
+.att-media-el { width:100%; max-height:60vh; }

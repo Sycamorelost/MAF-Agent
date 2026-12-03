@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use futures::StreamExt;
 
-use crate::provider::{ChatStream, StreamChunk, ToolCall, ToolCallFunction};
+use crate::provider::{CacheMode, CacheUsage, ChatStream, StreamChunk, ToolCall, ToolCallFunction};
 
 use super::OpenAiCompat;
 
@@ -90,14 +90,18 @@ impl OpenAiCompat {
                 finish_reason: Some("stop".into()),
                 prompt_tokens: None,
                 completion_tokens: None,
+                total_tokens: None,
                 reasoning_tokens: None,
                 cached_tokens: None,
+                cache_write_tokens: None,
+                uncached_input_tokens: None,
+                cache_mode: CacheMode::Unknown,
             });
         }
         let v: serde_json::Value = serde_json::from_str(data).ok()?;
 
         let usage_of = |u: &serde_json::Value| {
-            let input = u
+            let mut input = u
                 .get("prompt_tokens")
                 .and_then(|t| t.as_u64())
                 .map(|t| t as u32);
@@ -117,17 +121,53 @@ impl OpenAiCompat {
                 .and_then(|t| t.as_u64())
                 .or_else(|| u.get("reasoning_tokens").and_then(|t| t.as_u64()))
                 .map(|t| t as u32);
-            // 缓存命中输入 token:OpenAI 官方 prompt_tokens_details.cached_tokens;
-            // 兼容平铺 cached_tokens 与 Anthropic 风格 cache_read_input_tokens
-            let cached = u
+            // 缓存命中来源(包含式):OpenAI 官方 prompt_tokens_details.cached_tokens,
+            // 或与 prompt_tokens 平级的 cached_tokens
+            let inclusive_cached = u
                 .get("prompt_tokens_details")
                 .and_then(|d| d.get("cached_tokens"))
                 .and_then(|t| t.as_u64())
                 .or_else(|| u.get("cached_tokens").and_then(|t| t.as_u64()))
-                .or_else(|| u.get("cache_read_input_tokens").and_then(|t| t.as_u64()))
-                .map(|t| t as u32)
-                // 命中的一定是输入的一部分,超过输入时按输入封顶
-                .map(|c| input.map(|i| c.min(i)).unwrap_or(c));
+                .map(|t| t as u32);
+            // 缓存读写来源(排他式):Anthropic 的 cache_read_input_tokens / cache_creation_input_tokens
+            let cache_read = u
+                .get("cache_read_input_tokens")
+                .and_then(|t| t.as_u64())
+                .map(|t| t as u32);
+            let cache_write = u
+                .get("cache_creation_input_tokens")
+                .and_then(|t| t.as_u64())
+                .map(|t| t as u32);
+            // D9:口径在此一次判定,落库后聚合只做求和。
+            // 输入总量缺失时无法判定未命中,一律归入 unknown,
+            // 否则会把「命中」当成全部输入,算出假的 100% 命中率(U1/U6)。
+            let cache = match input {
+                None => CacheUsage::default(),
+                Some(raw) if inclusive_cached.is_some() => {
+                    let cached = inclusive_cached.unwrap_or(0);
+                    CacheUsage {
+                        cached_tokens: Some(cached),
+                        cache_write_tokens: None,
+                        // prompt_tokens 已含命中:未命中 = 输入 - 命中(下限 0)
+                        uncached_input_tokens: Some(raw.saturating_sub(cached)),
+                        cache_mode: CacheMode::OpenaiInclusive,
+                    }
+                }
+                Some(raw) if cache_read.is_some() || cache_write.is_some() => {
+                    let read = cache_read.unwrap_or(0);
+                    let created = cache_write.unwrap_or(0);
+                    // input_tokens 不含缓存读写:总输入 = 输入 + 读取 + 写入,
+                    // 缓存写入不算命中,计入未命中
+                    input = Some(raw + read + created);
+                    CacheUsage {
+                        cached_tokens: Some(read),
+                        cache_write_tokens: Some(created),
+                        uncached_input_tokens: Some(raw + created),
+                        cache_mode: CacheMode::AnthropicExclusive,
+                    }
+                }
+                Some(_) => CacheUsage::default(),
+            };
             // 口径完整性:reasoning 已含在 completion_tokens 内(OpenAI 语义)。
             // 部分厂商只报 reasoning 不报 output,或 output < reasoning,则按 reasoning 兜底,
             // 保证「其中思考」不超过总输出,避免前端误读为额外 token。
@@ -136,7 +176,7 @@ impl OpenAiCompat {
                 (None, Some(r)) => output = Some(r),
                 _ => {}
             }
-            (input, output, total, reasoning, cached)
+            (input, output, total, reasoning, cache)
         };
 
         if let Some(choice) = v.get("choices").and_then(|c| c.get(0)) {
@@ -166,17 +206,21 @@ impl OpenAiCompat {
             }
             // finish_reason
             if let Some(fr) = choice.get("finish_reason").and_then(|f| f.as_str()) {
-                let (input_tokens, output_tokens, _, reasoning_tokens, cached_tokens) =
+                let (input_tokens, output_tokens, total_tokens, reasoning_tokens, cache) =
                     match v.get("usage") {
                         Some(u) => usage_of(u),
-                        None => (None, None, None, None, None),
+                        None => (None, None, None, None, CacheUsage::default()),
                     };
                 return Some(StreamChunk::Done {
                     finish_reason: Some(fr.to_string()),
                     prompt_tokens: input_tokens,
                     completion_tokens: output_tokens,
+                    total_tokens,
                     reasoning_tokens,
-                    cached_tokens,
+                    cached_tokens: cache.cached_tokens,
+                    cache_write_tokens: cache.cache_write_tokens,
+                    uncached_input_tokens: cache.uncached_input_tokens,
+                    cache_mode: cache.cache_mode,
                 });
             }
         }
@@ -188,7 +232,7 @@ impl OpenAiCompat {
             .unwrap_or(false)
             && let Some(usage) = v.get("usage").filter(|u| !u.is_null())
         {
-            let (input_tokens, output_tokens, total_tokens, reasoning_tokens, cached_tokens) =
+            let (input_tokens, output_tokens, total_tokens, reasoning_tokens, cache) =
                 usage_of(usage);
             if input_tokens.is_some()
                 || output_tokens.is_some()
@@ -200,7 +244,10 @@ impl OpenAiCompat {
                     output_tokens,
                     total_tokens,
                     reasoning_tokens,
-                    cached_tokens,
+                    cached_tokens: cache.cached_tokens,
+                    cache_write_tokens: cache.cache_write_tokens,
+                    uncached_input_tokens: cache.uncached_input_tokens,
+                    cache_mode: cache.cache_mode,
                 });
             }
         }

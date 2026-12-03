@@ -15,7 +15,14 @@ pub struct UsageTokenMix {
     pub requests: i64,
     pub input_tokens: i64,
     pub output_tokens: i64,
+    pub total_tokens: i64,
     pub cached_tokens: i64,
+    /// 未命中输入 token(与总览同口径,取解析层落库值)
+    pub uncached_input_tokens: i64,
+    /// 缓存写入 token(Anthropic 语义)
+    pub cache_write_tokens: i64,
+    /// 厂商未上报缓存的成功请求数
+    pub cache_unknown_requests: i64,
     pub stored_nano: i64,
     pub unpriced_requests: i64,
 }
@@ -25,9 +32,16 @@ pub fn token_mix_on(conn: &Connection, days: u32) -> rusqlite::Result<Vec<UsageT
     let since = since_secs(days);
     let sql = format!(
         "SELECT provider_id, model_id, COUNT(*),
-                COALESCE(SUM(input_tokens), 0),
-                COALESCE(SUM(output_tokens), 0),
-                COALESCE(SUM(cached_tokens), 0),
+                COALESCE(SUM(COALESCE(input_tokens, 0)), 0),
+                COALESCE(SUM(COALESCE(output_tokens, 0)), 0),
+                COALESCE(SUM(COALESCE(total_tokens,
+                     COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0))), 0),
+                COALESCE(SUM(CASE WHEN cached_tokens IS NOT NULL
+                                  THEN cached_tokens ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN cached_tokens IS NOT NULL
+                                  THEN COALESCE(uncached_input_tokens, 0) ELSE 0 END), 0),
+                COALESCE(SUM(COALESCE(cache_write_tokens, 0)), 0),
+                SUM(CASE WHEN cached_tokens IS NULL THEN 1 ELSE 0 END),
                 COALESCE(SUM({COST}), 0),
                 SUM(CASE WHEN {COST} IS NULL THEN 1 ELSE 0 END)
          FROM usage_record WHERE created_at >= ?1 AND status = 'success'
@@ -43,9 +57,13 @@ pub fn token_mix_on(conn: &Connection, days: u32) -> rusqlite::Result<Vec<UsageT
                 requests: r.get(2)?,
                 input_tokens: r.get(3)?,
                 output_tokens: r.get(4)?,
-                cached_tokens: r.get(5)?,
-                stored_nano: r.get(6)?,
-                unpriced_requests: r.get::<_, Option<i64>>(7)?.unwrap_or(0),
+                total_tokens: r.get(5)?,
+                cached_tokens: r.get(6)?,
+                uncached_input_tokens: r.get(7)?,
+                cache_write_tokens: r.get(8)?,
+                cache_unknown_requests: r.get::<_, Option<i64>>(9)?.unwrap_or(0),
+                stored_nano: r.get(10)?,
+                unpriced_requests: r.get::<_, Option<i64>>(11)?.unwrap_or(0),
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;

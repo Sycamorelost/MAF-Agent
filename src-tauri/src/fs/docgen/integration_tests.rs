@@ -180,6 +180,174 @@ fn validator_reports_missing_relationship_and_bookmark() {
     );
 }
 
+#[test]
+fn chart_fences_embed_pngs_and_invalid_chart_is_visible() {
+    let req = DocRequest {
+        title: "图表导出".into(),
+        body: r#"```chart
+{"type":"bar","title":"季度营收","categories":["Q1","Q2"],"series":[{"name":"营收","values":[3,5]}],"unit":"万元","source":"财务系统"}
+```
+图 1 季度营收
+
+```echarts
+{"xAxis":{"data":["A","B"]},"series":[{"type":"line","name":"耗时","data":[2,4]}]}
+```
+"#
+        .into(),
+        ..DocRequest::default()
+    };
+    let bytes = render(&req).unwrap();
+    let mut zip = zip::ZipArchive::new(Cursor::new(bytes.clone())).unwrap();
+    let mut media = Vec::new();
+    for idx in 0..zip.len() {
+        let file = zip.by_index(idx).unwrap();
+        let name = file.name().unwrap().to_string();
+        if name.starts_with("word/media/") && !file.is_dir() {
+            media.push(name);
+        }
+    }
+    assert_eq!(media.len(), 2, "{media:?}");
+    let text = plain_text(&part(&bytes, "word/document.xml"));
+    assert!(text.contains("单位:万元 · 来源:财务系统"));
+    assert!(validation::validate_package(&bytes).is_empty());
+
+    let mut invalid = req;
+    invalid.body = "```chart\n{\"categories\":[]}\n```".into();
+    assert!(
+        plain_text(&part(&render(&invalid).unwrap(), "word/document.xml")).contains("图表渲染失败")
+    );
+}
+
+fn official_fixture(title: &str, signer: &str) -> DocRequest {
+    DocRequest {
+        title: title.into(),
+        body: "## 工作安排\n\n请按要求执行。\n\n## 报送要求\n\n及时反馈。".into(),
+        official_strict: true,
+        toc: Some(true),
+        meta: DocMeta {
+            org: "××市人民政府".into(),
+            date: "2026年12月3日".into(),
+            classification: "机密".into(),
+            copy_number: "000001".into(),
+            secrecy_period: "1年".into(),
+            urgency: "特急".into(),
+            document_number: "×政发〔2026〕3号".into(),
+            signer: signer.into(),
+            recipient: "各区人民政府".into(),
+            attachments: vec!["任务清单".into(), "报送模板".into()],
+            annotation: "联系人：李四，电话：12345678".into(),
+            cc: vec!["市委办公室".into(), "市档案馆".into()],
+            printed_by: "××市人民政府办公室".into(),
+            print_date: "2026年12月3日".into(),
+            ..DocMeta::default()
+        },
+        ..DocRequest::default()
+    }
+}
+
+fn assert_official_fixture(req: &DocRequest) -> Vec<u8> {
+    assert_eq!(req.effective_template().id, "official");
+    let bytes = render(req).unwrap();
+    let doc = part(&bytes, "word/document.xml");
+    let text = plain_text(&doc);
+    for expected in [
+        "000001",
+        "机密★1年",
+        "特急",
+        "×政发〔2026〕3号",
+        "各区人民政府：",
+        "附件：1. 任务清单",
+        "2. 报送模板",
+        "（联系人：李四，电话：12345678）",
+        "抄送：市委办公室、市档案馆",
+        "××市人民政府办公室",
+        "2026年12月3日印发",
+    ] {
+        assert!(text.contains(expected), "缺少公文结构件 {expected}: {text}");
+    }
+    assert!(doc.contains("FF0000"), "缺少红色版头与分隔线");
+    assert!(doc.contains("w:footer=\"1587\""), "页码未置于版心下 7mm");
+    assert!(doc.contains("evenPage"), "版记未使用偶数页节");
+    assert!(part(&bytes, "word/settings.xml").contains("evenAndOddHeaders"));
+
+    let mut zip = zip::ZipArchive::new(Cursor::new(bytes.clone())).unwrap();
+    let mut footers = Vec::new();
+    for idx in 0..zip.len() {
+        let mut file = zip.by_index(idx).unwrap();
+        let name = file.name().unwrap().to_string();
+        if name.starts_with("word/footer") && name.ends_with(".xml") {
+            let mut xml = String::new();
+            file.read_to_string(&mut xml).unwrap();
+            footers.push(xml);
+        }
+    }
+    assert!(
+        footers.iter().any(|xml| xml.contains("w:val=\"right\"")
+            && xml.contains("PAGE")
+            && xml.contains('—')
+            && xml.contains("w:sz w:val=\"28\"")),
+        "{footers:?}"
+    );
+    assert!(
+        footers.iter().any(|xml| xml.contains("w:val=\"left\"")
+            && xml.contains("PAGE")
+            && xml.contains('—')
+            && xml.contains("w:sz w:val=\"28\"")),
+        "{footers:?}"
+    );
+    assert!(validation::validate_package(&bytes).is_empty());
+    bytes
+}
+
+#[test]
+fn official_strict_notice_renders_full_structure() {
+    let bytes = assert_official_fixture(&official_fixture("关于开展专项工作的通知", ""));
+    let text = plain_text(&part(&bytes, "word/document.xml"));
+    assert!(text.contains("关于开展专项工作的通知"));
+    assert!(!text.contains("签发人"));
+}
+
+#[test]
+fn official_strict_request_renders_signer() {
+    let req = official_fixture("关于申请专项经费的请示", "张三");
+    let bytes = assert_official_fixture(&req);
+    assert!(plain_text(&part(&bytes, "word/document.xml")).contains("签发人：张三"));
+}
+
+#[test]
+fn official_strict_reply_renders_document_number_and_imprint() {
+    let req = official_fixture("关于专项经费申请的批复", "");
+    let bytes = assert_official_fixture(&req);
+    let text = plain_text(&part(&bytes, "word/document.xml"));
+    assert!(text.contains("关于专项经费申请的批复"));
+    assert!(!text.contains("签发人"));
+}
+
+#[test]
+fn default_official_ignores_strict_fields_byte_for_byte() {
+    let base = DocRequest {
+        title: "关于推进项目的请示".into(),
+        body: "## 总则\n\n正文。".into(),
+        template: Some("official".into()),
+        meta: DocMeta {
+            org: "××单位".into(),
+            date: "2026年12月3日".into(),
+            classification: "内部".into(),
+            ..DocMeta::default()
+        },
+        ..DocRequest::default()
+    };
+    let mut with_unused = base.clone();
+    with_unused.meta.copy_number = "000001".into();
+    with_unused.meta.document_number = "×〔2026〕1号".into();
+    with_unused.meta.recipient = "各部门".into();
+    with_unused.meta.cc = vec!["抄送单位".into()];
+    let baseline = render(&base).unwrap();
+    assert_eq!(baseline, render(&with_unused).unwrap());
+    assert!(!part(&baseline, "word/settings.xml").contains("evenAndOddHeaders"));
+    assert!(!part(&baseline, "word/document.xml").contains("evenPage"));
+}
+
 fn pack(parts: &std::collections::HashMap<String, Vec<u8>>) -> Vec<u8> {
     let mut out = Cursor::new(Vec::new());
     let mut zw = zip::ZipWriter::new(&mut out);

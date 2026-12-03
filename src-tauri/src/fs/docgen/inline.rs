@@ -17,6 +17,8 @@ pub enum Emphasis {
     Strike,
     /// 行内 LaTeX 公式(文本字段保存原始 LaTeX,由 docx 层转 OMML)
     Math,
+    /// Nature 顺序编码引用(由 docx 层设置上标)
+    Citation,
 }
 
 /// 一段同一样式的文本。
@@ -108,6 +110,17 @@ pub fn parse_inline(text: &str) -> Vec<Segment> {
                     i += 1;
                 }
             }
+            '[' if text_at(&chars, i, "[[CITATION:") => {
+                if let Some(end) = find_citation_end(&chars, i + 11) {
+                    flush(&mut out, &mut buf, bold, italic, strike);
+                    let value: String = chars[i + 11..end].iter().collect();
+                    out.push(Segment::new(value, Emphasis::Citation));
+                    i = end + 2;
+                } else {
+                    buf.push(c);
+                    i += 1;
+                }
+            }
             '[' => {
                 if let Some((label, next)) = link_label(&chars, i + 1) {
                     buf.push_str(&label);
@@ -125,6 +138,17 @@ pub fn parse_inline(text: &str) -> Vec<Segment> {
     }
     flush(&mut out, &mut buf, bold, italic, strike);
     fix_boundaries(out)
+}
+
+fn text_at(chars: &[char], start: usize, needle: &str) -> bool {
+    needle
+        .chars()
+        .enumerate()
+        .all(|(offset, c)| chars.get(start + offset) == Some(&c))
+}
+
+fn find_citation_end(chars: &[char], start: usize) -> Option<usize> {
+    (start..chars.len().saturating_sub(1)).find(|&i| chars[i] == ']' && chars[i + 1] == ']')
 }
 
 fn run_len(chars: &[char], start: usize, ch: char) -> usize {
@@ -204,9 +228,13 @@ fn flush(out: &mut Vec<Segment>, buf: &mut String, bold: bool, italic: bool, str
 /// 相邻片段之间补空格(避免粗体边界吞掉中英间距)。
 fn fix_boundaries(mut segs: Vec<Segment>) -> Vec<Segment> {
     for i in 1..segs.len() {
-        if matches!(segs[i].emphasis, Emphasis::Code | Emphasis::Math)
-            || matches!(segs[i - 1].emphasis, Emphasis::Code | Emphasis::Math)
-        {
+        if matches!(
+            segs[i].emphasis,
+            Emphasis::Code | Emphasis::Math | Emphasis::Citation
+        ) || matches!(
+            segs[i - 1].emphasis,
+            Emphasis::Code | Emphasis::Math | Emphasis::Citation
+        ) {
             continue;
         }
         let prev = segs[i - 1].text.chars().last();
@@ -456,65 +484,5 @@ fn script_text(marker: char, token: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_bold_and_code() {
-        let segs = parse_inline("这是 **粗体** 与 `code` 示例");
-        let emphases: Vec<Emphasis> = segs.iter().map(|s| s.emphasis).collect();
-        assert!(emphases.contains(&Emphasis::Bold));
-        assert!(emphases.contains(&Emphasis::Code));
-        assert_eq!(
-            segs.iter()
-                .find(|s| s.emphasis == Emphasis::Code)
-                .unwrap()
-                .text,
-            "code"
-        );
-    }
-
-    #[test]
-    fn adds_space_between_chinese_and_ascii() {
-        assert_eq!(normalize_zh("使用Python实现"), "使用 Python 实现");
-        assert_eq!(normalize_zh("共 12 个"), "共 12 个");
-        // 标点两侧不加空格
-        assert_eq!(normalize_zh("结束。Next"), "结束。Next");
-    }
-
-    #[test]
-    fn collapses_repeated_punctuation() {
-        assert_eq!(normalize_zh("注意！！！"), "注意！");
-        assert_eq!(normalize_zh("真的??"), "真的?");
-    }
-
-    #[test]
-    fn joins_soft_wrapped_lines() {
-        assert_eq!(join_soft("hello", "world"), "hello world");
-        assert_eq!(join_soft("中文", "换行"), "中文换行");
-    }
-
-    #[test]
-    fn converts_latex_to_readable_text() {
-        assert_eq!(math_to_text(r"X=\{M_1,\dots,M_{12}\}"), "X={M₁,…,M₁₂}");
-        assert_eq!(math_to_text(r"a \times b \le c"), "a × b ≤ c");
-        assert_eq!(math_to_text(r"x^2 + y^2"), "x² + y²");
-        assert_eq!(math_to_text(r"\text{时间} \mid 10"), "时间 | 10");
-    }
-
-    #[test]
-    fn keeps_raw_latex_for_docx_math() {
-        let segs = parse_inline(r"由 $E=mc^2$ 可得");
-        let math = segs
-            .iter()
-            .find(|s| s.emphasis == Emphasis::Math)
-            .expect("应保留公式片段");
-        assert_eq!(math.text, r"E=mc^2");
-    }
-
-    #[test]
-    fn display_width_counts_cjk_as_two() {
-        assert_eq!(display_width("abc"), 3);
-        assert_eq!(display_width("中文"), 4);
-    }
-}
+#[path = "inline_tests.rs"]
+mod tests;

@@ -92,6 +92,13 @@ export const IconFileText = (p: IconProps) => (
   </I>
 );
 
+export const IconColumns = (p: IconProps) => (
+  <I {...p}>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M12 4v16" />
+  </I>
+);
+
 export const IconCompare = (p: IconProps) => (
   <I {...p}>
     <circle cx="6" cy="6" r="2.5" />

@@ -21,8 +21,9 @@ mod tests;
 
 #[allow(unused_imports)]
 pub use center::{
-    AttachmentEntry, SessionDoc, delete_attachment, import_attachment_from_center,
-    insert_attachment_to_session, list_all_attachments, list_session_docs,
+    AttachmentEntry, AttachmentReference, SessionDoc, delete_attachment,
+    import_attachment_from_center, insert_attachment_to_session, list_all_attachments,
+    list_session_docs,
 };
 #[allow(unused_imports)]
 pub use meta::AttachmentMeta;
@@ -30,10 +31,12 @@ pub use meta::AttachmentMeta;
 pub use save::{extract_text_preview, read_attachment_data, save_attachment};
 
 // 兄弟模块与测试复用的 DB/路径 helper(不扩大为 pub)。
+#[cfg(test)]
+pub(crate) use center::display_name_from_path;
 #[allow(unused_imports)]
 pub(crate) use center::{
-    count_doc_id_refs_on, count_references_on, delete_one_on, display_name_from_path, list_all_on,
-    remove_from_message_on,
+    count_doc_id_refs_on, count_references_on, delete_one_on, delete_with_file_on, find_meta_on,
+    list_all_on, reference_asset_on, remove_from_message_on,
 };
 #[allow(unused_imports)]
 pub(crate) use meta::{

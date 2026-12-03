@@ -24,7 +24,7 @@
   background: var(--text-4);
   opacity: 0.5;
   cursor: pointer;
-  transition: opacity 0.15s, width 0.15s, background 0.15s;
+  transition: opacity var(--motion-base) var(--ease-out), width var(--motion-base) var(--ease-out), background var(--motion-base) var(--ease-out);
 }
 .outline-rail-wrap:hover .outline-dash { opacity: 1; }
 .outline-dash:hover { width: calc(26px * var(--ui-scale)); background: var(--text-2); }
@@ -79,7 +79,7 @@
   background: transparent;
   width: 100%;
   font-family: var(--font);
-  transition: background 0.12s;
+  transition: background var(--motion-fast) var(--ease-out);
 }
 .outline-item:hover { background: var(--bg-hover); }
 .outline-item.active {
@@ -148,9 +148,8 @@
   align-items: center;
   justify-content: center;
   z-index: var(--z-top);
-  animation: fadeIn 0.15s ease-out;
+  animation: ui-fade-in var(--motion-base) var(--ease-out);
 }
-@keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
 
 .mcp-approval {
   width: min(calc(460px * var(--ui-scale)), 92vw);
@@ -161,11 +160,7 @@
   border-radius: var(--radius-l);
   padding: var(--space-5);
   box-shadow: var(--shadow-card-h);
-  animation: slideUp 0.2s ease-out;
-}
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(12px) }
-  to { opacity: 1; transform: translateY(0) }
+  animation: ui-rise-in var(--motion-base) var(--ease-out);
 }
 
 .mcp-approval-head {

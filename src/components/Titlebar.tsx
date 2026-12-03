@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { invoke } from '@tauri-apps/api/core';
+import { toggleMainMaximize } from '../lib/ipc/window';
+import { leavesOf } from '../lib/workspace/tree';
 import { useProvidersStore } from '../stores/providers';
 import { useSessionsStore } from '../stores/sessions';
 import { useUiStore } from '../stores/ui';
+import { useWorkspaceStore } from '../stores/workspace';
 import { sessionPath } from '../lib/workbench';
 import AgentPickerDialog from './AgentPickerDialog';
-import { IconSearch } from './icons';
+import { IconColumns, IconSearch } from './icons';
 
 /**
  * 自定义标题栏(简洁模式):
@@ -55,6 +57,13 @@ export default function Titlebar() {
     void win.setAlwaysOnTop(next).catch(() => setPinned(!next));
   };
 
+  /** 新建分屏工作区:不足 2 个面板时先扩成双栏,避免触发单面板自动回会话页 */
+  const onOpenSplit = () => {
+    const st = useWorkspaceStore.getState();
+    if (leavesOf(st.tree).length < 2) st.setPreset('split');
+    void nav('/workspace');
+  };
+
   // 新建对话:先选智能体再建会话(原 Topbar 逻辑迁入)
   const onSelectAgent = async (agentId: string | null) => {
     setPickerOpen(false);
@@ -96,6 +105,14 @@ export default function Titlebar() {
       <span className="spacer" data-tauri-drag-region />
 
       <button
+        className="win-btn"
+        title="新建分屏工作区"
+        aria-label="新建分屏工作区"
+        onClick={onOpenSplit}
+      >
+        <IconColumns size={11} strokeWidth={2.4} />
+      </button>
+      <button
         className={`win-btn${pinned ? ' pinned' : ''}`}
         title={pinned ? '取消置顶' : '置顶'}
         aria-label={pinned ? '取消置顶' : '置顶'}
@@ -114,7 +131,7 @@ export default function Titlebar() {
         className="win-btn"
         title="最大化/还原"
         aria-label="最大化/还原"
-        onClick={() => void invoke('toggle_main_maximize').catch(() => {})}
+        onClick={() => void toggleMainMaximize().catch(() => {})}
       >
         <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.2">
           <rect x="2.5" y="2.5" width="7" height="7" rx="1" />

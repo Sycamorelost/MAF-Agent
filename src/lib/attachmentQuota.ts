@@ -15,13 +15,14 @@ export type QuotaTone = 'ok' | 'warn' | 'over';
 
 const MB = 1024 * 1024;
 
-/** 计算单个会话的用量(按路径去重);传入的条目应当是该会话的全部附件。 */
+/** 计算单个会话的用量；按资产 id 去重，独立 copy id 分别计量，旧数据退化为路径。 */
 export function usageOf(entries: Array<Pick<AttachmentEntry, 'meta'>>): QuotaUsage {
   const seen = new Set<string>();
   let bytes = 0;
   for (const e of entries) {
-    if (seen.has(e.meta.path)) continue;
-    seen.add(e.meta.path);
+    const identity = e.meta.asset_id ?? e.meta.path;
+    if (seen.has(identity)) continue;
+    seen.add(identity);
     bytes += e.meta.size;
   }
   return { files: seen.size, bytes };
@@ -32,15 +33,19 @@ export function usageBySession(entries: AttachmentEntry[]): Map<string, QuotaUsa
   const paths = new Map<string, Set<string>>();
   const bytes = new Map<string, number>();
   for (const e of entries) {
-    const sid = e.session_id;
-    let seen = paths.get(sid);
-    if (!seen) {
-      seen = new Set();
-      paths.set(sid, seen);
+    const refs = e.references.length > 0 ? e.references : [{ session_id: e.session_id }];
+    for (const ref of refs) {
+      const sid = ref.session_id;
+      let seen = paths.get(sid);
+      if (!seen) {
+        seen = new Set();
+        paths.set(sid, seen);
+      }
+      const identity = e.asset_id || e.meta.path;
+      if (seen.has(identity)) continue;
+      seen.add(identity);
+      bytes.set(sid, (bytes.get(sid) ?? 0) + e.meta.size);
     }
-    if (seen.has(e.meta.path)) continue;
-    seen.add(e.meta.path);
-    bytes.set(sid, (bytes.get(sid) ?? 0) + e.meta.size);
   }
   const out = new Map<string, QuotaUsage>();
   for (const [sid, seen] of paths) {

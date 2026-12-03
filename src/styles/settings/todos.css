@@ -19,7 +19,7 @@
      小窗里也只会内部滚动,不会顶出窗口被裁。 */
   display: flex;
   flex-direction: column;
-  animation: todos-drawer-pop 0.18s ease-out;
+  animation: todos-drawer-pop var(--motion-base) var(--ease-out);
   transform-origin: bottom center;
   outline: 1px solid rgba(255, 255, 255, 0.06); /* 内侧亮描边,增强悬浮感 */
 }
@@ -51,7 +51,7 @@
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  min-height: 36px; /* 行高加大,宽松感 */
+  min-height: calc(36px * var(--ui-scale)); /* 行高加大,宽松感 */
   padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
   border-bottom: 1px solid var(--text-4); /* 高亮30% */
   box-sizing: border-box;
@@ -97,9 +97,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition:
-    background 0.15s,
-    color 0.15s;
+  transition: background var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
 }
 .chat-todos-refresh:hover,
 .chat-todos-close:hover {
@@ -131,7 +129,7 @@
   gap: var(--space-3); /* 任务间间距放大(原 space-2) */
   flex: 1 1 auto;
   min-height: 0; /* 允许在抽屉被压矮时收缩,才能内部滚动 */
-  max-height: 280px;
+  max-height: calc(280px * var(--ui-scale));
   overflow-y: auto;
   overscroll-behavior: contain;
   box-sizing: border-box;
