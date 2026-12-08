@@ -25,6 +25,12 @@ pub struct Task {
     pub priority: String,
     /// 计划步骤 JSON;None = 未规划
     pub plan: Option<String>,
+    /// Task Mode 阶段(V51):'' / planning / executing / verifying
+    pub phase: String,
+    /// 截止时间(RFC3339);None = 无
+    pub deadline: Option<String>,
+    /// 阻塞原因(V51):approval / decision / error;None = 未阻塞
+    pub blocked: Option<String>,
     pub created: String,
     pub updated: String,
 }
@@ -43,6 +49,10 @@ pub const TASK_STATUSES: [&str; 6] = [
 /// 合法任务优先级。
 pub const TASK_PRIORITIES: [&str; 3] = ["low", "normal", "high"];
 
+/// Task Mode 阶段(A1):planning 只读 → executing 读写 → verifying 只读验证。
+/// 空串 = 未启用阶段控制(旧任务与 Chat 模式行为不变)。
+pub const TASK_PHASES: [&str; 3] = ["planning", "executing", "verifying"];
+
 fn now() -> String {
     chrono::Local::now().to_rfc3339()
 }
@@ -56,12 +66,15 @@ fn row_to_task(r: &rusqlite::Row) -> rusqlite::Result<Task> {
         status: r.get(4)?,
         priority: r.get(5)?,
         plan: r.get(6)?,
+        phase: r.get(9)?,
+        deadline: r.get(10)?,
+        blocked: r.get(11)?,
         created: r.get(7)?,
         updated: r.get(8)?,
     })
 }
 
-const COLS: &str = "id, session_id, title, goal, status, priority, plan, created, updated";
+const COLS: &str = "id, session_id, title, goal, status, priority, plan, created, updated, phase, deadline, blocked";
 
 fn check_priority(priority: &str) -> Result<(), String> {
     if TASK_PRIORITIES.contains(&priority) {
@@ -106,6 +119,9 @@ pub fn create(
         status: "pending".into(),
         priority: priority.into(),
         plan: None,
+        phase: String::new(),
+        deadline: None,
+        blocked: None,
         created: now(),
         updated: now(),
     };
@@ -144,20 +160,37 @@ pub fn list_by_session(conn: &Connection, session_id: &str) -> Result<Vec<Task>,
     Ok(out)
 }
 
-/// 部分更新:title / goal / status / priority 传 Some 才改;非法值报错。
-pub fn update(
-    conn: &Connection,
-    id: &str,
-    title: Option<&str>,
-    goal: Option<&str>,
-    status: Option<&str>,
-    priority: Option<&str>,
-) -> Result<(), String> {
+/// 部分更新补丁:None = 不改;`Some("")` 清除 deadline / blocked / phase。
+#[derive(Debug, Clone, Copy, Default)]
+pub struct TaskPatch<'a> {
+    pub title: Option<&'a str>,
+    pub goal: Option<&'a str>,
+    pub status: Option<&'a str>,
+    pub priority: Option<&'a str>,
+    pub phase: Option<&'a str>,
+    pub deadline: Option<&'a str>,
+    pub blocked: Option<&'a str>,
+}
+
+/// 部分更新:只有 patch 里非 None 的字段会被写入。阶段空串表示退出阶段控制(恢复全量工具)。
+pub fn update(conn: &Connection, id: &str, patch: TaskPatch<'_>) -> Result<(), String> {
+    let TaskPatch {
+        title,
+        goal,
+        status,
+        priority,
+        phase,
+        deadline,
+        blocked,
+    } = patch;
     if let Some(s) = status {
         check_status(s)?;
     }
     if let Some(p) = priority {
         check_priority(p)?;
+    }
+    if let Some(p) = phase {
+        check_phase(p)?;
     }
     if let Some(t) = title
         && t.trim().is_empty()
@@ -175,18 +208,52 @@ pub fn update(
         return Err(format!("任务不存在:{id}"));
     };
     conn.execute(
-        "UPDATE tasks SET title=?1, goal=?2, status=?3, priority=?4, updated=?5 WHERE id=?6",
+        "UPDATE tasks SET title=?1, goal=?2, status=?3, priority=?4, updated=?5, \
+         phase=?6, deadline=?7, blocked=?8 WHERE id=?9",
         rusqlite::params![
             title.map(str::trim).unwrap_or(&cur.title),
             goal.map(str::trim).unwrap_or(&cur.goal),
             status.unwrap_or(&cur.status),
             priority.unwrap_or(&cur.priority),
             now(),
+            phase.unwrap_or(&cur.phase),
+            deadline.unwrap_or(cur.deadline.as_deref().unwrap_or("")),
+            blocked.unwrap_or(cur.blocked.as_deref().unwrap_or("")),
             id
         ],
     )
     .map_err(|e| format!("任务更新失败: {e}"))?;
     Ok(())
+}
+
+/// 校验阶段:空串或 TASK_PHASES 之一。
+fn check_phase(phase: &str) -> Result<(), String> {
+    if phase.is_empty() || TASK_PHASES.contains(&phase) {
+        Ok(())
+    } else {
+        Err(format!(
+            "invalid phase: {phase}(可选:空 / {})",
+            TASK_PHASES.join("/")
+        ))
+    }
+}
+
+/// 会话当前生效阶段(取最近更新且非空的任务);None = 未启用阶段控制。
+pub fn active_phase(session_id: Option<&str>) -> Option<String> {
+    use rusqlite::OptionalExtension;
+    let sid = session_id.filter(|s| !s.trim().is_empty())?;
+    if !crate::db::is_initialized() {
+        return None;
+    }
+    let conn = crate::db::conn().lock().ok()?;
+    conn.query_row(
+        "SELECT phase FROM tasks WHERE session_id=?1 AND phase<>'' ORDER BY updated DESC LIMIT 1",
+        [sid],
+        |r| r.get::<_, String>(0),
+    )
+    .optional()
+    .ok()
+    .flatten()
 }
 
 /// 写回计划(JSON 结构化步骤)。None 清除;Some 必须是合法 JSON,防止把大段正文写进库。
@@ -240,13 +307,59 @@ mod tests {
     fn update_validates_enums_and_title() {
         let conn = mem();
         let t = create(&conn, "s1", "a", "", "normal").unwrap();
-        assert!(update(&conn, &t.id, None, None, Some("running"), None).is_ok());
-        assert!(update(&conn, &t.id, None, None, Some("bogus"), None).is_err());
-        assert!(update(&conn, &t.id, None, None, None, Some("urgent")).is_err());
-        assert!(update(&conn, &t.id, Some("  "), None, None, None).is_err());
-        assert!(update(&conn, "missing", None, None, Some("done"), None).is_err());
+        let patch = |status: Option<&'static str>| TaskPatch {
+            status,
+            ..Default::default()
+        };
+        assert!(update(&conn, &t.id, patch(Some("running"))).is_ok());
+        assert!(update(&conn, &t.id, patch(Some("bogus"))).is_err());
+        assert!(
+            update(
+                &conn,
+                &t.id,
+                TaskPatch {
+                    priority: Some("urgent"),
+                    ..Default::default()
+                }
+            )
+            .is_err()
+        );
+        assert!(
+            update(
+                &conn,
+                &t.id,
+                TaskPatch {
+                    title: Some("  "),
+                    ..Default::default()
+                }
+            )
+            .is_err()
+        );
+        assert!(update(&conn, "missing", patch(Some("done"))).is_err());
         let cur = list_by_session(&conn, "s1").unwrap().pop().unwrap();
         assert_eq!(cur.status, "running");
+    }
+
+    /// A1:阶段可写可清空,且非法阶段被拒。
+    #[test]
+    fn phase_roundtrip_and_validation() {
+        let conn = mem();
+        let t = create(&conn, "s1", "改登录", "", "high").unwrap();
+        let phase = |p: &'static str| TaskPatch {
+            phase: Some(p),
+            ..Default::default()
+        };
+        assert!(update(&conn, &t.id, phase("planning")).is_ok());
+        assert_eq!(
+            list_by_session(&conn, "s1").unwrap().pop().unwrap().phase,
+            "planning"
+        );
+        assert!(update(&conn, &t.id, phase("bogus")).is_err());
+        update(&conn, &t.id, phase("")).unwrap();
+        assert_eq!(
+            list_by_session(&conn, "s1").unwrap().pop().unwrap().phase,
+            ""
+        );
     }
 
     #[test]

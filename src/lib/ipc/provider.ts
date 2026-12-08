@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
-import type { MemoryStrategy, ProviderTemplate, StreamChunk } from './types';
+import type { ChatMode, MemoryStrategy, ProviderTemplate, StreamChunk } from './types';
 
 // ============ provider ============
 
@@ -266,8 +266,10 @@ export interface ChatStreamInput {
   temperature?: number | null;
   max_tokens?: number | null;
   top_p?: number | null;
-  /** 思考档位(v1.9.0):off / light / medium / high / ultra;缺省 = 后端按能力与默认档合并 */
+  /** 思考档位:由运行模式决定(Chat=medium / Task=ultra);缺省 = 后端按能力与默认档合并 */
   reasoning_effort?: string | null;
+  /** 运行模式(V50):chat / task;缺省 = 会话已存值或按工作区推断 */
+  mode?: ChatMode | null;
   custom_base_url?: string | null;
   custom_display_name?: string | null;
   /** 会话 id(用于按助手归因;可选) */

@@ -7,8 +7,8 @@
   height: 1em;
   background: var(--brand);
   border-radius: 2px;
-  margin-left: 4px;
-  animation: stream-blink 1s ease-in-out infinite;
+  margin-left: calc(4px * var(--ui-scale));
+  animation: stream-blink var(--motion-blink) ease-in-out infinite;
   vertical-align: -2px;
 }
 @keyframes stream-blink {
@@ -20,20 +20,20 @@
 .thinking-hint {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 0;
+  gap: calc(4px * var(--ui-scale));
+  padding: calc(4px * var(--ui-scale)) 0;
 }
 .thinking-hint .th-dot {
-  width: 5px;
-  height: 5px;
+  width: calc(5px * var(--ui-scale));
+  height: calc(5px * var(--ui-scale));
   border-radius: 50%;
   background: var(--text-3);
-  animation: th-pulse 1.2s ease-in-out infinite;
+  animation: th-pulse var(--motion-pulse) ease-in-out infinite;
 }
 .thinking-hint .th-dot:nth-child(2) { animation-delay: .2s; }
 .thinking-hint .th-dot:nth-child(3) { animation-delay: .4s; }
 .thinking-hint .th-label {
-  margin-left: 4px;
+  margin-left: calc(4px * var(--ui-scale));
   font-size: var(--font-caption);
   color: var(--text-3);
 }
@@ -71,7 +71,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 12px;
+  padding: calc(4px * var(--ui-scale)) calc(12px * var(--ui-scale));
   background: rgba(255,255,255,0.06);
   border: 1px solid var(--ink, #1f2937);
   border-bottom: none;
@@ -99,13 +99,13 @@
 .codeblock-meta {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: calc(8px * var(--ui-scale));
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.codeblock-caret { display: flex; align-items: center; opacity: 0.7; width: 12px; flex: none; }
+.codeblock-caret { display: flex; align-items: center; opacity: 0.7; width: calc(12px * var(--ui-scale)); flex: none; }
 .codeblock-lines { opacity: 0.55; font-size: var(--font-mini); flex: none; }
 /* ---------------------------------------------------------------
  * 工具调用痕迹(maf-tool,对齐 ui-design 12 · 工具行):
@@ -210,7 +210,7 @@
   border-radius: var(--radius-s);
   font-family: var(--font-mono);
   font-size: var(--font-caption);
-  line-height: 1.6;
+  line-height: var(--lh-ui);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--text-2);
@@ -304,7 +304,7 @@
   flex: none;
   font-size: var(--font-micro);
   font-weight: 600;
-  padding: 1px 6px;
+  padding: 1px calc(6px * var(--ui-scale));
   border-radius: 999px;
   border: 1px solid transparent;
 }
@@ -314,7 +314,7 @@
 
 /* 展开的子会话:按需展开,不长期占用高度 */
 .sub-chat {
-  padding: 2px 0 6px;
+  padding: 2px 0 calc(6px * var(--ui-scale));
   border-top: none;
 }
 .sub-chat-row {
@@ -322,9 +322,9 @@
   gap: var(--space-2);
   font-size: var(--font-micro);
   color: var(--text-3);
-  line-height: 1.55;
+  line-height: var(--lh-ui);
 }
-.sub-chat-role { flex: none; color: var(--brand); font-weight: 600; min-width: 36px; }
+.sub-chat-role { flex: none; color: var(--brand); font-weight: 600; min-width: calc(36px * var(--ui-scale)); }
 .sub-chat-txt {
   min-width: 0;
   white-space: pre-wrap;
@@ -332,151 +332,4 @@
   max-height: calc(320px * var(--ui-scale));
   overflow-y: auto;
 }
-
-/* ============ 会话页头部:预算用量环(点击开检查器「上下文与记忆」) ============ */
-.budget-ring { color: var(--text-3); }
-.budget-ring:hover { color: var(--brand-deep); }
-.budget-ring.warn { color: var(--err); }
-
-/* 导出下拉:绝对定位浮层 + 竖向菜单项(此前缺样式导致按钮挤成一行) */
-.set-pop {
-  position: absolute; z-index: var(--z-menu);
-  display: flex; flex-direction: column;
-  gap: 2px; padding: 4px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-m);
-  box-shadow: var(--shadow-card-h);
-}
-.set-pop > button {
-  display: block; width: 100%; padding: 8px 12px;
-  border: 0; background: transparent; border-radius: var(--radius-s);
-  color: var(--text-1); font-size: var(--font-sub);
-  text-align: left; white-space: nowrap; cursor: pointer;
-}
-.set-pop > button:hover { background: var(--bg-hover); }
-
-/* 用户消息内代码块:浅气泡上保持深色容器 */
-.msg.user .bubble .codeblock-header {
-  border-color: rgba(0,0,0,0.1);
-  background: rgba(0,0,0,0.04);
-  color: var(--text-3);
-}
-
-/* ============ 划词选中浮动工具栏 ============ */
-.sel-float-tool {
-  position: fixed;
-  transform: translate(-50%, -100%);
-  display: inline-flex;
-  gap: 2px;
-  padding: 4px;
-  background: rgba(var(--bg-main-rgb), 0.96);
-  backdrop-filter: blur(20px) saturate(1.8);
-  -webkit-backdrop-filter: blur(20px) saturate(1.8);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: var(--shadow-card-h);
-  z-index: 100;
-  animation: sel-tool-in var(--motion-fast) var(--ease-out);
-  user-select: none;
-}
-@keyframes sel-tool-in {
-  from { opacity: 0; transform: translate(-50%, -90%); }
-  to   { opacity: 1; transform: translate(-50%, -100%); }
-}
-.sel-ft-btn {
-  padding: 4px 10px;
-  border: none;
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--font-caption);
-  font-family: var(--font);
-  border-radius: 5px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
-}
-.sel-ft-btn:hover { background: var(--bg-hover); color: var(--text-1); }
-.sel-ft-btn.primary {
-  background: var(--brand);
-  color: #fff;
-}
-.sel-ft-btn.primary:hover { filter: brightness(1.1); background: var(--brand); }
-
-/* 用户消息内 Markdown:保持浅底块风格,只开放行内格式(粗体/斜体/行内码/链接) */
-.msg.user .bubble .md p { margin: 0; }
-.msg.user .bubble .md code {
-  background: rgba(0,0,0,0.06);
-  padding: 4px 4px;
-  border-radius: 4px;
-  font-family: var(--font-mono);
-  font-size: var(--font-sub);
-}
-.msg.user .bubble .md strong { font-weight: 600; }
-.msg.user .bubble .md em { font-style: italic; }
-
-/* 用户输入按纯文本展示:保留换行与空格,不解析 Markdown */
-.msg.user .bubble-plain {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-
-/* 消息操作栏溢出菜单:复制常驻,其余收入「⋯」(折叠冗余、窄窗不溢出) */
-.more-wrap { position: relative; display: inline-flex; }
-.more-backdrop { position: fixed; inset: 0; z-index: var(--z-menu); cursor: default; }
-.more-menu {
-  position: absolute;
-  bottom: calc(28px * var(--ui-scale));
-  right: 0;
-  z-index: var(--z-menu);
-  display: flex;
-  flex-direction: column;
-  min-width: calc(160px * var(--ui-scale));
-  padding: var(--space-1);
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-m);
-  box-shadow: var(--shadow-card-h);
-}
-.more-menu > button, .more-sub > button {
-  display: flex !important;
-  align-items: center;
-  gap: var(--space-2);
-  justify-content: flex-start !important;
-  width: 100% !important;
-  height: auto !important;
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--font-sub);
-  color: var(--text-2);
-  text-align: left;
-  border-radius: var(--radius-s);
-}
-.more-menu > button:hover, .more-sub > button:hover { background: var(--bg-hover); color: var(--text-1); }
-.more-menu > button.danger:hover { color: var(--err); background: var(--err-soft); }
-.more-sub { position: relative; display: block; }
-.more-sub-menu {
-  position: absolute;
-  top: 0;
-  right: 100%;
-  margin-right: var(--space-1);
-  display: flex;
-  flex-direction: column;
-  min-width: calc(132px * var(--ui-scale));
-  padding: var(--space-1);
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-m);
-  box-shadow: var(--shadow-card-h);
-}
-.more-sub-menu button {
-  justify-content: flex-start !important;
-  width: 100% !important;
-  height: auto !important;
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--font-sub);
-  text-align: left;
-  border-radius: var(--radius-s);
-}
-.more-sub-menu button:hover { background: var(--bg-hover); color: var(--text-1); }
 

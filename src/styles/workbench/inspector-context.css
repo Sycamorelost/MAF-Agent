@@ -1,0 +1,141 @@
+/* 工具流水统计 / 上下文与记忆用量 —— 检查器工具流水页的统计卡与时间线。 */
+
+.insp-stream {
+  gap: var(--space-2);
+}
+
+.insp-sumcard {
+  border: none;
+  border-radius: var(--radius-m);
+  background: var(--bg-surface);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  box-shadow: var(--shadow-card);
+}
+
+.insp-sumcard-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.insp-sumcard-ico {
+  width: calc(26px * var(--ui-scale));
+  height: calc(26px * var(--ui-scale));
+  border-radius: var(--radius-s);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-side);
+  color: var(--text-2);
+}
+
+.insp-sumcard-title {
+  font-size: var(--font-caption);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.insp-sumcard-sub {
+  font-size: var(--font-mini);
+  color: var(--text-3);
+}
+
+.insp-stream-filters {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+
+.insp-stream-filters .chip.on {
+  border-color: var(--brand-line);
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+  font-weight: 600;
+}
+
+.insp-stream-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.insp-stream-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.insp-stream-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ok);
+  margin-top: 6px;
+}
+
+.insp-stream-dot.err {
+  background: var(--err);
+}
+
+.insp-stream-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-s);
+  text-align: left;
+}
+
+.insp-stream-main:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.insp-stream-main:disabled {
+  cursor: default;
+}
+
+.insp-stream-tool {
+  font-size: var(--font-micro);
+  font-weight: 600;
+  color: var(--text-1);
+  font-family: var(--font-mono);
+}
+
+.insp-stream-args {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-mini);
+  color: var(--text-3);
+}
+
+.insp-stream-stat {
+  font-size: var(--font-mini);
+  color: var(--ok);
+}
+
+.insp-stream-stat.err {
+  color: var(--err);
+}
+
+.insp-stream-time {
+  flex: none;
+  font-size: var(--font-mini);
+  color: var(--text-4);
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+}
+
+.insp-stream-ops {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  padding-left: var(--space-5);
+}

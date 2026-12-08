@@ -32,6 +32,9 @@ fn builtin_names_are_recognized() {
     assert!(is_builtin_tool("fs_export_xlsx"));
     assert!(is_builtin_tool("file_extract"));
     assert!(!is_builtin_tool("read_file"));
+    // M5:需求决策是内置只读工具,但绝不属于审批白名单
+    assert!(is_builtin_tool("request_user_decision"));
+    assert!(!builtin_needs_approval("request_user_decision"));
 }
 
 /// P1:高危 shell 命令必须被识别为「需人工确认」,且 `confirm=false/true` 都不影响判定。
@@ -83,6 +86,7 @@ fn builtin_approval_matrix_is_conservative() {
     for name in [
         "shell_exec",
         "test_run",
+        "math_run",
         "spawn_agents",
         "fs_write",
         "fs_edit",

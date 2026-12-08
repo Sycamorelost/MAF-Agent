@@ -292,7 +292,7 @@
   margin: 0;
   color: var(--text-2);
   font-size: var(--font-micro);
-  line-height: 1.6;
+  line-height: var(--lh-ui);
   overflow-wrap: anywhere;
 }
 

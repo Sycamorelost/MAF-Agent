@@ -41,6 +41,10 @@ pub struct ChatStreamInput {
     pub custom_display_name: Option<String>,
     /// 会话 id(用于按助手归因;可选,缺失时记为未绑定助手)
     pub session_id: Option<String>,
+    /// 运行模式(V50):chat / task。None = 用会话已存值或按工作区推断。
+    /// 工具面与调度闸门都以会话模式为准,这里同时作为写库兜底。
+    #[serde(default)]
+    pub mode: Option<String>,
     /// 前端生成的 run 句柄:既是取消 id(停止生成时凭它调 cancel_stream),也是事件关联键
     pub run_id: String,
     /// Phase 5e:启用 MCP 时前端下发的工具定义(OpenAI function-calling 格式)。

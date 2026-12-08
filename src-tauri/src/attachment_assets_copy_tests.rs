@@ -83,7 +83,11 @@ fn v45_allows_independent_assets_with_the_same_content_hash() {
     conn.execute(insert, ["copy:copy-id", "D:\\att\\copy.txt"])
         .unwrap();
     assert_eq!(count(&conn, "attachment_assets"), 2);
-    assert_eq!(crate::db::schema::SCHEMA_VERSION, 46);
+    // 该契约从 V45 起生效;后续迁移(如 V47 决策表)只增不改,不应回退版本。
+    let version: i64 = conn
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap();
+    assert!(version >= 45, "迁移后版本不应低于 V45,实际 {version}");
 }
 
 #[test]

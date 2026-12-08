@@ -191,7 +191,7 @@ fn rejects_overflow_instead_of_truncating_content() {
         json!({"title": "x", "slides": [{"title": "x", "bullets": (0..11).map(|i| i.to_string()).collect::<Vec<_>>() }]}),
         json!({"title": "x", "slides": [{"title": "x", "layout": "table", "table": {"headers": (0..9).map(|i| i.to_string()).collect::<Vec<_>>(), "rows": [["x"]] }}]}),
         json!({"title": "x", "slides": [{"title": "x", "layout": "chart", "chart": {"categories": ["a", "b"], "series": [{"name": "s", "values": [1]}] }}]}),
-        json!({"title": "x", "slides": [{"title": "x", "cards": (0..5).map(|i| json!({"title": i.to_string()})).collect::<Vec<_>>() }]}),
+        json!({"title": "x", "slides": [{"title": "x", "cards": (0..9).map(|i| json!({"title": i.to_string()})).collect::<Vec<_>>() }]}),
     ];
     for args in cases {
         assert!(

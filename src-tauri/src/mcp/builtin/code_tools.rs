@@ -3,7 +3,7 @@
 use serde_json::Value;
 
 pub(super) fn handles(name: &str) -> bool {
-    matches!(name, "code_map" | "code_search")
+    matches!(name, "code_map" | "code_search" | "impact_analyze")
 }
 
 pub(super) fn exec(name: &str, args: &Value, session_id: Option<&str>) -> (String, bool) {
@@ -51,6 +51,32 @@ pub(super) fn exec(name: &str, args: &Value, session_id: Option<&str>) -> (Strin
             match crate::fs::symbols::code_search(path, query, kind, session_id) {
                 Ok(result) => (result, true),
                 Err(e) => (format!("符号检索失败:{e}"), false),
+            }
+        }
+        "impact_analyze" => {
+            let mut paths: Vec<String> = Vec::new();
+            if let Some(arr) = args.get("paths").and_then(Value::as_array) {
+                for v in arr {
+                    if let Some(s) = v.as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                        paths.push(s.to_string());
+                    }
+                }
+            }
+            if let Some(p) = args
+                .get("path")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                paths.push(p.to_string());
+            }
+            paths.truncate(20);
+            match crate::fs::impact::analyze(&paths, session_id) {
+                Ok(impact) => (
+                    serde_json::to_string_pretty(&impact).unwrap_or_default(),
+                    true,
+                ),
+                Err(e) => (format!("影响面分析失败:{e}"), false),
             }
         }
         _ => ("未知内置工具".into(), false),

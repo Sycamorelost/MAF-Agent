@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "3.0.0"
+version = "3.2.2"
 description = "myAgent —— 本地优先的桌面智能体框架"
 authors = ["梧桐吾桐 (Sycamorelost)"]
 license = "Apache-2.0"
@@ -30,6 +30,8 @@ log = "0.4"
 tauri = { version = "2.12.3", features = ["tray-icon"] }
 tauri-plugin-log = "2"
 tauri-plugin-dialog = "2"
+# N7:单实例(第二次启动唤起已有窗口后退出,避免双写同一个 SQLite)
+tauri-plugin-single-instance = "2"
 rusqlite = { version = "0.43", features = ["bundled"] }
 notify = "6"
 rand = "0.8"
@@ -93,10 +95,16 @@ windows = { version = "0.62", features = [
     "Media_Ocr",
     "Storage_Streams",
     "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_Xps",
     "Win32_System_Com",
+    "Win32_System_Ole",
     "Win32_System_Threading",
+    "Win32_System_SystemServices",
     "Win32_UI_Accessibility",
     "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ] }
 

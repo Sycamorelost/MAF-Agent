@@ -1,0 +1,37 @@
+/* 运行模式徽标(V50):小窗紧凑态单徽标 + Task 模式工作区路径徽标。 */
+
+/* 紧凑态不渲染 Chat/Task 分段按钮,只留一个当前模式徽标,点击即切换 */
+.mode-badge {
+  height: var(--ctl-h);
+  padding: 0 calc(var(--ctl-pad) * .6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg-surface);
+}
+.mode-badge.task {
+  border-color: color-mix(in srgb, var(--brand) 45%, var(--border));
+  color: var(--brand-deep);
+}
+
+/* 工作区徽标只显示目录名,完整路径放在 title */
+.ws-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: calc(180px * var(--ui-scale));
+  height: var(--ctl-h);
+  padding: 0 calc(var(--ctl-pad) * .6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg-surface);
+  color: var(--text-2);
+  font-size: var(--font-caption);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 0 0 auto;
+}
+.ws-badge > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

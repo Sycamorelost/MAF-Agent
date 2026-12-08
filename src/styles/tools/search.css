@@ -9,7 +9,7 @@
   height: calc(32px * var(--ui-scale));
   width: calc(280px * var(--ui-scale));
   background: var(--bg-side);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-m);
   color: var(--text-3);
 }
@@ -18,14 +18,19 @@
   background: var(--bg-main);
   color: var(--text-2);
 }
-.gs-icon { flex-shrink: 0; }
+.gs-icon {
+  flex-shrink: 0;
+}
 .gs-input {
   flex: 1;
   height: 100%;
+  border: none;
   font-size: var(--font-sub);
   color: var(--text-1);
 }
-.gs-input::placeholder { color: var(--text-4); }
+.gs-input::placeholder {
+  color: var(--text-4);
+}
 .gs-clear {
   display: flex;
   align-items: center;
@@ -33,10 +38,15 @@
   border-radius: var(--radius-s);
   color: var(--text-3);
 }
-.gs-clear:hover { background: var(--bg-hover); color: var(--text-1); }
+.gs-clear:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
 /* 窄窗:搜索框按视口让位,避免与右侧「新建对话」按钮挤压 */
 @media (max-width: 620px) {
-  .global-search { width: min(calc(280px * var(--ui-scale)), 38vw); }
+  .global-search {
+    width: min(calc(280px * var(--ui-scale)), 38vw);
+  }
 }
 .gs-dropdown {
   position: absolute;
@@ -57,10 +67,20 @@
   border-bottom: 1px solid var(--border);
   text-align: left;
 }
-.gs-item:last-child { border-bottom: none; }
-.gs-item:hover, .gs-item.active { background: var(--bg-hover); }
-.gs-item.empty { color: var(--text-3); cursor: default; }
-.gs-item.empty:hover { background: transparent; }
+.gs-item:last-child {
+  border-bottom: none;
+}
+.gs-item:hover,
+.gs-item.active {
+  background: var(--bg-hover);
+}
+.gs-item.empty {
+  color: var(--text-3);
+  cursor: default;
+}
+.gs-item.empty:hover {
+  background: transparent;
+}
 .gs-item-title {
   font-size: var(--font-sub);
   color: var(--text-1);
@@ -101,18 +121,22 @@
 
 /* 全局搜索跳转定位:目标消息闪烁高亮 */
 @keyframes msg-flash {
-  0% { background: var(--brand-soft); }
-  100% { background: transparent; }
+  0% {
+    background: var(--brand-soft);
+  }
+  100% {
+    background: transparent;
+  }
 }
 .msg-flash {
-  animation: msg-flash 1.6s ease-out;
+  animation: msg-flash var(--motion-flash) ease-out;
   border-radius: var(--radius-m);
 }
 
 .draw-lightbox {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, .65);
+  background: rgba(0, 0, 0, 0.65);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -127,51 +151,88 @@
 
 /* 通用 toast(轻量操作反馈) */
 .toast {
-  position: fixed; bottom: calc(28px * var(--ui-scale)); left: 50%; transform: translateX(-50%);
-  background: var(--ink); color: #fff;
-  padding: var(--space-2) var(--space-4); border-radius: var(--radius-m);
-  font-size: var(--font-caption); line-height: 1.5; z-index: var(--z-toast); box-shadow: var(--shadow-card-h);
+  position: fixed;
+  bottom: calc(28px * var(--ui-scale));
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: #fff;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-m);
+  font-size: var(--font-caption);
+  line-height: 1.5;
+  z-index: var(--z-toast);
+  box-shadow: var(--shadow-card-h);
   /* 单行长文案也不横贯全屏:随 --ui-scale 缩放并留出两侧安全边距 */
   max-width: min(calc(560px * var(--ui-scale)), 88vw);
   overflow-wrap: anywhere;
 }
 /* 多行提示(文件导入被拒清单):一次性列出全部,面板可滚动;宽高随窗口与 --ui-scale 自适应 */
 .toast.toast-list {
-  display: flex; flex-direction: column;
+  display: flex;
+  flex-direction: column;
   width: min(calc(560px * var(--ui-scale)), 88vw);
   max-width: min(calc(560px * var(--ui-scale)), 88vw);
   max-height: min(calc(440px * var(--ui-scale)), 62vh, calc(100vh - 96px));
-  padding: 0; overflow: hidden; text-align: left;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
 }
 .toast-head {
-  flex: none; display: flex; align-items: center; gap: var(--space-2);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-  font-size: var(--font-caption); color: rgba(255, 255, 255, 0.92);
+  font-size: var(--font-caption);
+  color: rgba(255, 255, 255, 0.92);
 }
 .toast-head .toast-title {
-  min-width: 0; font-weight: 600;
-  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .toast-head .toast-tip {
-  flex: none; margin-left: auto;
-  font-size: var(--font-micro); color: rgba(255, 255, 255, 0.58);
+  flex: none;
+  margin-left: auto;
+  font-size: var(--font-micro);
+  color: rgba(255, 255, 255, 0.58);
 }
 .toast-x {
-  flex: none; width: calc(22px * var(--ui-scale)); height: calc(22px * var(--ui-scale));
-  display: inline-flex; align-items: center; justify-content: center;
-  border: none; border-radius: 50%; background: rgba(255, 255, 255, 0.14); color: #fff;
-  cursor: pointer; font-size: var(--font-caption); line-height: 1;
+  flex: none;
+  width: calc(22px * var(--ui-scale));
+  height: calc(22px * var(--ui-scale));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  cursor: pointer;
+  font-size: var(--font-caption);
+  line-height: 1;
 }
-.toast-x:hover { background: rgba(255, 255, 255, 0.28); }
+.toast-x:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
 .toast-body {
-  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-3) var(--space-4);
-  white-space: pre-line; overflow-wrap: anywhere;
-  font-size: var(--font-caption); line-height: 1.7;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: var(--font-caption);
+  line-height: var(--lh-ui);
 }
 /* 窄窗只保留标题与关闭按钮,「可滚动查看」提示让位给内容 */
 @media (max-width: 520px) {
-  .toast-head .toast-tip { display: none; }
+  .toast-head .toast-tip {
+    display: none;
+  }
 }
-

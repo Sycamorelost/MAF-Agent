@@ -261,6 +261,7 @@ async fn run_inner(
                 text,
                 &ctx.runtime,
                 &ctx.approval,
+                None,
                 ctx.data_dir.clone(),
                 &ctx.sink,
                 &parent_cancel,

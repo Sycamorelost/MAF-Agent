@@ -1,0 +1,193 @@
+/* M5 开发服务器面板 —— 卡片态:标题/结论 + 启动表单 + 服务清单 */
+.devserver-panel {
+  min-width: 0;
+}
+.devserver-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+  align-items: center;
+}
+/* 表单字段统一走主题 token:灰底(与卡片白底区分)、明显边界、行高与按钮齐肩 */
+.devserver-input,
+.devserver-port {
+  height: var(--ctl-h);
+  min-width: 0;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-m);
+  background: var(--bg-main);
+  color: var(--text-1);
+  font-family: var(--font);
+  font-size: var(--font-sub);
+  line-height: 1;
+}
+.devserver-input:focus,
+.devserver-port:focus {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 2px var(--brand-line);
+}
+/* 占位符用 text-3:深色主题下 text-4 几乎看不见,而占位符本身是操作提示 */
+.devserver-input::placeholder,
+.devserver-port::placeholder {
+  color: var(--text-3);
+}
+/* 检查器宽度固定偏窄:命令框独占一行,端口 + 启动 落到第二行(左端口 / 右启动),
+   不出现「按钮孤零零占一行、左边一片空」的构图 */
+.devserver-input {
+  flex: 1 1 100%;
+}
+.devserver-port {
+  flex: 0 0 calc(76px * var(--ui-scale));
+  width: calc(76px * var(--ui-scale));
+}
+/* 检查器变窄/字号放大按钮整颗落行时靠右,不孤零零贴在输入框左下方 */
+.devserver-form > .btn {
+  margin-left: auto;
+}
+/* 多应用时的下拉:文字不要让原生箭头压住 */
+select.devserver-input {
+  padding-right: calc(20px * var(--ui-scale));
+}
+.devserver-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.devserver-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  padding: var(--space-2);
+  min-width: 0;
+}
+.devserver-item.running {
+  border-color: var(--ok);
+}
+.devserver-item-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.devserver-cmd {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+  color: var(--text-2);
+}
+.devserver-state {
+  flex: none;
+  font-size: var(--font-mini);
+  padding: 1px var(--space-1);
+  border-radius: var(--radius-s);
+}
+.devserver-state.on {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.devserver-state.off {
+  background: var(--err-soft);
+  color: var(--err);
+}
+.devserver-actions {
+  display: flex;
+  gap: var(--space-1);
+  flex: none;
+}
+/* 键值表:两列字段;长地址独占一行并省略,不把卡片撑宽 */
+.devserver-kv {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+  gap: 2px var(--space-2);
+  margin: var(--space-2) 0 0;
+  min-width: 0;
+  font-size: var(--font-mini);
+}
+.devserver-kv dt {
+  color: var(--text-4);
+  white-space: nowrap;
+}
+.devserver-kv dd {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  font-family: var(--font-mono);
+}
+.devserver-kv dd.devserver-kv-wide {
+  grid-column: 2 / -1;
+}
+.devserver-kv dd.ok {
+  color: var(--ok);
+}
+.devserver-kv dd.bad {
+  color: var(--err);
+}
+.devserver-kv dd.warn {
+  color: var(--warn);
+}
+.devserver-meta {
+  font-size: var(--font-mini);
+  color: var(--text-3);
+  margin-top: var(--space-1);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+.devserver-conflict {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: var(--font-mini);
+}
+.devserver-conflict .sp {
+  flex: 1;
+}
+.devserver-log {
+  margin-top: var(--space-2);
+}
+.devserver-log summary {
+  cursor: pointer;
+  font-size: var(--font-mini);
+  color: var(--text-3);
+}
+.devserver-log summary:hover {
+  color: var(--text-1);
+}
+.devserver-tail {
+  margin: var(--space-1) 0 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-side);
+  border-radius: var(--radius-s);
+  font-size: var(--font-mini);
+  max-height: calc(140px * var(--ui-scale));
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  color: var(--text-2);
+}
+.devserver-empty {
+  color: var(--text-4);
+  font-size: var(--font-micro);
+  padding: var(--space-1) 0 0;
+}

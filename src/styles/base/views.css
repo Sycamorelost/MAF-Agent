@@ -36,15 +36,15 @@
 }
 /* 项目操作入口:悬停/选中时出现,保持界面简洁 */
 .side-proj-head .proj-more {
-  width: 20px;
-  height: 20px;
+  width: calc(20px * var(--ui-scale));
+  height: calc(20px * var(--ui-scale));
   padding: 0;
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
   border: none;
-  border-radius: var(--radius-xs, 4px);
+  border-radius: var(--radius-s);
   background: transparent;
   color: var(--text-4);
   cursor: pointer;
@@ -95,8 +95,8 @@
   flex: 1; min-width: 0;
   font: inherit; color: var(--text-1);
   background: var(--bg-main);
-  border: 1px solid var(--brand); border-radius: var(--radius-xs, 4px);
-  padding: 3px 6px; outline: none;
+  border: 1px solid var(--brand); border-radius: var(--radius-s);
+  padding: 3px calc(6px * var(--ui-scale)); outline: none;
 }
 
 /* 缩进层级:项目内会话与项目名首字对齐(项目头 = 8px padding + 14px 文件夹 + 4px 间距);
@@ -118,7 +118,7 @@
   padding: var(--space-2) var(--space-2);
   color: var(--text-4);
   font-size: var(--font-caption);
-  line-height: 1.6;
+  line-height: var(--lh-ui);
   text-align: center;
 }
 .side-empty-note {
@@ -194,7 +194,7 @@
   color: var(--text-3);
 }
 /* 智能体开场白追问建议(v2 suggestions):点击填入输入框 */
-.main-empty-sugs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 520px; }
+.main-empty-sugs { display: flex; flex-wrap: wrap; gap: calc(8px * var(--ui-scale)); justify-content: center; max-width: calc(520px * var(--ui-scale)); }
 .main-empty-sug {
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -239,7 +239,7 @@
   background: transparent;
   color: var(--text-3);
   font-size: var(--font-caption);
-  padding: 4px 12px;
+  padding: calc(4px * var(--ui-scale)) calc(12px * var(--ui-scale));
   border-radius: 999px;
   cursor: pointer;
   transition: color var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out);

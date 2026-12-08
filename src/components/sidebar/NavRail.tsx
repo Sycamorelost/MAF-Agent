@@ -5,11 +5,12 @@ import * as ipc from '../../lib/ipc';
 import { sessionOpenPath } from '../../lib/workspace/openSession';
 import { useSessionsStore } from '../../stores/sessions';
 import { isNavActive } from './utils';
-import { IconArchive, IconAttach, IconBrain, IconChat, IconFileText, IconSettings } from '../icons';
+import { IconArchive, IconAttach, IconBrain, IconChat, IconClipboardList, IconFileText, IconSettings } from '../icons';
 
 /** 一级导航(设置固定在最底部,不参与排序与隐藏)。 */
 const NAV_MAIN = [
   { key: 'chat', Icon: IconChat, label: '对话', path: '/' },
+  { key: 'tasks', Icon: IconClipboardList, label: '任务中心', path: '/tasks' },
   { key: 'memory', Icon: IconBrain, label: '记忆库', path: '/memory' },
   { key: 'knowledge', Icon: IconFileText, label: '知识库', path: '/knowledge' },
   { key: 'attachments', Icon: IconAttach, label: '附件', path: '/attachments' },

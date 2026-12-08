@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useToolActivityStore } from './toolActivity';
 
-const reset = () => useToolActivityStore.setState({ bySession: {} });
+const reset = () => useToolActivityStore.setState({ bySession: {}, activities: {} });
 
 const start = (sessionId = 's1', toolCallId = 'c1') =>
   useToolActivityStore.getState().start(sessionId, {
@@ -65,5 +65,54 @@ describe('toolActivity store · P0-A 工具执行活动', () => {
     start();
     useToolActivityStore.getState().clear('s1');
     expect(current()).toBeUndefined();
+  });
+
+  it('并行命令按 toolCallId 独立保存，乱序进度不会互相覆盖', () => {
+    start('s1', 'c1');
+    start('s1', 'c2');
+    useToolActivityStore.getState().progress('s1', 'c1', 'first command');
+    useToolActivityStore.getState().progress('s1', 'c2', 'second command');
+    const all = useToolActivityStore.getState().activities.s1!;
+    expect(Object.keys(all)).toEqual(['c1', 'c2']);
+    expect(all.c1.lastLine).toBe('first command');
+    expect(all.c2.lastLine).toBe('second command');
+    expect(current()!.toolCallId).toBe('c2');
+  });
+
+  it('日志剥离控制序列，限制行数与总量，空 chunk 不产生空日志', () => {
+    start();
+    useToolActivityStore.getState().progress('s1', 'c1', '\u001b[31mred\u001b[0m\n\n');
+    for (let i = 0; i < 230; i += 1) {
+      useToolActivityStore.getState().progress('s1', 'c1', `line-${i}-${'x'.repeat(400)}`);
+    }
+    const a = useToolActivityStore.getState().activities.s1!.c1;
+    expect(a.logs.length).toBeGreaterThan(0);
+    expect(a.logs.length).toBeLessThanOrEqual(200);
+    expect(a.logBytes).toBeLessThanOrEqual(64 * 1024);
+    expect(a.logs.some((line) => line.includes('\u001b'))).toBe(false);
+    expect(a.logs.every(Boolean)).toBe(true);
+  });
+
+  it('命令终态独立更新，其他运行命令仍保持兼容活动指针', () => {
+    start('s1', 'c1');
+    start('s1', 'c2');
+    useToolActivityStore.getState().finish('s1', 'c2', {
+      ok: false,
+      elapsedMs: 1200,
+      content: 'permission denied',
+    });
+    const all = useToolActivityStore.getState().activities.s1!;
+    expect(all.c2.status).toBe('failed');
+    expect(all.c2.elapsedMs).toBe(1200);
+    expect(all.c1.status).toBe('running');
+    expect(current()!.toolCallId).toBe('c1');
+  });
+
+  it('取消只影响指定会话，会话之间完全隔离', () => {
+    start('s1', 'c1');
+    start('s2', 'c2');
+    useToolActivityStore.getState().cancel('s1');
+    expect(useToolActivityStore.getState().activities.s1!.c1.status).toBe('cancelled');
+    expect(useToolActivityStore.getState().activities.s2!.c2.status).toBe('running');
   });
 });

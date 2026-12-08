@@ -39,15 +39,7 @@ pub async fn gui_find_elements(
     limit: Option<u32>,
 ) -> Result<Vec<ElementInfo>, String> {
     let cfg = policy::load(&data_dir_fn());
-    // 设置页自检与工具执行同一总开关:仅完全信任模式可用
-    let dir = data_dir_fn();
-    let approval = crate::mcp::approval::load_policy(&dir);
-    // 设置页自检与工具执行同一总开关:审批档是全局永久设置,无会话上下文
-    if crate::mcp::approval::effective_mode(&approval, &dir, None)
-        != crate::mcp::approval::ApprovalMode::Full
-    {
-        return Err("GUI 自动化已并入完全信任模式:请将审批模式切为「完全信任」后自检".into());
-    }
+    // 自检是只读操作:不要求「完全信任」,但仍受进程白名单约束。
     let window = uia::find_window(hwnd).ok_or_else(|| format!("窗口 {hwnd} 不存在或不可见"))?;
     cfg.ensure_app(&window.process)?;
     let query = uia::ElementQuery {

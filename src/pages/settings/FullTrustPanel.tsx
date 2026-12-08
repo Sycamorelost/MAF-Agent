@@ -97,12 +97,12 @@ export function FullTrustPanel({ fullTrust }: { fullTrust: boolean }) {
 
   return (
     <div className="mcp-policy-card">
-      <div className="mcp-time-label">高级功能 · GUI 自动化(仅「完全信任」可用)</div>
+      <div className="mcp-time-label">高级功能 · GUI 自动化(只读免审批,动作类需完全信任)</div>
       <div className="mcp-policy-desc">
-        仅当上面的工具权限选为「完全信任」时,下面的 GUI 自动化功能才可用;
-        改成「逐次审批」或「工作区」后自动关闭。可操作的进程由白名单限定,句柄有存活时间,输入有字数上限。
+        窗口枚举 / 元素查找 / 截图 / 等待在任何审批档都可用;点击 / 写值 / 输入 / 聚焦仅在「完全信任」下可用。
+        可操作的进程由白名单限定,句柄有存活时间,输入有字数上限。
       </div>
-      {!fullTrust && <div className="mcp-warn">当前不是「完全信任」,以下功能处于关闭状态。</div>}
+      {!fullTrust && <div className="mcp-warn">当前不是「完全信任」:动作类工具(点击 / 输入)关闭,只读自检与白名单仍可正常使用。</div>}
       {!guiSupported && (
         <div className="mcp-warn">当前系统不是 Windows,GUI 自动化不可用(仅 Windows 支持)。</div>
       )}
@@ -110,8 +110,8 @@ export function FullTrustPanel({ fullTrust }: { fullTrust: boolean }) {
       {/* GUI 自动化(Windows UI Automation) */}
       <div className="mcp-policy-desc">
         仅支持 Windows(使用系统 UI Automation;macOS / Linux 暂不可用,面板会提示不支持)。
-        模型可枚举窗口、查找元素并执行点击 / 写值 / 输入;可操作的进程由下方白名单限定,
-        句柄有存活时间,输入有字数上限。
+        窗口枚举 / 元素查找 / 截图 / 等待为只读能力,任何审批档都可用;点击 / 写值 / 输入仅在「完全信任」下可用。
+        可操作的进程由下方白名单限定,句柄有存活时间,输入有字数上限。
       </div>
       {fullTrust && (
         <div className="mcp-warn">
@@ -198,7 +198,7 @@ export function FullTrustPanel({ fullTrust }: { fullTrust: boolean }) {
       <div className="mcp-server-actions">
         <button
           className="btn btn-xs"
-          disabled={!fullTrust || !guiSupported}
+          disabled={!guiSupported}
           onClick={onListWindows}
         >
           枚举可见窗口
@@ -223,7 +223,7 @@ export function FullTrustPanel({ fullTrust }: { fullTrust: boolean }) {
               </div>
               <button
                 className="btn btn-xs"
-                disabled={!fullTrust || !guiSupported}
+                disabled={!guiSupported}
                 onClick={() => onProbe(w)}
               >
                 查看元素

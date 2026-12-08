@@ -47,6 +47,11 @@ export function updateProjectPath(id: string, path: string): Promise<void> {
   return invoke<void>('project_update_path', { id, path });
 }
 
+/** 项目共享上下文(人工工作区约定;注入顺序先于项目记忆)。 */
+export function updateProjectContext(id: string, ctx: string | null): Promise<void> {
+  return invoke<void>('project_update_context', { id, ctx });
+}
+
 export function deleteProject(id: string): Promise<void> {
   return invoke<void>('project_delete', { id });
 }

@@ -1,0 +1,132 @@
+/* 统一预览弹窗(PreviewDialog)
+   组件会 Portal 到 body:遮罩按窗口铺满、面板相对窗口居中,
+   不会受虚拟列表 `contain: layout` 影响而偏移到某条消息中间。 */
+
+.pv-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: rgba(20, 20, 22, .45);
+  animation: pv-dialog-fade var(--motion-fast) var(--ease-out);
+}
+
+.pv-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(calc(760px * var(--ui-scale)), 92vw);
+  max-width: 100%;
+  max-height: 82vh;
+  overflow: hidden;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-frame);
+  outline: none;
+  animation: pv-dialog-pop var(--motion-base) var(--ease-out);
+}
+
+/* 标题条:附件中心预览带文件名时使用 */
+.pv-dialog-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  /* 右侧留出关闭按钮槽位 */
+  padding-right: calc(40px * var(--ui-scale));
+  border-bottom: 1px solid var(--border);
+}
+
+.pv-dialog-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+  font-size: var(--font-body);
+  font-weight: 600;
+}
+
+/* 弹窗内只有正文滚动:顶栏(.pv-topbar)与警告条保持固定 */
+.pv-dialog-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: var(--space-3) var(--space-4);
+}
+
+.pv-dialog-body > .preview-host {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.pv-dialog-body .pv-topbar {
+  flex: 0 0 auto;
+}
+
+.pv-dialog-body .pv-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.pv-dialog-body .pv-warnings {
+  flex: 0 0 auto;
+}
+
+/* 附件中心无 PreviewHost 时的纯文本仍可在弹窗内滚动 */
+.pv-dialog-body > pre {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* 无标题条时,给内容头部(文件名 + 大小)留出 ✕ 的位置 */
+.pv-dialog:not(.has-head) .pv-header {
+  padding-right: calc(30px * var(--ui-scale));
+}
+
+.pv-dialog-x {
+  position: absolute;
+  top: calc(8px * var(--ui-scale));
+  right: calc(8px * var(--ui-scale));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(22px * var(--ui-scale));
+  height: calc(22px * var(--ui-scale));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.pv-dialog-x:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+@keyframes pv-dialog-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pv-dialog-pop {
+  from { opacity: 0; transform: translateY(calc(6px * var(--ui-scale))) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 窄窗口:面板贴满可用宽度,高度放宽一点 */
+@media (max-width: 720px) {
+  .pv-dialog-backdrop { padding: var(--space-2); }
+  .pv-dialog { width: 100%; max-height: 88vh; }
+}

@@ -198,7 +198,7 @@
 }
 .model-chip-meta {
   display: flex; align-items: center; gap: var(--space-2);
-  padding: 0 4px;
+  padding: 0 calc(4px * var(--ui-scale));
   font-size: var(--font-mini); color: var(--text-4);
 }
 .model-chip-meta .cost-badge {

@@ -34,22 +34,22 @@
   flex: 1; overflow-y: auto; min-width: 0;
   /* 与左侧导航同高:取消卡片外边距与自身圆角,四角由 .pg-settings 的圆角统一裁切 */
   margin: 0;
-  padding: var(--space-5) var(--pad-x);
+  padding: var(--space-4) var(--pad-x);
   background: var(--bg-surface);
   min-height: 0; }
 
 /* 设置分区切换:复用主面板同一套抽屉动画(同一时长/缓动) */
 .set-view { animation: drawer-in-right var(--drawer-dur) var(--drawer-ease); }
 .set-content h2 { font-size: var(--font-h2); font-weight: 650; color: var(--text-1); line-height: 1.4; }
-.set-desc { font-size: var(--font-caption); color: var(--text-3); margin: var(--space-1) 0 var(--space-4); line-height: 1.7; }
+.set-desc { font-size: var(--font-caption); color: var(--text-3); margin: var(--space-1) 0 var(--space-3); line-height: var(--lh-ui); }
 
 /* 关于页:产品标识区 + 条款文档(v1.9.0) */
 .set-product { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-5) var(--pad-x); }
 .set-product-logo { width: calc(56px * var(--ui-scale)); height: calc(56px * var(--ui-scale)); flex-shrink: 0; }
 .set-product-info { min-width: 0; }
 .set-product-name { font-size: var(--font-h2); font-weight: 700; color: var(--text-1); line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.set-product-ver { font-size: var(--font-caption); color: var(--text-4); margin-top: 4px; }
-.set-product-tagline { font-size: var(--font-body); color: var(--text-2); margin-top: var(--space-2); line-height: 1.65; }
+.set-product-ver { font-size: var(--font-caption); color: var(--text-4); margin-top: calc(4px * var(--ui-scale)); }
+.set-product-tagline { font-size: var(--font-body); color: var(--text-2); margin-top: var(--space-2); line-height: var(--lh-ui); }
 /* 条款文档:条目编号独立成列,正文悬挂缩进对齐;宽度随卡片铺满,不做固定字宽截断 */
 .set-terms { font-size: var(--font-body); color: var(--text-2); line-height: 1.75; }
 .set-term { padding: var(--space-4) 0; }
@@ -58,7 +58,7 @@
 .set-term-h {
   font-size: var(--font-h3); font-weight: 650; color: var(--text-1);
   margin: 0 0 var(--space-2); padding-left: var(--space-3);
-  border-left: 4px solid var(--brand, var(--accent)); line-height: 1.4;
+  border-left: 4px solid var(--brand); line-height: 1.4;
 }
 .set-term-item {
   display: flex; align-items: baseline; gap: var(--space-2);
@@ -72,18 +72,18 @@
 .set-term-body { min-width: 0; }
 .set-term-body p { margin: 0; }
 .set-term-body ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
-.set-term-body li { margin: 4px 0; }
+.set-term-body li { margin: calc(4px * var(--ui-scale)) 0; }
 .set-term-foot {
   margin: var(--space-4) 0 0; padding: var(--space-3);
   background: var(--bg-side); border-radius: var(--radius-m);
-  font-size: var(--font-caption); color: var(--text-4); line-height: 1.6;
+  font-size: var(--font-caption); color: var(--text-4); line-height: var(--lh-ui);
 }
 
 /* 分区卡片统一边界:1px composer 线 + 静息阴影,圆角统一 radius-l */
 .set-card {
   border: 1px solid var(--composer-border); border-radius: var(--radius-l);
   background: var(--bg-surface); box-shadow: var(--shadow-card);
-  margin-bottom: var(--space-4); overflow: hidden;
+  margin-bottom: var(--space-3); overflow: hidden;
 }
 .set-card-h {
   padding: var(--space-3) var(--pad-x); border-bottom: 1px solid var(--border);
@@ -168,16 +168,16 @@
 }
 .set-fld > .lbl { width: auto; flex-shrink: 0; }
 .set-fld > .pg-field { flex: 1 1 200px; min-width: 0; }
-.mcard-b .set-fld { flex-basis: 170px; }
+.mcard-b .set-fld { flex-basis: calc(170px * var(--ui-scale)); }
 .mcard-b .set-fld > .lbl { width: auto; }
 
-/* 表单控件:高度约 34px(随 --ui-scale),去掉上下内边距 + 单行行高,避免中文被裁切 */
+/* 表单控件:统一 --ctl-h(与按钮/chip 同高;去掉上下内边距 + 单行行高,避免中文被裁切) */
 .set-content .pg-field:not(textarea),
 .set-content .set-row > input:not([type="range"]):not([type="checkbox"]):not([type="radio"]) {
-  height: calc(34px * var(--ui-scale));
+  height: var(--ctl-h);
   padding-top: 0;
   padding-bottom: 0;
-  line-height: 1.4;
+  line-height: var(--lh-ui);
 }
 /* 按钮 / chip:统一 --ctl-h,单行不换行,空间不足时整颗落行 */
 .set-content .btn,
@@ -202,9 +202,9 @@
 @media (max-width: 1024px) {
   /* 多 Key 槽位: 备注框保留最小可用宽度, 权重/掩码/启停等固定项不被压缩, 空间不足整组换行 */
   .key-slot { flex-wrap: wrap; row-gap: var(--space-1); }
-  .key-slot .pg-field { flex: 1 1 150px; min-width: 120px; }
+  .key-slot .pg-field { flex: 1 1 150px; min-width: calc(120px * var(--ui-scale)); }
   .key-slot .key-mask {
-    max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    max-width: calc(120px * var(--ui-scale)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   /* 新增 Key / 添加模型行: 输入框带最小基准, 空间不足时按钮组自然落到下一行 */
   .prov-card-b .set-prov-line .pg-field { flex: 1 1 120px; }

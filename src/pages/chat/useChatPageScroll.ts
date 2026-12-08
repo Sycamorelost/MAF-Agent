@@ -11,6 +11,14 @@ interface ChatPageScrollParams {
   loadOlder: (sessionId: string) => Promise<void>;
   searchParams: URLSearchParams;
   setSearchParams: SetURLSearchParams;
+  /** 是否已有流式输出等待查看；等待需求决策时也可由调用方合并传入。 */
+  activityPending?: boolean;
+}
+
+const FOLLOW_THRESHOLD = 80;
+
+export function isNearBottom(scrollTop: number, scrollHeight: number, clientHeight: number): boolean {
+  return scrollHeight - scrollTop - clientHeight < FOLLOW_THRESHOLD;
 }
 
 /** 会话页滚动与定位:虚拟列表偏移测量、分页前插保持位置、全局搜索/纲要跳转、
@@ -22,6 +30,7 @@ export function useChatPageScroll({
   loadOlder,
   searchParams,
   setSearchParams,
+  activityPending = false,
 }: ChatPageScrollParams) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<VirtualizerHandle | null>(null);
@@ -141,46 +150,76 @@ export function useChatPageScroll({
   msgTargetRef.current = searchParams.get('msg');
   /** 用户是否停在底部(跟随新内容);一旦手动上滚即暂停,滚回底部恢复。 */
   const followRef = useRef(true);
+  const [isAtBottom, setIsAtBottom] = useState(true);
+  const [hasLatestActivity, setHasLatestActivity] = useState(false);
+  const scrollRafRef = useRef(0);
   /** 换会话时重置为跟随 */
   useEffect(() => {
     followRef.current = true;
+    setIsAtBottom(true);
+    setHasLatestActivity(false);
   }, [sessionId]);
+  useEffect(() => () => cancelAnimationFrame(scrollRafRef.current), []);
+  useEffect(() => {
+    if (activityPending && !followRef.current) setHasLatestActivity(true);
+  }, [activityPending]);
   useEffect(() => {
     if (prependingRef.current) {
       prependingRef.current = false;
       return;
     }
     if (msgTargetRef.current) return;
-    // 用户正在上滚查看时不抢滚动,避免「一有输出就被拽回底部」
-    if (!followRef.current) return;
-    // P3:虚拟列表条目按需挂载,直接 scrollTo(scrollHeight) 会因高度估算偏短;
-    // 先按 index 定位到最后一条(库内部会在测量后校正),再补滚动一次以覆盖列表下方元素。
+    // 用户正在上滚查看时不抢滚动,只保留轻量未读提示。
+    if (!followRef.current) {
+      setHasLatestActivity(true);
+      return;
+    }
     const n = messages.length;
     if (n > 0) listRef.current?.scrollToIndex(n - 1, { align: 'end' });
     const sc = scrollRef.current;
     const raf = requestAnimationFrame(() => {
-      sc?.scrollTo({ top: sc.scrollHeight, behavior: 'smooth' });
+      sc?.scrollTo({ top: sc.scrollHeight, behavior: 'auto' });
     });
     return () => cancelAnimationFrame(raf);
   }, [sessionId, messages.length]);
 
-  /** 距底部 80px 内视为「跟随」,否则用户已主动上滚查看。 */
-  const onScrollFollow = () => {
-    const sc = scrollRef.current;
-    if (!sc) return;
-    followRef.current = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
-  };
+  /** 滚动事件用 rAF 合帧；程序滚动落底后只恢复状态，不制造未读提示。 */
+  const onScrollFollow = useCallback(() => {
+    if (scrollRafRef.current) return;
+    scrollRafRef.current = requestAnimationFrame(() => {
+      scrollRafRef.current = 0;
+      const sc = scrollRef.current;
+      if (!sc) return;
+      const atBottom = isNearBottom(sc.scrollTop, sc.scrollHeight, sc.clientHeight);
+      followRef.current = atBottom;
+      setIsAtBottom(atBottom);
+      if (atBottom) setHasLatestActivity(false);
+    });
+  }, []);
 
-  /** 用户主动发送:恢复「跟随到底部」 */
+  /** 用户主动发送或点击按钮:恢复跟随并覆盖虚拟列表后的流式/进度区域。 */
   const resumeFollow = useCallback(() => {
     followRef.current = true;
-  }, []);
+    setHasLatestActivity(false);
+    if (messages.length > 0) {
+      listRef.current?.scrollToIndex(messages.length - 1, { align: 'end' });
+    }
+    requestAnimationFrame(() => {
+      const sc = scrollRef.current;
+      if (!sc) return;
+      sc.scrollTo({ top: sc.scrollHeight, behavior: 'auto' });
+      setIsAtBottom(true);
+    });
+  }, [messages.length]);
 
   return {
     scrollRef,
     listRef,
     listWrapRef,
     listMargin,
+    isAtBottom,
+    hasLatestActivity,
+    showLatest: !isAtBottom,
     onLoadOlder,
     onScrollFollow,
     onOutlineJump,

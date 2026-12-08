@@ -45,3 +45,6 @@ pub(crate) use io::{delete_in, read_text_in, read_text_page_in, write_text_in};
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[path = "tests_chunk.rs"]
+mod tests_chunk;

@@ -9,7 +9,7 @@ export const APPROVAL_MODES: { id: ApprovalMode; title: string; desc: string }[]
     title: "工作区",
     desc: "只读与工作区内写入自动放行,shell / 删除 / 越界写入仍询问",
   },
-  { id: "full", title: "完全信任", desc: "任何工具调用都不再弹窗(含高危 shell、工作区外读写),GUI 自动化可用" },
+  { id: "full", title: "完全信任", desc: "任何工具调用都不再弹窗(含高危 shell、工作区外读写),并解锁 GUI 动作类工具(点击 / 输入)" },
 ];
 
 /** 审批档卡片:全局永久设置,三档选择 + 工作区附加白名单。 */
@@ -32,7 +32,8 @@ export function ApprovalPolicyCard({
       <div className="mcp-policy-desc">
         此设置对所有会话、所有环境统一生效,保存后重启应用仍然有效。
         默认「逐次审批」:每次工具调用都要你确认;「工作区」:只读与工作区内写入免确认;
-        「完全信任」:包括高危 shell 命令与工作区外读写在内的所有调用都不再确认,并解锁 GUI 自动化。
+        「完全信任」:包括高危 shell 命令与工作区外读写在内的所有调用都不再确认,并解锁 GUI 动作类工具;
+        窗口枚举 / 截图 / 等待等只读能力在任何档位都免审批。
       </div>
       <div className="mcp-modes">
         {APPROVAL_MODES.map((m) => (

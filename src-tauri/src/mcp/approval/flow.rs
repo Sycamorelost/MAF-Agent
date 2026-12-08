@@ -13,6 +13,8 @@ use uuid::Uuid;
 pub struct ApprovalStore {
     /// 待处理的 oneshot sender
     pending: Arc<Mutex<HashMap<String, oneshot::Sender<ApprovalResult>>>>,
+    /// 待处理请求的明细(状态岛「快捷操作」直接展示工具名与风险,无需再回主窗)
+    details: Arc<Mutex<HashMap<String, ApprovalRequest>>>,
     /// "始终允许"缓存:key = format!("{server}::{tool}"),会话级,重启清空
     session_allowed: Arc<Mutex<HashSet<String>>>,
 }
@@ -35,6 +37,19 @@ impl ApprovalStore {
         self.session_allowed.lock().await.clear();
         // 同时清 pending —— 会话退出时所有 pending 审批不再有意义
         self.pending.lock().await.clear();
+        self.details.lock().await.clear();
+    }
+
+    /// 当前待审批请求数(N1 任务总览展示;不区分会话)。
+    pub async fn pending_len(&self) -> usize {
+        self.pending.lock().await.len()
+    }
+
+    /// 待审批请求明细(状态岛「快捷操作」用;按注册顺序稳定排序)。
+    pub async fn pending_details(&self) -> Vec<ApprovalRequest> {
+        let mut out: Vec<ApprovalRequest> = self.details.lock().await.values().cloned().collect();
+        out.sort_by(|a, b| a.approval_id.cmp(&b.approval_id));
+        out
     }
 
     /// 注册一个待审批请求 —— 返回 approval_id + oneshot receiver 给调用方。
@@ -61,12 +76,17 @@ impl ApprovalStore {
         };
 
         self.pending.lock().await.insert(approval_id.clone(), tx);
+        self.details
+            .lock()
+            .await
+            .insert(approval_id.clone(), req.clone());
         (approval_id, req, rx)
     }
 
     /// 前端返回决策 —— 从 HashMap 取出 sender.send(result)。
     pub async fn resolve(&self, approval_id: &str, result: ApprovalResult) -> bool {
         let mut pending = self.pending.lock().await;
+        self.details.lock().await.remove(approval_id);
         if let Some(tx) = pending.remove(approval_id) {
             // AllowAlways → 写入 session_allowed
             if matches!(result, ApprovalResult::AllowAlways) {

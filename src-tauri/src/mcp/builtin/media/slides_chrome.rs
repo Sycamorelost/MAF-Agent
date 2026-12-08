@@ -178,10 +178,10 @@ pub(super) fn cards_shapes(
     use ppt_rs::generator::{Shape, ShapeFill, ShapeType};
     use ppt_rs::prelude::inches;
 
-    let n = cards.len().clamp(1, 4);
+    let n = cards.len().clamp(1, super::slides::CARDS_PER_PAGE);
     let gap = token::KPI_GAP_IN;
     let card_w = (token::CONTENT_W_IN - gap) / 2.0;
-    let card_h = 2.0;
+    let card_h = token::CARD_H_IN;
     let top = token::CONTENT_TOP_IN;
     let mut shapes = Vec::new();
     for (i, c) in cards.iter().take(n).enumerate() {
@@ -216,9 +216,9 @@ pub(super) fn cards_shapes(
                 Shape::new(
                     ShapeType::Rectangle,
                     inches(x + token::KPI_PAD_IN),
-                    inches(y + 0.72),
+                    inches(y + token::CARD_TEXT_TOP_IN),
                     inches(card_w - 2.0 * token::KPI_PAD_IN),
-                    inches(card_h - 0.9),
+                    inches(card_h - token::CARD_TEXT_TOP_IN - token::CARD_TEXT_BOTTOM_PAD_IN),
                 )
                 .with_text(&c.text),
             );

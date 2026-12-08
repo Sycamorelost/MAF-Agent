@@ -1,0 +1,181 @@
+/* C1–C6 / R1–R5 面板通用样式。
+   全部走 token:字号/间距随 --ui-scale 缩放;输入灰底、1px 边框;
+   类别用文字区分,不用彩色胶囊标签。 */
+
+.scn-sub-title {
+  font-size: var(--font-mini);
+  color: var(--text-3);
+  margin-top: var(--space-1);
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+.scn-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+  min-width: 0;
+}
+
+.scn-inline input,
+.scn-inline select,
+.scn-evidence-form input,
+.scn-outline-edit input,
+.scn-outline-edit select,
+.scn-milestone-row input[type='date'] {
+  flex: 1 1 120px;
+  min-width: 0;
+  font-size: var(--font-micro);
+  padding: 3px var(--space-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-s);
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.scn-inline select,
+.scn-outline-edit select {
+  flex: 0 0 auto;
+}
+
+/* C5 交付清单 */
+.scn-check-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.scn-check-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-mini);
+  line-height: var(--lh-ui);
+  min-width: 0;
+}
+.scn-check-label { flex: none; width: 5em; color: var(--text-1); }
+.scn-check-state { flex: none; color: var(--text-3); }
+.scn-check-row.ok .scn-check-state { color: var(--ok); }
+.scn-check-row.miss .scn-check-state { color: var(--warn); }
+.scn-check-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+}
+
+/* 问题列表(C2/C3/C5) */
+.scn-issue-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.scn-issue-list li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  font-size: var(--font-mini);
+  line-height: var(--lh-ui);
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.scn-issue-list li.warn { color: var(--warn); }
+.scn-issue-list li.bad { color: var(--err); }
+.scn-issue-kind { flex: none; color: var(--text-3); }
+
+/* R1 场景预设 */
+.scn-preset-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.scn-preset {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  padding: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+.scn-preset.active { border-color: var(--brand); }
+.scn-preset-head { display: flex; align-items: center; gap: var(--space-1); min-width: 0; flex-wrap: wrap; }
+.scn-preset-title { font-size: var(--font-mini); font-weight: 600; color: var(--text-1); }
+.scn-preset-summary { font-size: var(--font-mini); color: var(--text-2); line-height: var(--lh-ui); margin-top: 2px; }
+.scn-preset-meta { font-size: var(--font-mini); color: var(--text-3); margin-top: 2px; }
+.scn-preset-kickoff { margin-top: 2px; font-size: var(--font-mini); color: var(--text-3); }
+.scn-preset-kickoff summary { cursor: pointer; }
+.scn-preset-kickoff p { margin: var(--space-1) 0; color: var(--text-2); line-height: var(--lh-ui); overflow-wrap: anywhere; }
+
+/* R2 大纲 */
+.scn-outline-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.scn-outline-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--font-mini);
+  line-height: var(--lh-ui);
+  padding-top: 1px;
+  padding-bottom: 1px;
+  flex-wrap: wrap;
+}
+.scn-outline-num { flex: none; color: var(--text-3); font-family: var(--font-mono); min-width: 2.2em; }
+.scn-outline-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+}
+.scn-outline-title.locked { color: var(--text-3); }
+.scn-outline-edit { display: flex; flex-wrap: wrap; gap: var(--space-1); flex: 1; min-width: 0; }
+
+/* R3 证据表 */
+.scn-evidence-form { display: flex; flex-wrap: wrap; gap: var(--space-1); min-width: 0; }
+.scn-evidence-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.scn-evidence-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--font-mini);
+  line-height: var(--lh-ui);
+}
+.scn-evidence-num { flex: none; color: var(--text-3); font-family: var(--font-mono); }
+.scn-evidence-claim {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+}
+.scn-evidence-source {
+  flex: 0 1 40%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-3);
+}
+.scn-citation { display: flex; flex-direction: column; gap: 2px; font-size: var(--font-mini); line-height: var(--lh-ui); }
+
+/* R5 里程碑 */
+.scn-milestone-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.scn-milestone-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--font-mini);
+  line-height: var(--lh-ui);
+  flex-wrap: wrap;
+}
+.scn-milestone-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-1);
+}
+.scn-milestone-row.done .scn-milestone-title { color: var(--text-3); text-decoration: line-through; }
+.scn-milestone-due { flex: none; color: var(--text-3); }
+.scn-milestone-due.overdue { color: var(--err); }
+.scn-milestone-due.soon { color: var(--warn); }
+.scn-milestone-due.done { color: var(--ok); }
+
+/* C6 脚手架 */
+.scn-file-list { display: flex; flex-wrap: wrap; gap: var(--space-1); min-width: 0; }
+.scn-verify-list { margin: 0; padding-left: var(--space-3); font-size: var(--font-mini); color: var(--text-2); }
+.scn-verify-list li { margin-bottom: 2px; }

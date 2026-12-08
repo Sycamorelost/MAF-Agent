@@ -64,7 +64,7 @@
   width: 100%;
   background: var(--bg-hover);
   border: none;
-  color: var(--accent);
+  color: var(--brand);
   cursor: pointer;
   overflow: hidden;
   transition: background var(--motion-fast) var(--ease-out);
@@ -104,7 +104,7 @@
 }
 .out-list-kind {
   flex-shrink: 0;
-  padding: 1px 7px;
+  padding: 1px calc(7px * var(--ui-scale));
   border-radius: 999px;
   background: var(--bg-hover);
   color: var(--text-3);
@@ -155,7 +155,7 @@
 }
 .out-card-kind {
   flex-shrink: 0;
-  padding: 1px 7px;
+  padding: 1px calc(7px * var(--ui-scale));
   border-radius: 999px;
   background: var(--bg-hover);
   color: var(--text-3);
@@ -193,7 +193,7 @@
 .out-act-pdf {
   width: auto;
   min-width: calc(30px * var(--ui-scale));
-  padding: 0 5px;
+  padding: 0 calc(5px * var(--ui-scale));
   font-size: var(--font-micro);
   letter-spacing: 0.02em;
 }
@@ -206,7 +206,7 @@
   bottom: calc(100% + 4px);
   left: 50%;
   transform: translateX(-50%);
-  padding: 1px 6px;
+  padding: 1px calc(6px * var(--ui-scale));
   border-radius: var(--radius-s);
   background: var(--text-1);
   color: var(--bg-surface);
@@ -247,8 +247,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: calc(24px * var(--ui-scale));
+  height: calc(24px * var(--ui-scale));
   border: 1px solid transparent;
   background: transparent;
   border-radius: var(--radius-s);

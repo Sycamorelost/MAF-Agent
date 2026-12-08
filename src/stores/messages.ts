@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import * as ipc from '../lib/ipc';
 import type { QuoteRef } from '../lib/quote';
+import { createDeltaSink } from './streamBuffer';
 
 interface MessagesState {
   bySession: Record<string, ipc.MessageRow[]>;
@@ -76,16 +77,11 @@ interface MessagesState {
   endStreaming: (sessionId: string, token?: number) => { content: string; reasoning: string };
 }
 
-/** 流式去抖缓冲:delta 先进缓冲,定时批量刷进 streaming map,避免每个 chunk 都触发 React 渲染。
- *  50ms(约 20fps)在视觉流畅与渲染开销间取平衡;流式气泡独立订阅,主树不随刷新重渲染。 */
-const FLUSH_MS = 50;
 /** 初始页 / 每次「加载更早」的条数(覆盖上下文裁剪的 80 条窗口) */
 const PAGE_SIZE = 100;
-const streamBuffers: Record<string, string> = {};
-const streamTimers: Record<string, ReturnType<typeof setTimeout> | undefined> = {};
-// 思考流缓冲(与正文同节奏去抖)
-const reasoningBuffers: Record<string, string> = {};
-const reasoningTimers: Record<string, ReturnType<typeof setTimeout> | undefined> = {};
+/** 正文流与思考流各一个合批缓冲(注意力:两者独立计时、互不阻塞)。 */
+const contentSink = createDeltaSink();
+const reasoningSink = createDeltaSink();
 // 思考计时:首个 reasoning chunk 到首个正文 chunk / done
 const reasoningStarts: Record<string, number> = {};
 
@@ -313,31 +309,17 @@ export const useMessagesStore = create<MessagesState>((set, get) => {
         },
       }));
     }
-    streamBuffers[sessionId] = (streamBuffers[sessionId] ?? '') + delta;
-    if (streamTimers[sessionId]) return;
-    // P2-9:首包直通 —— 第一个 delta 立即渲染(不再等 50ms 合批),缩短「首字延迟」体感
-    if ((get().streaming[sessionId] ?? '') === '') {
-      const pending = streamBuffers[sessionId];
-      streamBuffers[sessionId] = '';
-      set((s) => ({
-        streaming: { ...s.streaming, [sessionId]: pending },
+    // P2-9:首包直通(不再等 50ms 合批),缩短「首字延迟」体感
+    const empty = (get().streaming[sessionId] ?? '') === '';
+    contentSink.push(sessionId, delta, empty, (sid, text) => {
+      set((s) => {
+        const streaming = { ...s.streaming, [sid]: (s.streaming[sid] ?? '') + text };
         // 已有内容到达:阶段占位恢复默认(占位随后被正文取代)
-        streamingPhase: { ...s.streamingPhase, [sessionId]: undefined },
-      }));
-      return;
-    }
-    streamTimers[sessionId] = setTimeout(() => {
-      streamTimers[sessionId] = undefined;
-      const pending = streamBuffers[sessionId] ?? '';
-      streamBuffers[sessionId] = '';
-      if (!pending) return;
-      set((s) => ({
-        streaming: {
-          ...s.streaming,
-          [sessionId]: (s.streaming[sessionId] ?? '') + pending,
-        },
-      }));
-    }, FLUSH_MS);
+        return empty
+          ? { streaming, streamingPhase: { ...s.streamingPhase, [sid]: undefined } }
+          : { streaming };
+      });
+    });
   },
 
   pushStreamReasoning: (sessionId, delta, token) => {
@@ -346,30 +328,19 @@ export const useMessagesStore = create<MessagesState>((set, get) => {
     // P0-2a:旧流 token 不匹配新 token,直接丢弃
     if (token !== undefined && get().streamingToken[sessionId] !== token) return;
     if (!reasoningStarts[sessionId]) reasoningStarts[sessionId] = Date.now();
-    reasoningBuffers[sessionId] = (reasoningBuffers[sessionId] ?? '') + delta;
-    if (reasoningTimers[sessionId]) return;
     // P2-9:首个思考 chunk 同样直通 —— 推理模型的「首字」就是思考内容
-    if ((get().streamingReasoning[sessionId] ?? '') === '') {
-      const pending = reasoningBuffers[sessionId];
-      reasoningBuffers[sessionId] = '';
-      set((s) => ({
-        streamingReasoning: { ...s.streamingReasoning, [sessionId]: pending },
-        streamingPhase: { ...s.streamingPhase, [sessionId]: undefined },
-      }));
-      return;
-    }
-    reasoningTimers[sessionId] = setTimeout(() => {
-      reasoningTimers[sessionId] = undefined;
-      const pending = reasoningBuffers[sessionId] ?? '';
-      reasoningBuffers[sessionId] = '';
-      if (!pending) return;
-      set((s) => ({
-        streamingReasoning: {
+    const empty = (get().streamingReasoning[sessionId] ?? '') === '';
+    reasoningSink.push(sessionId, delta, empty, (sid, text) => {
+      set((s) => {
+        const streamingReasoning = {
           ...s.streamingReasoning,
-          [sessionId]: (s.streamingReasoning[sessionId] ?? '') + pending,
-        },
-      }));
-    }, FLUSH_MS);
+          [sid]: (s.streamingReasoning[sid] ?? '') + text,
+        };
+        return empty
+          ? { streamingReasoning, streamingPhase: { ...s.streamingPhase, [sid]: undefined } }
+          : { streamingReasoning };
+      });
+    });
   },
 
   setStreamReasoningTokens: (sessionId, tokens) => {
@@ -389,25 +360,13 @@ export const useMessagesStore = create<MessagesState>((set, get) => {
     const curToken = get().streamingToken[sessionId];
     if (token !== undefined && curToken !== undefined && curToken !== token) {
       // 只清本地缓冲,不动 zustand state
-      streamBuffers[sessionId] = '';
-      reasoningBuffers[sessionId] = '';
-      for (const timers of [streamTimers, reasoningTimers] as const) {
-        if (timers[sessionId]) { clearTimeout(timers[sessionId]); timers[sessionId] = undefined; }
-      }
+      contentSink.discard(sessionId);
+      reasoningSink.discard(sessionId);
       return { content: '', reasoning: '' };
     }
     // 冲掉正文与思考两条缓冲里未刷出的内容,保证返回完整累积
-    for (const timers of [streamTimers, reasoningTimers] as const) {
-      const timer = timers[sessionId];
-      if (timer) {
-        clearTimeout(timer);
-        timers[sessionId] = undefined;
-      }
-    }
-    const pendingContent = streamBuffers[sessionId] ?? '';
-    streamBuffers[sessionId] = '';
-    const pendingReasoning = reasoningBuffers[sessionId] ?? '';
-    reasoningBuffers[sessionId] = '';
+    const pendingContent = contentSink.take(sessionId);
+    const pendingReasoning = reasoningSink.take(sessionId);
     const content = (get().streaming[sessionId] ?? '') + pendingContent;
     const reasoning = (get().streamingReasoning[sessionId] ?? '') + pendingReasoning;
     // 思考耗时:若到 done 仍未有正文(如被截断),以现在定格

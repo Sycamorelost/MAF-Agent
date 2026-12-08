@@ -17,7 +17,17 @@ use crate::db;
 use versions::prune_versions;
 
 pub mod budget;
+pub mod compose;
+pub mod entries;
+mod entries_meta;
+#[cfg(test)]
+mod entries_tests;
+mod entries_write;
 pub mod frontmatter;
+pub mod migrate;
+pub mod render;
+pub mod settings;
+mod similar;
 pub mod template;
 pub mod watcher;
 
@@ -59,6 +69,19 @@ pub fn memory_path(id: &str) -> PathBuf {
 
 pub fn versions_dir(id: &str) -> PathBuf {
     session_dir(id).join("memory.versions")
+}
+
+/// 项目记忆渲染副本:`<data_dir>/projects/{id}/memory.md`。
+pub fn project_memory_path(project_id: &str) -> PathBuf {
+    crate::paths::data_dir()
+        .join("projects")
+        .join(project_id)
+        .join("memory.md")
+}
+
+/// 全局记忆渲染副本:`<data_dir>/global-memory.md`。
+pub fn global_memory_path() -> PathBuf {
+    crate::paths::data_dir().join("global-memory.md")
 }
 
 // ---------------- ID 生成 ----------------
@@ -141,7 +164,9 @@ pub fn sync_title(id: &str, title: &str) -> Result<(), String> {
 /// - 插入 memory_versions 表
 /// - 清超出 MAX_VERSIONS 的旧版本
 /// - 更新 sessions.updated 和 memory_version
-pub fn write_memory(id: &str, content: &str, note: &str) -> Result<(), String> {
+///
+/// 只负责文件/整篇版本;条目对齐由 `write_memory` 追加执行。
+pub fn write_session_file(id: &str, content: &str, note: &str) -> Result<(), String> {
     validate_id(id)?;
     let p = memory_path(id);
 
@@ -167,6 +192,44 @@ pub fn write_memory(id: &str, content: &str, note: &str) -> Result<(), String> {
     drop(conn);
     prune_versions(id)?;
     Ok(())
+}
+
+/// 写入 memory.md 并把正文回读为条目(外部编辑 / 手动整篇编辑的统一入口)。
+///
+/// 条目对齐失败只告警,不回滚已写入的文件:用户内容优先,记忆中心下次仍可重建。
+pub fn write_memory(id: &str, content: &str, note: &str) -> Result<(), String> {
+    write_session_file(id, content, note)?;
+    if let Ok(conn) = db::conn().lock()
+        && let Err(e) = migrate::apply_markdown(&conn, "session", id, content, "import")
+    {
+        log::warn!("[memory] 会话 {id} 条目对齐失败: {e}");
+    }
+    Ok(())
+}
+
+/// 用条目渲染出的正文组装完整 memory.md(保留原 frontmatter,更新时间)。
+pub fn compose_session_file(
+    conn: &rusqlite::Connection,
+    id: &str,
+    body: &str,
+) -> Result<String, String> {
+    let (mut fm, _) = read_memory(id).unwrap_or_else(|_| {
+        let f = frontmatter::Frontmatter {
+            id: id.to_string(),
+            created: Local::now().to_rfc3339(),
+            ..Default::default()
+        };
+        (f, String::new())
+    });
+    fm.updated = Local::now().to_rfc3339();
+    let _ = conn;
+    frontmatter::render(&fm, body)
+}
+
+/// 条目变更后重建某个作用域的渲染副本。
+pub fn render_scope(scope: &str, owner_id: &str) -> Result<(), String> {
+    let conn = db::conn().lock().map_err(|e| e.to_string())?;
+    render::write_scope(&conn, scope, owner_id).map(|_| ())
 }
 
 // ---------------- 提炼(占位) ----------------

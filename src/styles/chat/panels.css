@@ -36,24 +36,24 @@
   /* 高度/滚动/内边距统一由下方「展开/收起过渡」规则定义,这里只管排版 */
   font-size: var(--font-caption);
   color: var(--text-3);
-  line-height: 1.65;
+  line-height: var(--lh-ui);
   white-space: pre-wrap;
   word-break: break-word;
 }
 /* 思考中脉冲点:三个圆点依次呼吸 */
 .reasoning-pulse {
   display: inline-flex;
-  gap: 4px;
+  gap: calc(4px * var(--ui-scale));
   align-items: center;
 }
 .reasoning-pulse::before,
 .reasoning-pulse::after {
   content: '';
-  width: 5px;
-  height: 5px;
+  width: calc(5px * var(--ui-scale));
+  height: calc(5px * var(--ui-scale));
   border-radius: 50%;
   background: var(--text-4);
-  animation: reasoning-breathe 1.2s ease-in-out infinite;
+  animation: reasoning-breathe var(--motion-pulse) ease-in-out infinite;
 }
 .reasoning-pulse::after { animation-delay: .4s; }
 .reasoning-pulse::before { animation-delay: 0s; }
@@ -113,7 +113,7 @@
   padding: var(--space-3) var(--pad-x);
   font-family: var(--font-mono);
   font-size: var(--font-caption);
-  line-height: 1.65;
+  line-height: var(--lh-ui);
   white-space: pre-wrap;
   word-wrap: break-word;
   color: var(--text-2); min-height: 0;

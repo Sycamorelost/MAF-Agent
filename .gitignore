@@ -41,7 +41,6 @@ outputs/
 # 长期教程、ADR、架构与参考文档保留在 docs/；只忽略一次性报告与实施计划。
 dev_plan/
 specs/
-docs/*报告.md
 *.audit.md
 *.plan.md
 
@@ -60,6 +59,9 @@ pnpm-debug.log*
 tmp/
 tmp_*
 .tmp/
+
+# ===== 项目文档（不进仓库） =====
+docs/
 
 # ===== 操作系统 =====
 .DS_Store

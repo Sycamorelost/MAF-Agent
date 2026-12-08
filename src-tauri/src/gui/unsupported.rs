@@ -26,6 +26,10 @@ pub mod uia {
         None
     }
 
+    pub fn window_info(_hwnd: i64) -> Option<WindowInfo> {
+        None
+    }
+
     pub fn find_elements(
         _hwnd: i64,
         _query: &ElementQuery,

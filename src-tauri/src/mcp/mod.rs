@@ -5,23 +5,30 @@
 pub mod approval;
 pub mod builtin;
 pub mod config;
+mod decision_tool;
+mod dispatch_ctx;
 mod dispatch_support;
 pub mod dispatcher;
 pub mod http;
 pub mod launcher;
 pub mod mcp_call;
+pub mod mode_gate;
 pub mod namespace;
 pub mod native;
 pub mod on_demand;
+pub mod phase_gate;
 pub mod reconnect;
 pub mod runtime;
 pub mod safety;
+mod secret_gate;
 pub mod shell;
 pub mod time_tool;
 pub(crate) mod tool_log_writer;
 pub(crate) mod tool_runner;
 pub mod tool_spec;
+pub mod touch;
 pub mod util;
+mod visual_attach;
 
 // Phase 4 骨架导出;safety 四个函数/常量 Phase 5e/6 ChatStream/shell 才真正消费
 #[allow(unused_imports)]
@@ -129,6 +136,7 @@ fn decrypt_headers(cfg: &mut McpConfig) {
 ///       仅在未被用户显式改过时自动替换(即 args 仍含 tavily-mcp 或已被我们自动换过的 agent-search-mcp);
 ///       用户若自行改过 server 配置则不动。
 /// v5→v6:旧配置缺少 `is_preset`;仅恢复仍与内置命令/参数一致的同名项,自定义项保持原样。
+/// v6→v7:外部 server-memory 统一停用(内置 memory_* 工具接管),避免两套事实源并存。
 fn merge_presets(cfg: &mut McpConfig) -> bool {
     if cfg.presets_version >= config::PRESETS_VERSION {
         return false;
@@ -137,6 +145,7 @@ fn merge_presets(cfg: &mut McpConfig) -> bool {
     let upgrading_to_v3 = cfg.presets_version < 3;
     let upgrading_to_v5 = cfg.presets_version < 5;
     let upgrading_to_v6 = cfg.presets_version < 6;
+    let upgrading_to_v7 = cfg.presets_version < 7;
     for preset in config::preset_servers() {
         match cfg.servers.iter_mut().find(|s| s.name == preset.name) {
             Some(existing) => {
@@ -158,6 +167,13 @@ fn merge_presets(cfg: &mut McpConfig) -> bool {
                     && existing.args == preset.args
                 {
                     existing.is_preset = true;
+                }
+                // v7:仍使用官方 server-memory 的预置项停用(用户自行改过命令的不动)
+                if upgrading_to_v7
+                    && existing.name == "长期记忆"
+                    && existing.args.iter().any(|a| a.contains("server-memory"))
+                {
+                    existing.enabled = false;
                 }
             }
             None => cfg.servers.push(preset),

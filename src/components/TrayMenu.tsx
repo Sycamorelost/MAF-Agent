@@ -79,6 +79,9 @@ export default function TrayMenu() {
       <button type="button" role="menuitem" onClick={() => act('popout')}>
         小窗对话
       </button>
+      <button type="button" role="menuitem" onClick={() => act('island')}>
+        桌面状态岛
+      </button>
       <div className="tray-menu-sep" />
       <button type="button" role="menuitem" className="danger" onClick={() => act('quit')}>
         退出

@@ -7,10 +7,12 @@ interface ChatSelectionToolbarProps {
   onClose: () => void;
   /** 引用并追问 */
   onQuote: (selection: ChatSelectionTool) => void;
+  /** 记住这条:把选中文本写入当前会话记忆 */
+  onRemember: (selection: ChatSelectionTool) => void;
 }
 
 /** 划词选中浮动工具栏 —— Portal 到 body,绝对定位在选区上方。 */
-export function ChatSelectionToolbar({ selection, onClose, onQuote }: ChatSelectionToolbarProps) {
+export function ChatSelectionToolbar({ selection, onClose, onQuote, onRemember }: ChatSelectionToolbarProps) {
   return createPortal(
     <div
       className="sel-float-tool"
@@ -25,6 +27,11 @@ export function ChatSelectionToolbar({ selection, onClose, onQuote }: ChatSelect
         }}
         title="复制"
       >复制</button>
+      <button
+        className="sel-ft-btn"
+        onClick={() => onRemember(selection)}
+        title="写入当前会话记忆"
+      >记住</button>
       <button
         className="sel-ft-btn primary"
         onClick={() => onQuote(selection)}

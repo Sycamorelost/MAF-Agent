@@ -14,6 +14,9 @@ mod mcp;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[path = "tests_e2e.rs"]
+mod tests_e2e;
 
 use async_trait::async_trait;
 

@@ -18,6 +18,9 @@ use super::slides_templates::SlideTemplate;
 /// 指标卡上限(解析与渲染共用)。
 pub(super) const MAX_KPIS: usize = 4;
 
+/// 单页卡片上限(2 列 × 2 行);超出的卡片由预检自动拆成续页。
+pub(super) const CARDS_PER_PAGE: usize = 4;
+
 /// 单页版式:段落型 / 两栏 / 右图 / 表格 / 图表 / 指标卡 / 结构图 /
 /// 卡片 / 引用 / 章节过渡 / 结束页。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

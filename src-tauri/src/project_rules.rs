@@ -1,13 +1,11 @@
-//! D6:项目约定文件加载与 system 注入。
+//! D6/N5:项目约定文件的分层加载与 system 注入。
 //!
-//! 用户在项目工作区放一份 `AGENTS.md`(兼容 `CLAUDE.md`),即可让智能体自动遵循项目
-//! 规范(技术栈、命令、代码风格、禁改文件等),不需要任何设置项。
-//!
-//! 约束:
-//! - 只读工作区根下这两个固定文件名,不做递归搜索;
-//! - 上限 32KB,超出截断并标注,避免把整本手册塞进每轮请求;
+//! 用户在项目工作区放 `AGENTS.md`(兼容 `CLAUDE.md`)即可让智能体遵循项目规范。
+//! N5 起从「只读工作区根」升级为「根 → 当前操作目录逐级收集」:
+//! - 子目录约定只在操作该目录时注入(当前目录取会话最近一次文件类工具调用的路径);
+//! - 注入总预算 32K 字符,超出时按「具体优先」保留深层内容并标注被裁剪项;
 //! - 按「路径 + mtime + 大小」缓存,文件改动后下一次请求自动生效;
-//! - 注入点只在 `chat_stream` 组装请求时,不改 DB 历史。
+//! - 注入点只在组装请求时,不改 DB 历史。
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -21,37 +19,153 @@ use crate::provider::ChatMessage;
 const FILENAMES: [&str; 2] = ["AGENTS.md", "CLAUDE.md"];
 /// 单文件读取上限(字节)。
 const MAX_BYTES: u64 = 32 * 1024;
-/// 注入内容标记:已注入则不再重复(防止同一请求被多次包装)。
+/// 注入总预算(字符);具体(深层)优先,浅层超出部分不注入。
+const MAX_TOTAL_CHARS: usize = 32 * 1024;
+/// 目录层级防御:最多向上/向下收集 6 层,避免超深目录导致每轮大量 stat。
+const MAX_DEPTH: usize = 6;
+/// 注入内容标记:已注入则不再重复。
 const MARKER: &str = "【项目约定】";
+
+/// 单个规则来源(供注入与前端徽标展示)。
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub(crate) struct RuleSource {
+    /// 相对工作区根的路径,如 `AGENTS.md`、`src/AGENTS.md`。
+    pub path: String,
+    /// 内容字符数(裁剪前)。
+    pub chars: usize,
+    /// 是否因总预算不足未注入。
+    pub truncated: bool,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ProjectRules {
-    /// 文件名(AGENTS.md / CLAUDE.md)。
+    /// 最具体(最深)的来源路径,兼容事件日志「本轮注入了哪个文件」。
     pub source: String,
+    /// 合并后的注入正文。
     pub content: String,
+    /// 全部命中来源(浅 → 深),含被预算裁掉的条目。
+    pub sources: Vec<RuleSource>,
 }
 
 #[derive(Debug, Clone)]
 struct Cached {
     mtime: u64,
     len: u64,
-    rules: ProjectRules,
+    content: String,
+    truncated_file: bool,
 }
 
 static CACHE: LazyLock<Mutex<HashMap<PathBuf, Cached>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-/// 按会话取工作区根并加载项目约定;没有文件时返回 None(零配置)。
+/// 按会话取工作区根与最近操作目录并加载分层规则;没有文件时返回 None(零配置)。
 pub(crate) fn load(session_id: Option<&str>) -> Option<ProjectRules> {
     let root = crate::fs::paths::resolve_workspace_root(session_id).ok()?;
-    load_in(&root)
+    let active = crate::mcp::touch::active(session_id);
+    load_layered(&root, active.as_deref())
 }
 
-/// 从指定目录加载(工作区根或测试目录)。
+/// 从指定根目录加载(不启用分层;测试与无会话上下文时使用)。
+#[allow(dead_code)]
 pub(crate) fn load_in(root: &Path) -> Option<ProjectRules> {
-    let (path, name) = FILENAMES
+    load_layered(root, None)
+}
+
+/// 查询规则来源清单(仅供会话头徽标,不组装注入内容)。
+pub(crate) fn inspect(session_id: Option<&str>) -> Option<(String, Vec<RuleSource>)> {
+    let root = crate::fs::paths::resolve_workspace_root(session_id).ok()?;
+    let active = crate::mcp::touch::active(session_id);
+    let rules = load_layered(&root, active.as_deref())?;
+    Some((root.display().to_string(), rules.sources))
+}
+
+/// 逐级收集并合并。`active` 必须在 `root` 内,否则只取根目录。
+fn load_layered(root: &Path, active: Option<&Path>) -> Option<ProjectRules> {
+    let dirs = ancestor_dirs(root, active);
+    // 具体优先:从最深目录往回累加预算,再反转成「浅 → 深」输出
+    let mut picked: Vec<(PathBuf, String, RuleSource)> = Vec::new();
+    let mut sources: Vec<RuleSource> = Vec::new();
+    let mut used = 0usize;
+    for dir in dirs.iter().rev() {
+        let Some((path, content, truncated_file)) = read_rules(dir) else {
+            continue;
+        };
+        let chars = content.chars().count();
+        let rel = relative(root, &path);
+        let mut truncated = false;
+        if used + chars > MAX_TOTAL_CHARS {
+            truncated = true;
+        } else {
+            used += chars;
+            picked.push((
+                path,
+                content,
+                RuleSource {
+                    path: rel.clone(),
+                    chars,
+                    truncated: truncated_file,
+                },
+            ));
+        }
+        sources.push(RuleSource {
+            path: rel,
+            chars,
+            truncated,
+        });
+    }
+    if picked.is_empty() {
+        return None;
+    }
+    picked.reverse();
+    sources.reverse();
+    let mut blocks: Vec<String> = Vec::new();
+    for (_, content, src) in &picked {
+        let tail = if src.truncated {
+            "\n[该文件超过 32KB,以上为截断内容]"
+        } else {
+            ""
+        };
+        blocks.push(format!("--- {} ---\n{content}{tail}", src.path));
+    }
+    let source = picked
+        .last()
+        .map(|(_, _, s)| s.path.clone())
+        .unwrap_or_default();
+    Some(ProjectRules {
+        source,
+        content: blocks.join("\n\n"),
+        sources,
+    })
+}
+
+/// 工作区根 → 当前操作目录的目录链(浅 → 深,最多 MAX_DEPTH 层)。
+fn ancestor_dirs(root: &Path, active: Option<&Path>) -> Vec<PathBuf> {
+    let mut out = vec![root.to_path_buf()];
+    let Some(active) = active else { return out };
+    // 相对路径按工作区根解析;绝对路径必须在根内(含根)
+    let abs = if active.is_absolute() {
+        active.to_path_buf()
+    } else {
+        root.join(active)
+    };
+    let Ok(rel) = abs.strip_prefix(root) else {
+        return out;
+    };
+    let mut cur = root.to_path_buf();
+    for part in rel.components().take(MAX_DEPTH) {
+        cur.push(part);
+        if cur.is_dir() {
+            out.push(cur.clone());
+        }
+    }
+    out
+}
+
+/// 目录下的约定文件:AGENTS.md 优先,回退 CLAUDE.md;内容为空视为不存在。
+fn read_rules(dir: &Path) -> Option<(PathBuf, String, bool)> {
+    let (path, _) = FILENAMES
         .iter()
-        .map(|n| (root.join(n), *n))
+        .map(|n| (dir.join(n), *n))
         .find(|(p, _)| p.is_file())?;
     let meta = std::fs::metadata(&path).ok()?;
     let mtime = meta
@@ -61,15 +175,13 @@ pub(crate) fn load_in(root: &Path) -> Option<ProjectRules> {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let len = meta.len();
-
     if let Ok(cache) = CACHE.lock()
         && let Some(c) = cache.get(&path)
         && c.mtime == mtime
         && c.len == len
     {
-        return Some(c.rules.clone());
+        return Some((path, c.content.clone(), c.truncated_file));
     }
-
     let bytes = std::fs::read(&path).ok()?;
     let truncated = bytes.len() as u64 > MAX_BYTES;
     let slice = if truncated {
@@ -77,34 +189,33 @@ pub(crate) fn load_in(root: &Path) -> Option<ProjectRules> {
     } else {
         &bytes[..]
     };
-    let mut content = String::from_utf8_lossy(slice).trim().to_string();
+    let content = String::from_utf8_lossy(slice).trim().to_string();
     if content.is_empty() {
         return None;
     }
-    if truncated {
-        content.push_str("\n\n[项目约定文件超过 32KB,以上为截断内容]");
-    }
-    let rules = ProjectRules {
-        source: name.to_string(),
-        content,
-    };
     if let Ok(mut cache) = CACHE.lock() {
         cache.insert(
-            path,
+            path.clone(),
             Cached {
                 mtime,
                 len,
-                rules: rules.clone(),
+                content: content.clone(),
+                truncated_file: truncated,
             },
         );
     }
-    Some(rules)
+    Some((path, content, truncated))
 }
 
-/// 把项目约定注入消息列表的 system 基线。返回被注入的文件(未注入时为 None)。
-///
-/// 已有 system 消息时追加到第一条 system 末尾(保留前端/预设的原有提示词);
-/// 没有 system 消息时在开头插入一条。
+/// 相对工作区根的展示路径(统一用 `/`,便于徽标与测试跨平台比对)。
+fn relative(root: &Path, path: &Path) -> String {
+    path.strip_prefix(root)
+        .unwrap_or(path)
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
+/// 把分层项目约定注入消息列表的 system 基线。返回被注入的规则(未注入时为 None)。
 pub(crate) fn inject(
     messages: &mut Vec<ChatMessage>,
     session_id: Option<&str>,
@@ -116,9 +227,21 @@ pub(crate) fn inject(
     {
         return None;
     }
+    let list = rules
+        .sources
+        .iter()
+        .map(|s| {
+            if s.truncated {
+                format!("{}（{} 字符，超出预算未注入）", s.path, s.chars)
+            } else {
+                format!("{}（{} 字符）", s.path, s.chars)
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("、");
     let block = format!(
-        "{MARKER}(读取自工作区 {};以下是项目级规则,与用户当前指令一并遵循)\n{}",
-        rules.source, rules.content
+        "{MARKER}按目录从通用到具体排列,与用户当前指令一并遵循\n来源:{list}\n\n{}",
+        rules.content
     );
     match messages.iter_mut().find(|m| m.role == "system") {
         Some(sys) => {
@@ -140,125 +263,5 @@ pub(crate) fn inject(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::sync::atomic::{AtomicU32, Ordering};
-
-    fn tmp_dir() -> PathBuf {
-        static SEQ: AtomicU32 = AtomicU32::new(0);
-        let p = std::env::temp_dir().join(format!(
-            "maf-rules-{}-{}",
-            std::process::id(),
-            SEQ.fetch_add(1, Ordering::Relaxed)
-        ));
-        std::fs::create_dir_all(&p).unwrap();
-        p
-    }
-
-    fn sys(content: &str) -> ChatMessage {
-        ChatMessage {
-            role: "system".into(),
-            content: content.into(),
-            ..Default::default()
-        }
-    }
-
-    fn user(content: &str) -> ChatMessage {
-        ChatMessage {
-            role: "user".into(),
-            content: content.into(),
-            ..Default::default()
-        }
-    }
-
-    #[test]
-    fn prefers_agents_md_and_reports_source() {
-        let dir = tmp_dir();
-        std::fs::write(dir.join("CLAUDE.md"), "旧约定").unwrap();
-        std::fs::write(dir.join("AGENTS.md"), "新约定:统一用 pnpm").unwrap();
-        let rules = load_in(&dir).expect("应加载 AGENTS.md");
-        assert_eq!(rules.source, "AGENTS.md");
-        assert!(rules.content.contains("pnpm"));
-
-        std::fs::remove_file(dir.join("AGENTS.md")).unwrap();
-        let legacy = load_in(&dir).expect("回退 CLAUDE.md");
-        assert_eq!(legacy.source, "CLAUDE.md");
-        assert!(legacy.content.contains("旧约定"));
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn empty_or_missing_file_yields_none() {
-        let dir = tmp_dir();
-        assert!(load_in(&dir).is_none());
-        std::fs::write(dir.join("AGENTS.md"), "   \n  ").unwrap();
-        assert!(load_in(&dir).is_none(), "空白文件不注入");
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn oversized_rules_are_truncated() {
-        let dir = tmp_dir();
-        let body = "x".repeat((MAX_BYTES + 1024) as usize);
-        std::fs::write(dir.join("AGENTS.md"), &body).unwrap();
-        let rules = load_in(&dir).unwrap();
-        assert!(
-            rules
-                .content
-                .ends_with("[项目约定文件超过 32KB,以上为截断内容]")
-        );
-        assert!(rules.content.len() < body.len());
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn inject_appends_to_existing_system_and_is_idempotent() {
-        let dir = tmp_dir();
-        std::fs::write(dir.join("AGENTS.md"), "测试用 pnpm test").unwrap();
-        // 直接验证 load_in + 手工拼装等价路径(避免依赖全局工作区设置)
-        let rules = load_in(&dir).unwrap();
-        let block = format!("{MARKER}(读取自工作区 {})\n{}", rules.source, rules.content);
-        let mut msgs = vec![sys("你是助手"), user("帮我改代码")];
-        msgs[0].content.push_str("\n\n");
-        msgs[0].content.push_str(&block);
-        assert!(msgs[0].content.contains("pnpm test"));
-        assert_eq!(msgs.len(), 2);
-        // 再次注入(模拟同内容重复处理)应被标记拦住
-        assert!(!inject_with_block(&mut msgs, &block));
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
-    /// 测试辅助:与 `inject` 同一标记语义,不触碰全局工作区。
-    fn inject_with_block(messages: &mut Vec<ChatMessage>, block: &str) -> bool {
-        if messages
-            .iter()
-            .any(|m| m.role == "system" && m.content.contains(MARKER))
-        {
-            return false;
-        }
-        match messages.iter_mut().find(|m| m.role == "system") {
-            Some(s) => {
-                s.content.push_str("\n\n");
-                s.content.push_str(block);
-            }
-            None => messages.insert(
-                0,
-                ChatMessage {
-                    role: "system".into(),
-                    content: block.into(),
-                    ..Default::default()
-                },
-            ),
-        }
-        true
-    }
-
-    #[test]
-    fn inject_adds_system_message_when_absent() {
-        let mut msgs = vec![user("hi")];
-        let injected = inject_with_block(&mut msgs, "【项目约定】规则");
-        assert!(injected);
-        assert_eq!(msgs[0].role, "system");
-        assert_eq!(msgs[1].role, "user");
-    }
-}
+#[path = "project_rules_tests.rs"]
+mod tests;

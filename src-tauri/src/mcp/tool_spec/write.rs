@@ -1,9 +1,29 @@
 //! 写入/执行类内置工具:需「工具总开关 + 内置工具」同时打开才下发。
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::tool;
 use crate::provider::ToolDef;
+
+/// CSL-JSON 文献条目 schema,doc_generate 与 fs_export_docx 共用,避免重复膨胀。
+fn references_items_schema() -> Value {
+    json!({
+        "type": "object",
+        "required": ["id", "type", "title"],
+        "properties": {
+            "id": { "type": "string" },
+            "type": { "type": "string", "description": "如 article-journal / book / chapter / dataset / preprint / webpage" },
+            "title": { "type": "string" },
+            "author": { "type": "array", "items": { "type": "object", "properties": { "family": { "type": "string" }, "given": { "type": "string" }, "literal": { "type": "string" } } } },
+            "container-title": { "type": "string" },
+            "container-title-short": { "type": "string" },
+            "volume": { "type": "string" }, "issue": { "type": "string" }, "page": { "type": "string" },
+            "publisher": { "type": "string" }, "publisher-place": { "type": "string" },
+            "issued": { "type": "object", "properties": { "date-parts": { "type": "array" } } },
+            "DOI": { "type": "string" }, "URL": { "type": "string" }
+        }
+    })
+}
 
 pub fn write_tool_defs() -> Vec<ToolDef> {
     let mut defs = vec![
@@ -154,8 +174,8 @@ pub fn write_tool_defs() -> Vec<ToolDef> {
                     "subtitle": { "type": "string", "description": "副标题(封面用,可选)" },
                     "template": {
                         "type": "string",
-                        "enum": ["official", "paper", "nature-article", "thesis", "book", "lab", "practice", "summary", "notice", "minutes", "general", "whitepaper", "manual", "news"],
-                        "description": "文体模板;省略则按标题与需求自动识别;thesis 学位论文 / book 书稿(支持尾注与索引) / whitepaper 品牌白皮书 / manual 版本手册 / news 新闻稿"
+                        "enum": ["official", "paper", "nature-article", "thesis", "book", "modeling", "lab", "practice", "summary", "notice", "minutes", "general", "whitepaper", "manual", "news"],
+                        "description": "文体模板;省略则按标题与需求自动识别;thesis 学位论文 / book 书稿 / modeling 数学建模(九段结构,摘要页必填赛题号) / whitepaper 品牌白皮书 / manual 版本手册 / news 新闻稿"
                     },
                     "profile": {
                         "type": "string",
@@ -164,8 +184,8 @@ pub fn write_tool_defs() -> Vec<ToolDef> {
                     },
                     "doc_kind": {
                         "type": "string",
-                        "enum": ["article", "experiment-report", "official", "business", "manual", "book", "general"],
-                        "description": "文档用途;article / experiment-report 默认启用学术引用与质量检查,其他类型不启用"
+                        "enum": ["article", "experiment-report", "modeling", "official", "business", "manual", "book", "novel", "drama", "essay", "general"],
+                        "description": "文档用途;article / experiment-report 默认启用学术引用与质量检查,modeling 使用 GB/T 7714;novel / drama / essay 使用对应文体模板"
                     },
                     "citation_style": {
                         "type": "string",
@@ -177,28 +197,14 @@ pub fn write_tool_defs() -> Vec<ToolDef> {
                     "references": {
                         "type": "array",
                         "description": "CSL-JSON 文献数组;正文用 [@id] 或 [@a; @b] 引用,按首次出现顺序编号并自动生成 References/参考文献",
-                        "items": {
-                            "type": "object",
-                            "required": ["id", "type", "title"],
-                            "properties": {
-                                "id": { "type": "string" },
-                                "type": { "type": "string", "description": "如 article-journal / book / chapter / dataset / preprint / webpage" },
-                                "title": { "type": "string" },
-                                "author": { "type": "array", "items": { "type": "object", "properties": { "family": { "type": "string" }, "given": { "type": "string" }, "literal": { "type": "string" } } } },
-                                "container-title": { "type": "string" },
-                                "container-title-short": { "type": "string" },
-                                "volume": { "type": "string" }, "issue": { "type": "string" }, "page": { "type": "string" },
-                                "publisher": { "type": "string" }, "publisher-place": { "type": "string" },
-                                "issued": { "type": "object", "properties": { "date-parts": { "type": "array" } } },
-                                "DOI": { "type": "string" }, "URL": { "type": "string" }
-                            }
-                        }
+                        "items": references_items_schema()
                     },
                     "toc": { "type": "boolean", "description": "是否生成自动目录;省略时按文体默认" },
                     "meta": {
                         "type": "object",
                         "description": "封面信息;任一项非空即生成封面",
                         "properties": {
+                            "problem_id": { "type": "string", "description": "赛题号(数学建模必填,缺失会阻断导出)" },
                             "author": { "type": "string" },
                             "org": { "type": "string" },
                             "course": { "type": "string" },
@@ -229,7 +235,7 @@ pub fn write_tool_defs() -> Vec<ToolDef> {
         ),
         tool(
             "fs_export_docx",
-            "导出 .docx,自动套用文体版式:Heading 大纲级别、正文首行缩进与行距、三线表/网格表、封面、目录、页眉页码、摘要/关键词、参考文献悬挂缩进、标题自动编号。正文用 Markdown:#/##/### 标题、- 或 1. 列表、| 表格 |、``` 代码块、**粗体**、`行内代码`、> 引用、![图注](图片路径);表题写在表格上一行(如「表 1 …」),图注写在图片下一行。数学公式直接写 LaTeX:$...$ 行内、$$...$$ 独立成行,会转成 Word 原生公式(OMML)。template 可选:official 公文(GB/T 9704,仿宋三号)、paper 论文、thesis 学位论文、book 书稿(支持尾注与索引)、lab 实验报告、practice 实践调研、summary 工作总结、notice 通知、minutes 会议纪要、whitepaper 白皮书、manual 手册、news 新闻稿、general 通用;省略则按标题/正文自动识别。书稿尾注写 `[^标签]: 内容` 并在正文用 `[^标签]` 引用,索引条目写 `{{index:术语}}`。论文传 template=paper 并填 meta,正文写「摘要：」「关键词：」,「## 参考文献」之后的条目按 [1] 悬挂缩进。path 支持绝对路径,自动建目录。",
+            "导出 .docx,自动套用文体版式:Heading 大纲级别、正文首行缩进与行距、三线表/网格表、封面、目录、页眉页码、摘要/关键词、参考文献悬挂缩进、标题自动编号。正文用 Markdown:#/##/### 标题、- 或 1. 列表、| 表格 |、``` 代码块、**粗体**、`行内代码`、> 引用、![图注](图片路径);表题写在表格上一行(如「表 1 …」),图注写在图片下一行。数学公式直接写 LaTeX:$...$ 行内、$$...$$ 独立成行,会转成 Word 原生公式(OMML)。template 可选:official 公文(GB/T 9704,仿宋三号)、paper 论文、thesis 学位论文、book 书稿(支持尾注与索引)、modeling 数学建模(九段结构)、lab 实验报告、practice 实践调研、summary 工作总结、notice 通知、minutes 会议纪要、whitepaper 白皮书、manual 手册、news 新闻稿、general 通用;省略则按标题/正文自动识别。书稿尾注写 `[^标签]: 内容` 并在正文用 `[^标签]` 引用,索引条目写 `{{index:术语}}`。论文传 template=paper 并填 meta,正文写「摘要：」「关键词：」,「## 参考文献」之后的条目按 [1] 悬挂缩进。path 支持绝对路径,自动建目录。",
             json!({
                 "type": "object",
                 "properties": {
@@ -239,8 +245,8 @@ pub fn write_tool_defs() -> Vec<ToolDef> {
                     "body": { "type": "string", "description": "正文,按 Markdown 解析;表格用管道语法,表题紧邻表格上一行;公式用 $...$ / $$...$$ 写 LaTeX 原式" },
                     "template": {
                         "type": "string",
-                        "enum": ["official", "paper", "nature-article", "thesis", "book", "lab", "practice", "summary", "notice", "minutes", "general", "whitepaper", "manual", "news"],
-                        "description": "文体模板:official 公文 / paper 论文 / thesis 学位论文 / book 书稿 / lab 实验报告 / practice 实践调研 / summary 工作总结 / notice 通知 / minutes 会议纪要 / whitepaper 品牌白皮书 / manual 版本手册 / news 新闻稿 / general 通用;省略则自动识别"
+                        "enum": ["official", "paper", "nature-article", "thesis", "book", "modeling", "lab", "practice", "summary", "notice", "minutes", "general", "whitepaper", "manual", "news"],
+                        "description": "文体模板:official 公文 / paper 论文 / thesis 学位论文 / book 书稿 / modeling 数学建模(九段结构,摘要页必填赛题号) / lab 实验报告 / practice 实践调研 / summary 工作总结 / notice 通知 / minutes 会议纪要 / whitepaper 品牌白皮书 / manual 版本手册 / news 新闻稿 / general 通用;省略则自动识别"
                     },
                     "profile": {
                         "type": "string",
@@ -249,8 +255,8 @@ pub fn write_tool_defs() -> Vec<ToolDef> {
                     },
                     "doc_kind": {
                         "type": "string",
-                        "enum": ["article", "experiment-report", "official", "business", "manual", "book", "general"],
-                        "description": "文档用途;article / experiment-report 默认启用学术引用与质量检查,其他类型不启用"
+                        "enum": ["article", "experiment-report", "modeling", "official", "business", "manual", "book", "novel", "drama", "essay", "general"],
+                        "description": "文档用途;article / experiment-report 默认启用学术引用与质量检查,modeling 使用 GB/T 7714;novel / drama / essay 使用对应文体模板"
                     },
                     "citation_style": {
                         "type": "string",
@@ -262,28 +268,14 @@ pub fn write_tool_defs() -> Vec<ToolDef> {
                     "references": {
                         "type": "array",
                         "description": "CSL-JSON 文献数组;正文用 [@id] 或 [@a; @b] 引用,按首次出现顺序编号并自动生成 References/参考文献",
-                        "items": {
-                            "type": "object",
-                            "required": ["id", "type", "title"],
-                            "properties": {
-                                "id": { "type": "string" },
-                                "type": { "type": "string", "description": "如 article-journal / book / chapter / dataset / preprint / webpage" },
-                                "title": { "type": "string" },
-                                "author": { "type": "array", "items": { "type": "object", "properties": { "family": { "type": "string" }, "given": { "type": "string" }, "literal": { "type": "string" } } } },
-                                "container-title": { "type": "string" },
-                                "container-title-short": { "type": "string" },
-                                "volume": { "type": "string" }, "issue": { "type": "string" }, "page": { "type": "string" },
-                                "publisher": { "type": "string" }, "publisher-place": { "type": "string" },
-                                "issued": { "type": "object", "properties": { "date-parts": { "type": "array" } } },
-                                "DOI": { "type": "string" }, "URL": { "type": "string" }
-                            }
-                        }
+                        "items": references_items_schema()
                     },
                     "toc": { "type": "boolean", "description": "是否生成自动目录;省略时学术类默认开启" },
                     "meta": {
                         "type": "object",
                         "description": "封面信息;任一项非空即生成封面",
                         "properties": {
+                            "problem_id": { "type": "string", "description": "赛题号(数学建模必填,缺失会阻断导出)" },
                             "author": { "type": "string", "description": "作者/姓名" },
                             "org": { "type": "string", "description": "单位/学院" },
                             "course": { "type": "string", "description": "课程/项目名称" },
@@ -356,6 +348,7 @@ pub fn write_tool_defs() -> Vec<ToolDef> {
             }),
         ),
     ];
+    defs.push(super::debug::debug_run_def());
     super::docx_fields::add_docx_shared_fields(&mut defs);
     defs.extend(super::media::write_media_tool_defs());
     defs

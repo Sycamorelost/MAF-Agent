@@ -22,6 +22,8 @@ interface MessageListProps {
   onDelete: (id: number) => void;
   onRegenerate: (msg: BubbleMessage) => void;
   onRetryModel: (msg: BubbleMessage) => void;
+  /** N2:把工作区恢复到该消息之前最近检查点 */
+  onRestoreCheckpoint: (msg: BubbleMessage) => void;
   onSaveSources: (sources: ipc.SourceItem[]) => void;
   onPin: (content: string, section: string) => void;
 }
@@ -41,6 +43,7 @@ export const MessageList = memo(function MessageList({
   onDelete,
   onRegenerate,
   onRetryModel,
+  onRestoreCheckpoint,
   onSaveSources,
   onPin,
 }: MessageListProps) {
@@ -69,6 +72,9 @@ export const MessageList = memo(function MessageList({
             }
             onRetryModel={
               m.role === 'assistant' && m.id === lastAssistantId ? () => onRetryModel(m) : undefined
+            }
+            onRestoreCheckpoint={
+              m.role === 'assistant' ? () => onRestoreCheckpoint(m) : undefined
             }
             onSaveSources={m.role === 'assistant' ? onSaveSources : undefined}
             onPin={onPin}

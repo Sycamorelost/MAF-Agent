@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useContextMenu } from '../../hooks/useContextMenu';
 import * as ipc from '../../lib/ipc';
-import { renameSession } from '../../lib/ipc/session';
 import { sessionPath } from '../../lib/workbench';
 import { sessionOpenPath } from '../../lib/workspace/openSession';
 import { useSessionsStore } from '../../stores/sessions';
@@ -23,6 +22,7 @@ import { SidebarResize } from './SidebarResize';
 import { SidebarOverlays } from './SidebarOverlays';
 import { buildProjectMenu, buildSessionMenu, type SidebarMenuContext } from './sidebarMenuItems';
 import { useSessionBatch } from './useSessionBatch';
+import { useSidebarRename } from './useSidebarRename';
 
 /**
  * Sidebar 主容器(DeepSeek 风格):
@@ -65,11 +65,8 @@ export default function Sidebar() {
   const [notes, setNotes] = useState<NoteMeta[]>([]);
 
   // ====== 临时状态 ======
-  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
-  const [editingSessionText, setEditingSessionText] = useState('');
   const [pendingDel, setPendingDel] = useState<SessionRow | null>(null);
   const [pendingProjectDel, setPendingProjectDel] = useState<DeleteProjectState | null>(null);
-  const [renamingProject, setRenamingProject] = useState<ProjectRow | null>(null);
   /** 拖拽调宽中:临时关闭抽屉宽度过渡,保证跟手 */
   const [dragging, setDragging] = useState(false);
   /** P16:弹出式搜索面板状态(和 Titlebar 共用 store) */
@@ -129,6 +126,8 @@ export default function Sidebar() {
   }, []);
 
   useEffect(() => { if (visible) void refreshProjects(); }, [visible, refreshProjects]);
+
+  const rename = useSidebarRename(() => void refreshProjects());
 
   // 进入知识库分区时加载笔记列表(切走不重复请求;回到分区时刷新);
   // 页面内新建/保存/删除/导入后广播 notes_changed,此处同步刷新。
@@ -243,27 +242,6 @@ export default function Sidebar() {
     [pickProjectPath, refreshProjects, showToast],
   );
 
-  // ====== 重命名 ======
-  const startRenameSession = (s: SessionRow) => {
-    setEditingSessionId(s.id);
-    setEditingSessionText(s.title || '未命名会话');
-  };
-  const commitRenameSession = async () => {
-    if (!editingSessionId) return;
-    const t = editingSessionText.trim() || '未命名会话';
-    try { await renameSession(editingSessionId, t); } catch { /* ignore */ }
-    setEditingSessionId(null);
-  };
-  const cancelRenameSession = () => setEditingSessionId(null);
-
-  const startRenameProject = (p: ProjectRow) => setRenamingProject(p);
-  const confirmRenameProject = (name: string) => {
-    const p = renamingProject;
-    setRenamingProject(null);
-    if (!p || !name.trim() || name === p.name) return;
-    void ipc.renameProject(p.id, name.trim()).then(() => void refreshProjects());
-  };
-
   // ====== 右键菜单上下文 ======
   /** 菜单构建所需的项目/会话与回调;状态仍由本组件持有。 */
   const menuCtx: SidebarMenuContext = {
@@ -271,13 +249,14 @@ export default function Sidebar() {
     projectCounts: batch.projectCounts,
     onNewSession: (pid) => void handleNewSession(pid),
     onChangeProjectPath: (p) => void handleChangeProjectPath(p),
-    onStartRenameProject: startRenameProject,
+    onStartRenameProject: rename.startRenameProject,
     onArchiveProject: (p) => void ipc.setProjectArchived(p.id, true)
       .then(() => { void refreshProjects(); return sessionsStore.refresh(); })
       .then(() => showToast(`已归档项目「${p.name}」,可在归档页恢复`))
       .catch((e) => showToast(`归档失败:${String(e)}`)),
+    onOpenProjectMemory: (p) => nav(`/memory?tab=project&project=${p.id}`),
     onRequestDeleteProject: setPendingProjectDel,
-    onStartRenameSession: startRenameSession,
+    onStartRenameSession: rename.startRenameSession,
     onRequestDeleteSession: setPendingDel,
     onSetSessionProject: (sid, pid) => void sessionsStore.setProject(sid, pid),
     onNavigateToSession: (sid) => {
@@ -337,8 +316,8 @@ export default function Sidebar() {
               activeProjectId={activeProjectId}
               activeMemorySession={activeMemorySession}
               activeNoteId={activeNoteId}
-              editingSessionId={editingSessionId}
-              editingSessionText={editingSessionText}
+              editingSessionId={rename.editingSessionId}
+              editingSessionText={rename.editingSessionText}
               onToggleProjects={() => setProjectsOpen((v) => !v)}
               onToggleSessions={() => setSessionsOpen((v) => !v)}
               onToggleProjectCollapsed={(pid) =>
@@ -349,10 +328,10 @@ export default function Sidebar() {
               onNavigateSession={(id) => nav(sessionOpenPath(id))}
               onProjectContextMenu={(e, p) => projectMenu.open(e, p)}
               onSessionContextMenu={(e, s) => sessionMenu.open(e, s)}
-              onSessionStartRename={startRenameSession}
-              onEditingTextChange={setEditingSessionText}
-              onCommitRename={commitRenameSession}
-              onCancelRename={cancelRenameSession}
+              onSessionStartRename={rename.startRenameSession}
+              onEditingTextChange={rename.setEditingSessionText}
+              onCommitRename={rename.commitRenameSession}
+              onCancelRename={rename.cancelRenameSession}
               onSelectMemory={(id) => nav(`/memory?tab=native&session=${id}`)}
               onSelectNote={(id) => nav(`/knowledge?id=${id}`)}
             />
@@ -377,15 +356,15 @@ export default function Sidebar() {
         sessionMenu={sessionMenu}
         pendingDel={pendingDel}
         pendingProjectDel={pendingProjectDel}
-        renamingProject={renamingProject}
+        renamingProject={rename.renamingProject}
         onBuildProjectMenu={(p) => buildProjectMenu(p, menuCtx)}
         onBuildSessionMenu={(s) => buildSessionMenu(s, menuCtx)}
         onCancelDeleteSession={() => setPendingDel(null)}
         onConfirmDeleteSession={confirmDeleteSession}
         onCancelDeleteProject={() => setPendingProjectDel(null)}
         onConfirmDeleteProject={confirmDeleteProject}
-        onCancelRenameProject={() => setRenamingProject(null)}
-        onConfirmRenameProject={confirmRenameProject}
+        onCancelRenameProject={() => rename.setRenamingProject(null)}
+        onConfirmRenameProject={rename.confirmRenameProject}
         toast={toast}
         onCloseToast={hideToast}
         searchOpen={searchOpen}

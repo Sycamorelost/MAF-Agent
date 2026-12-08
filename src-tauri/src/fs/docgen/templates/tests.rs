@@ -60,6 +60,32 @@ fn registers_thesis_and_book_with_specs() {
     assert!(!spec_of("general").sectioned);
 }
 
+/// S1-4:建模模板必须可查、十节骨架完整,且摘要页字段化配置生效。
+#[test]
+fn registers_modeling_template_with_nine_sections() {
+    let t = lookup("modeling").expect("缺少 modeling 模板");
+    assert_eq!(t.id, "modeling");
+    assert_eq!(lookup("数学建模").unwrap().id, "modeling");
+    assert_eq!(lookup("建模").unwrap().id, "modeling");
+    assert_eq!(t.skeleton.len(), 10, "{:?}", t.skeleton);
+    for section in [
+        "摘要",
+        "问题重述",
+        "模型假设",
+        "符号说明",
+        "模型建立与求解",
+        "结果检验",
+        "敏感性分析",
+        "模型评价与推广",
+        "参考文献",
+        "附录",
+    ] {
+        assert!(t.skeleton.contains(&section), "缺少小节:{section}");
+    }
+    assert!(spec_of("modeling").cover_fields.contains(&"赛题号"));
+    assert_eq!(style_of("modeling").numbering, HeadingNumbering::Academic);
+}
+
 #[test]
 fn paper_and_lab_styles_keep_academic_metrics() {
     let p = style_of("paper");

@@ -8,6 +8,7 @@
 import { create } from 'zustand';
 import type { ChangeSet, DevPlan, DevTask } from '../lib/devworkbench/types';
 import type { DesignContract } from '../lib/devworkbench/designContract';
+import { buildPlanContract, type PlanContract } from '../lib/devworkbench/planContract';
 import { normalizePath, validatePlan } from '../lib/devworkbench/types';
 import { baselineOf, hashFileContent, workbenchVfs } from '../lib/devworkbench/workbenchVfs';
 import { rollbackChangeSet, type RollbackResult } from '../lib/devworkbench/rollback';
@@ -38,6 +39,8 @@ interface DevPlanState {
   error: string | null;
   /** 页面任务的设计契约(与计划独立的产物,可单独出现) */
   designContract: DesignContract | null;
+  /** C1 计划契约:验收标准 → 可执行检查(批准后并入验证步骤) */
+  contract: PlanContract | null;
 
   setPlan: (sessionId: string, plan: DevPlan, taskId?: string | null) => Promise<void>;  clear: () => void;
   /** 写入/清空设计契约 */
@@ -78,6 +81,7 @@ const EMPTY_PLAN_STATE = {
   lastRollback: null,
   error: null,
   designContract: null,
+  contract: null,
 };
 
 export const useDevPlanStore = create<DevPlanState>((set, get) => ({
@@ -90,6 +94,7 @@ export const useDevPlanStore = create<DevPlanState>((set, get) => ({
       plan,
       taskId,
       problems: validatePlan(plan),
+      contract: buildPlanContract(plan),
     });
     return Promise.resolve();
   },
@@ -121,7 +126,15 @@ export const useDevPlanStore = create<DevPlanState>((set, get) => ({
     if (taskId) {
       await taskSetPlan(taskId, planToSteps(plan)).catch(() => undefined);
     }
-    set({ changeSet, phase: 'approved', problems: [], error: null, deltas: [] });
+    set({
+      changeSet,
+      phase: 'approved',
+      problems: [],
+      error: null,
+      deltas: [],
+      // 批准时重算一次:批准前可能做过手动修正(未来可编辑),别用旧契约
+      contract: buildPlanContract(plan),
+    });
     return true;
   },
 

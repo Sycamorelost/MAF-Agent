@@ -175,8 +175,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: calc(24px * var(--ui-scale));
+  height: calc(24px * var(--ui-scale));
   padding: 0;
   background: transparent;
   color: var(--text-3);
@@ -202,15 +202,15 @@
   padding: var(--space-1) var(--space-2);
   font-family: var(--font);
   font-size: var(--font-sub);
-  background: var(--bg-input, var(--bg-main));
+  background: var(--bg-main);
   color: var(--text-1);
 }
 .branch-rename-row button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: calc(24px * var(--ui-scale));
+  height: calc(24px * var(--ui-scale));
   padding: 0;
   background: transparent;
   color: var(--text-2);
@@ -234,7 +234,7 @@
   cursor: pointer;
   transition: var(--transition-ui);
 }
-.composer .send svg { display: block; width: 18px; height: 18px; }
+.composer .send svg { display: block; width: calc(18px * var(--ui-scale)); height: calc(18px * var(--ui-scale)); }
 .composer .send:hover { background: var(--ink-hover); }
 .composer .send:disabled { opacity: .45; cursor: not-allowed; }
 .composer .stop-btn {
@@ -251,7 +251,7 @@
   cursor: pointer;
   transition: var(--transition-ui);
 }
-.composer .stop-btn svg { display: block; width: 14px; height: 14px; }
+.composer .stop-btn svg { display: block; width: calc(14px * var(--ui-scale)); height: calc(14px * var(--ui-scale)); }
 .composer .stop-btn:hover { background: var(--btn-danger-bg-hover); }
 
 /* 输入条控件统一度量:附件圆钮 / 联网 / 思考 / 权限 / 模型选择器
@@ -321,6 +321,42 @@
   color: var(--brand-deep);
 }
 .tool-chip:disabled { opacity: .5; cursor: not-allowed; }
+
+/* 运行模式分段按钮(V50):Chat / Task,同一位置替代原思考档位控件 */
+.mode-switch {
+  display: inline-flex;
+  align-items: center;
+  height: var(--ctl-h);
+  padding: 2px;
+  gap: 2px;
+  flex: 0 0 auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+}
+.mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 100%;
+  padding: 0 calc(var(--ctl-pad) * .75);
+  border: none;
+  border-radius: calc(var(--radius-s) - 2px);
+  background: transparent;
+  color: var(--text-2);
+  font-family: var(--font);
+  font-size: var(--font-caption);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--transition-ui);
+}
+.mode-btn:hover:not(:disabled) { color: var(--text-1); }
+.mode-btn.active {
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+}
+.mode-btn:disabled { opacity: .5; cursor: not-allowed; }
 
 /* Composer 待发送附件 chip 列表 */
 .attach-list {

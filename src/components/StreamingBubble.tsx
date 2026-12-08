@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMessagesStore } from '../stores/messages';
 import ReasoningBlock from './ReasoningBlock';
-import ToolActivityBar from './ToolActivityBar';
+import CommandProgressGroup from './CommandProgressGroup';
 import { AssistantTimeline } from './AssistantTimeline';
 
 /** 占位阶段 → 展示文案(P0-2/P1-4:发送后各耗时阶段都有明确指示,不再「空窗」) */
@@ -90,7 +90,6 @@ export default function StreamingBubble({
             streaming
           />
         )}
-        <ToolActivityBar sessionId={sessionId} />
         {!hasContent && (
           <div className="bubble">
             <div className="md">
@@ -100,6 +99,7 @@ export default function StreamingBubble({
           </div>
         )}
         <AssistantTimeline content={text ?? ''} sessionId={sessionId} live streaming />
+        <CommandProgressGroup sessionId={sessionId} />
         <div className="msg-meta">{modelId && <span>{modelId}</span>}</div>
       </div>
     </div>

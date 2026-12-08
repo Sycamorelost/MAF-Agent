@@ -24,10 +24,19 @@ fn fixture(body: &str) -> Vec<u8> {
         "<w:document xmlns:w=\"w\"><w:body><w:p><w:r><w:t>{body}</w:t></w:r></w:p>\
 <w:sectPr/></w:body></w:document>"
     );
+    // OPC 最小完整包:内容类型需覆盖 xml/rels,并且要有包级关系 _rels/.rels
+    let types = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\
+<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">\
+<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>\
+<Default Extension=\"xml\" ContentType=\"application/xml\"/></Types>";
+    let root_rels = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\
+<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\
+<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/></Relationships>";
     for (name, text) in [
         ("word/document.xml", doc),
         (RELS_PATH, empty_rels()),
-        (CT_PATH, empty_types()),
+        (CT_PATH, types.to_string()),
+        ("_rels/.rels", root_rels.to_string()),
     ] {
         zw.start_file(name, opts).unwrap();
         zw.write_all(text.as_bytes()).unwrap();

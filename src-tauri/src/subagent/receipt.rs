@@ -25,6 +25,27 @@ impl ReceiptStatus {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReceiptRisk {
+    /// high / medium / low
+    pub level: String,
+    pub file: String,
+    #[serde(default)]
+    pub line: Option<u32>,
+    pub reason: String,
+    #[serde(default)]
+    pub suggestion: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReceiptEvidence {
+    pub command: String,
+    #[serde(default)]
+    pub exit_code: Option<i32>,
+    #[serde(default)]
+    pub excerpt: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Receipt {
     pub status: ReceiptStatus,
     pub summary: String,
@@ -32,6 +53,12 @@ pub struct Receipt {
     pub artifacts: Vec<String>,
     pub issues: Vec<String>,
     pub tests: Option<String>,
+    /// N4:子代理自报风险(不超过 20 条)
+    #[serde(default)]
+    pub risks: Vec<ReceiptRisk>,
+    /// N4:子代理给出的命令证据(不超过 10 条)
+    #[serde(default)]
+    pub evidence: Vec<ReceiptEvidence>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worktree: Option<WorktreeReceipt>,
 }
@@ -110,6 +137,57 @@ pub fn parse(
         .and_then(Value::as_str)
         .map(|s| clip(s, 4000));
 
+    // N4:子代理自报风险与证据;字段缺失时留空,不阻断回执主流程。
+    let risks = object
+        .map(|o| object_list(o.get("risks")))
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|r| {
+            !r.get("reason")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim()
+                .is_empty()
+        })
+        .take(20)
+        .map(|r| ReceiptRisk {
+            level: r
+                .get("level")
+                .and_then(Value::as_str)
+                .unwrap_or("medium")
+                .to_lowercase(),
+            file: r
+                .get("file")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string(),
+            line: r.get("line").and_then(Value::as_u64).map(|n| n as u32),
+            reason: clip(r.get("reason").and_then(Value::as_str).unwrap_or(""), 500),
+            suggestion: clip(
+                r.get("suggestion").and_then(Value::as_str).unwrap_or(""),
+                500,
+            ),
+        })
+        .collect();
+    let evidence = object
+        .map(|o| object_list(o.get("evidence")))
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|e| {
+            !e.get("command")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .trim()
+                .is_empty()
+        })
+        .take(10)
+        .map(|e| ReceiptEvidence {
+            command: clip(e.get("command").and_then(Value::as_str).unwrap_or(""), 500),
+            exit_code: e.get("exit_code").and_then(Value::as_i64).map(|n| n as i32),
+            excerpt: clip(e.get("excerpt").and_then(Value::as_str).unwrap_or(""), 1000),
+        })
+        .collect();
+
     Receipt {
         status,
         summary: clip(&summary, 4000),
@@ -117,6 +195,8 @@ pub fn parse(
         artifacts: limit_list(artifacts),
         issues: limit_list(issues),
         tests,
+        risks,
+        evidence,
         worktree: None,
     }
 }
@@ -148,6 +228,16 @@ fn extract_json(text: &str) -> Option<Value> {
     (start < end)
         .then(|| serde_json::from_str(&trimmed[start..=end]).ok())
         .flatten()
+}
+
+/// 宽松读取对象数组(忽略非对象元素)。
+fn object_list(value: Option<&Value>) -> Vec<&serde_json::Map<String, Value>> {
+    value
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_object)
+        .collect()
 }
 
 fn string_list(value: Option<&Value>) -> Vec<String> {

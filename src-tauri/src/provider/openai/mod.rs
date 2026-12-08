@@ -12,6 +12,9 @@ mod cache_tests;
 mod chunk;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+#[path = "tests_reasoning.rs"]
+mod tests_reasoning;
 
 use std::time::Duration;
 

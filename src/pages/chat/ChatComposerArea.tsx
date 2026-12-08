@@ -1,17 +1,17 @@
 import { useCallback, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import Composer from '../../components/Composer';
+import Composer from '../../components/composer/Composer';
 import AttachmentCenterPicker from '../../components/composer/AttachmentCenterPicker';
 import * as ipc from '../../lib/ipc';
 import type {
   AttachmentMeta,
-  ReasoningCapability,
+  ChatMode,
   SessionRow,
 } from '../../lib/ipc';
 import type { QuoteRef } from '../../lib/quote';
 import type { SkippedFile } from '../../lib/attachmentDrop';
-import { DEFAULT_THINKING_LEVEL, type ThinkingSelection } from '../../stores/thinking';
 import { mergeAttachmentDraft } from '../../lib/attachmentDraft';
+import { useWorkspacePath } from './useWorkspacePath';
 
 interface ChatComposerAreaProps {
   sessionId: string;
@@ -27,8 +27,8 @@ interface ChatComposerAreaProps {
   setQuotes: Dispatch<SetStateAction<QuoteRef[]>>;
   onPickFiles: (files: File[], notice?: string, rejected?: SkippedFile[]) => void;
   onRemoveAttachment: (index: number) => void;
-  thinkingSel: ThinkingSelection | undefined;
-  thinkCap: ReasoningCapability | null;
+  /** 运行模式(Chat / Task):Chat 不接触本机,Task 放开全量工具 */
+  mode: ChatMode;
   sending: boolean;
   searching: boolean;
   onSend: () => void;
@@ -39,7 +39,7 @@ interface ChatComposerAreaProps {
   /** 用户主动发送:恢复「跟随到底部」 */
   onResumeFollow: () => void;
   onOpenModelSwitch: () => void;
-  onSelectThinking: (sel: ThinkingSelection) => void;
+  onChangeMode: (mode: ChatMode) => void;
 }
 
 /** 会话页输入区:输入框 + 联网/思考控件 + 附件中心导入选择器。 */
@@ -57,8 +57,7 @@ export function ChatComposerArea({
   setQuotes,
   onPickFiles,
   onRemoveAttachment,
-  thinkingSel,
-  thinkCap,
+  mode,
   sending,
   searching,
   onSend,
@@ -68,10 +67,12 @@ export function ChatComposerArea({
   setError,
   onResumeFollow,
   onOpenModelSwitch,
-  onSelectThinking,
+  onChangeMode,
 }: ChatComposerAreaProps) {
   /** 从附件中心导入的选择器开关 */
   const [centerPickerOpen, setCenterPickerOpen] = useState(false);
+  /** Task 模式工作区徽标:会话绑定项目的本地路径 */
+  const workspacePath = useWorkspacePath(session?.project_id);
   /**
    * 小窗紧凑态只保留「附件 + 模型」:联网、思考强度不渲染,
    * 对应默认值即联网关闭、思考关闭。子代理由任务自动编排,输入区不再提供智能体按钮。
@@ -119,17 +120,8 @@ export function ChatComposerArea({
         onRecall={onRecall}
         webSearch={showFullTools ? (session?.web_search_enabled ?? false) : undefined}
         onToggleWebSearch={showFullTools ? onToggleWebSearch : undefined}
-        thinking={
-          showFullTools && thinkCap?.enabled && current
-            ? {
-                capability: thinkCap,
-                providerId: current.providerId,
-                model: current.model,
-                selection: thinkingSel ?? { on: false, level: DEFAULT_THINKING_LEVEL },
-                onSelect: onSelectThinking,
-              }
-            : null
-        }
+        mode={{ value: mode, onChange: onChangeMode }}
+        workspace={workspacePath}
         model={{
           name: current ? current.model : '未配置模型',
           full: current ? `${current.providerId}/${current.model}` : '未配置模型',

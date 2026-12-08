@@ -70,7 +70,7 @@ export function PerfBudgetPanel() {
       <div className="perf-summary">
         <span>预算 {passed}/{budgets.length} 通过</span>
         {unmeasured.length > 0 ? (
-          <span className="perf-warn">{unmeasured.length} 项无样本(不计为通过)</span>
+          <span className="perf-warn">{unmeasured.length} 项无样本（不计为通过）</span>
         ) : null}
         {longTasks.length > 0 ? (
           <span className="perf-warn">长任务 {longTasks.length} 次</span>
@@ -108,7 +108,7 @@ export function PerfBudgetPanel() {
       </ul>
 
       <div className="perf-observed">
-        <div className="perf-section-title">观测指标(无预算)</div>
+        <div className="perf-section-title">观测指标（无预算）</div>
         <ul className="perf-observed-list">
           {observed.map((o) => (
             <li key={o.key} className="perf-observed-item">

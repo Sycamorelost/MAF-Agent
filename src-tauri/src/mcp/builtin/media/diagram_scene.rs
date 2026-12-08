@@ -142,6 +142,9 @@ impl DiagramScene {
                 check_point(point, &self.canvas, &edge.id)?;
             }
         }
+        if self.kind == SceneKind::Mindmap {
+            check_mindmap_topology(self)?;
+        }
         Ok(())
     }
 
@@ -352,39 +355,34 @@ pub(super) fn fixture() -> DiagramScene {
     })).unwrap()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn validates_and_renders_deterministic_svg_and_png() {
-        let scene = fixture();
-        scene.validate().unwrap();
-        assert_eq!(scene.render_svg().unwrap(), scene.render_svg().unwrap());
-        assert!(
-            scene
-                .render_png()
-                .unwrap()
-                .starts_with(&[0x89, b'P', b'N', b'G'])
-        );
+/// 脑图几何/拓扑检查:不允许孤立节点,整图必须有且只有一个根(无入边节点)。
+/// 出界检查已在 [`check_geometry`] 中按画布完成,这里只补拓扑约束。
+fn check_mindmap_topology(scene: &DiagramScene) -> Result<(), String> {
+    let linked: HashSet<&str> = scene
+        .edges
+        .iter()
+        .flat_map(|e| [e.source.as_str(), e.target.as_str()])
+        .collect();
+    if let Some(orphan) = scene.nodes.iter().find(|n| !linked.contains(n.id.as_str())) {
+        return Err(format!(
+            "脑图节点「{}」没有任何连线(孤立节点),请补边或删除",
+            orphan.id
+        ));
     }
-
-    #[test]
-    fn rejects_duplicate_dangling_out_of_bounds_and_version() {
-        let mut scene = fixture();
-        scene.nodes[1].id = "a".into();
-        assert!(scene.validate().unwrap_err().contains("重复"));
-        let mut scene = fixture();
-        scene.edges[0].target = "missing".into();
-        assert!(scene.validate().unwrap_err().contains("悬空"));
-        let mut scene = fixture();
-        scene.nodes[0].geometry.x = 600.0;
-        assert!(scene.validate().unwrap_err().contains("超出画布"));
-        let mut scene = fixture();
-        scene.version = 2;
-        assert!(scene.validate().unwrap_err().contains("version"));
-        assert!(
-            DiagramScene::from_json(&serde_json::json!({"version":1,"kind":"sequence"})).is_err()
-        );
+    let targets: HashSet<&str> = scene.edges.iter().map(|e| e.target.as_str()).collect();
+    let roots = scene
+        .nodes
+        .iter()
+        .filter(|n| !targets.contains(n.id.as_str()))
+        .count();
+    if roots != 1 {
+        return Err(format!(
+            "脑图必须有且只有一个根节点,当前检测到 {roots} 个无入边节点"
+        ));
     }
+    Ok(())
 }
+
+#[cfg(test)]
+#[path = "diagram_scene_tests.rs"]
+mod tests;

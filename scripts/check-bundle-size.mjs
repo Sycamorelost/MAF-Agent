@@ -16,9 +16,16 @@ import { existsSync } from 'node:fs';
 
 /** 单位 KiB(gzip)。更新预算时先跑 --report。 */
 const BUDGET = {
-  totalJs: 2600,
+  totalJs: 2610,
   totalCss: 60,
   largestChunk: 520,
+  /** 路由入口 chunk 预算:页面级代码不应无限膨胀(第三方可视化库走独立 vendor chunk)。 */
+  routeChunk: 120,
+};
+
+/** 路由 chunk 例外登记(只降不升):文件名前缀 → 当前预算。新增页面默认受 120 KiB 约束。 */
+const ROUTE_EXCEPTIONS = {
+  WorkspacePage: 150,
 };
 
 const root = resolve(process.cwd());
@@ -45,6 +52,8 @@ let js = 0;
 let css = 0;
 let largest = 0;
 let largestName = '';
+/** 路由入口 chunk(gzip KiB):文件名形如 `ChatPage-<hash>.js`。 */
+const routes = [];
 
 for (const file of files) {
   const gz = gzipSync(readFileSync(file)).length;
@@ -55,6 +64,8 @@ for (const file of files) {
       largest = kib;
       largestName = file.replace(dist + '\\', '').replace(root + '\\', '');
     }
+    const m = /^([A-Z]\w*Page)-[\w-]+\.js$/.exec(file.split(/[\\/]/).pop() ?? '');
+    if (m) routes.push({ name: m[1], kib });
   } else {
     css += kib;
   }
@@ -72,6 +83,20 @@ if (js > BUDGET.totalJs) fails.push(`JS 合计超出预算:${fmt(js)} > ${BUDGET
 if (css > BUDGET.totalCss) fails.push(`CSS 合计超出预算:${fmt(css)} > ${BUDGET.totalCss} KiB`);
 if (largest > BUDGET.largestChunk) {
   fails.push(`单个 chunk 超出预算:${fmt(largest)} > ${BUDGET.largestChunk} KiB`);
+}
+routes.sort((a, b) => b.kib - a.kib);
+for (const r of routes) {
+  const budget = ROUTE_EXCEPTIONS[r.name] ?? BUDGET.routeChunk;
+  if (r.kib > budget) {
+    fails.push(`路由 chunk ${r.name} 超出预算:${fmt(r.kib)} > ${budget} KiB`);
+  }
+}
+if (routes.length) {
+  const top = routes
+    .slice(0, 3)
+    .map((r) => `${r.name} ${fmt(r.kib)}`)
+    .join(', ');
+  console.log(`[bundle] 路由 chunk 最大三个(gzip):${top}`);
 }
 
 if (fails.length) {

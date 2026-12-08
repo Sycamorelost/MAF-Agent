@@ -130,3 +130,35 @@ fn invalid_academic_tool_arguments_are_rejected() {
     .unwrap();
     assert!(req.references.iter().any(|item| item.id == "imported"));
 }
+
+/// S1-4:modeling 走 GB/T 7714,不沿用 Nature 的结构检查。
+#[test]
+fn modeling_kind_uses_gb7714_without_nature_checks() {
+    let mut req = DocRequest {
+        title: "建模赛题".into(),
+        body: "摘要:…".into(),
+        ..DocRequest::default()
+    };
+    academic::apply_args(&mut req, &json!({"doc_kind": "modeling"})).unwrap();
+    assert_eq!(req.doc_kind.as_deref(), Some("modeling"));
+    assert!(!academic::enabled(&req));
+    assert_eq!(academic::citation_style(&req), CitationStyle::Gb7714);
+}
+
+/// S1-4:建模摘要页缺赛题号时 render 直接失败,补齐后可渲染。
+#[test]
+fn modeling_render_blocks_missing_summary_fields() {
+    let mut req = DocRequest {
+        title: "建模赛题".into(),
+        body: "## 摘要\n\n本文求解。\n\n**关键词**:规划;排产\n\n## 模型评价与推广\n\n…".into(),
+        doc_kind: Some("modeling".into()),
+        template: Some("modeling".into()),
+        toc: Some(false),
+        ..DocRequest::default()
+    };
+    let err = render(&req).unwrap_err();
+    assert!(err.contains("赛题号"), "{err}");
+
+    req.meta.problem_id = "A2026".into();
+    assert!(render(&req).is_ok());
+}

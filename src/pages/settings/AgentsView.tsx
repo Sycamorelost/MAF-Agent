@@ -206,10 +206,10 @@ export function AgentsView() {
           style={{
             padding: 'var(--space-2) var(--space-3)',
             borderRadius: 'var(--radius-s)',
-            background: 'var(--bg-elevated)',
+            background: 'var(--bg-side)',
             border: '1px solid var(--border)',
             color: 'var(--text-1)',
-            fontSize: 'var(--font-size-sm)',
+            fontSize: 'var(--font-caption)',
             marginBottom: 'var(--space-2)',
           }}
         >

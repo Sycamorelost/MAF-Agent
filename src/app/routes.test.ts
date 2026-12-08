@@ -14,6 +14,7 @@ export const APP_ROUTE_PATHS = [
   '/knowledge',
   '/notes',
   '/attachments',
+  '/tasks',
   '/archive',
   '/settings',
 ] as const;

@@ -34,7 +34,7 @@ export interface McpConfig {
   tools_enabled?: boolean;
   /** 预置服务已合并到哪一版(后端用于补齐新增预置项,前端只做透传)。 */
   presets_version?: number;
-  /** 下载资源优先使用国内镜像(npx→npmmirror,uvx/pip→清华 PyPI)。默认开启。 */
+  /** 下载资源优先使用国内镜像(npm 家族→npmmirror,uv/pip 家族→清华 PyPI)。默认开启。 */
   china_mirror?: boolean;
 }
 

@@ -37,7 +37,8 @@ export default defineConfig({
             'remark-gfm',
             'remark-math',
             'rehype-katex',
-            'rehype-highlight',
+            // highlight.js 改用 lib/core + 语言子集(见 src/lib/highlight.ts),
+            // 这里不再列 rehype-highlight(已移除引用)
             'highlight.js',
             'katex',
           ],

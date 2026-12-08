@@ -313,10 +313,10 @@
 .notes-preview h3, .notes-preview h4 { font-size: var(--font-body-em); }
 .notes-preview p { margin: 0 0 var(--space-2); }
 .notes-preview ul, .notes-preview ol { padding-left: var(--space-5); margin: var(--space-1) 0 var(--space-2); }
-.notes-preview li { margin: 4px 0; }
+.notes-preview li { margin: calc(4px * var(--ui-scale)) 0; }
 .notes-preview code {
   font-family: var(--font-mono); font-size: var(--font-caption);
-  background: var(--bg-hover); border-radius: 4px; padding: 4px 4px;
+  background: var(--bg-hover); border-radius: 4px; padding: calc(4px * var(--ui-scale)) calc(4px * var(--ui-scale));
 }
 .notes-preview pre {
   background: var(--ink); color: #D6DCE5;
@@ -346,4 +346,3 @@
 .rp-sess:disabled { opacity: .6; cursor: default; }
 .rp-sess svg { color: var(--text-4); flex-shrink: 0; }
 .rp-sess svg.ok { color: var(--ok); }
-

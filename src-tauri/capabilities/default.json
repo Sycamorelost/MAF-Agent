@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "myAgent 主窗口 capability:core 插件权限 + 对话框 + 托盘(含小窗 popout)",
-  "windows": ["main", "tray-menu", "popout"],
+  "windows": ["main", "tray-menu", "popout", "island", "island-popup"],
   "permissions": [
     "core:default",
     "core:window:allow-show",
@@ -19,6 +19,7 @@
     "core:window:allow-set-always-on-top",
     "core:window:allow-is-always-on-top",
     "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
     "core:window:allow-set-position",
     "core:window:allow-set-size",
     "core:window:allow-outer-position",

@@ -33,7 +33,7 @@
 /* 去竖线:只留横向分隔,中文表格更像「列表」而非 Excel 网格 */
 .md th,.md td{border:none;border-bottom:1px solid var(--border);padding:calc(6px * var(--ui-scale)) calc(10px * var(--ui-scale));text-align:left;vertical-align:top}
 .md th{background:color-mix(in srgb,var(--bg-hover) 32%,transparent);font-weight:600}
-.md code{font-family:var(--font-mono);font-size:var(--font-sub);background:color-mix(in srgb,var(--text-1) 7%,transparent);border-radius:4px;padding:1px 5px}
+.md code{font-family:var(--font-mono);font-size:var(--font-sub);background:color-mix(in srgb,var(--text-1) 7%,transparent);border-radius:4px;padding:1px calc(5px * var(--ui-scale))}
 .md pre{
   margin:var(--space-2) 0;background:var(--ink);color:#D6DCE5;
   padding:var(--space-3) var(--space-4);border-radius:var(--radius-m);
@@ -50,7 +50,7 @@
 .tut-body .md{background:var(--bg-surface);border-radius:var(--radius-m);margin-top:var(--space-2);padding:var(--space-3)}
 
 /* 记忆状态点 */
-.stat-dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.stat-dot{width:calc(7px * var(--ui-scale));height:calc(7px * var(--ui-scale));border-radius:50%;display:inline-block}
 .stat-dot.ok{background:var(--ok)}
 .stat-dot.warn{background:var(--warn)}
 .stat-dot.err{background:var(--err)}
@@ -62,7 +62,7 @@
      面板默认宽度由 usePanelWidth 读取 --mempanel-w;
      另配合按视口比例(45%)的限宽,确保窄窗下主区不被挤到不可用。 */
 @media (max-width:900px){
-  .cards{flex-direction:column;max-width:480px}
+  .cards{flex-direction:column;max-width:calc(480px * var(--ui-scale))}
 }
 @media (max-width:560px){
   .stage{padding:var(--space-6) var(--pad-x-narrow) var(--space-3)}
@@ -71,7 +71,7 @@
 }
 /* 宽窗:卡片列放宽;正文/输入框宽度由「外观与首页 → 正文宽度」统一控制 */
 @media (min-width:1600px){
-  .cards{max-width:960px}
+  .cards{max-width:calc(960px * var(--ui-scale))}
 }
 
 /* ---- 窗口尺寸自适应:字号/按钮/栏高随窗口宽度缩放,不再固定 ---- */
@@ -84,7 +84,7 @@
     --font-read:calc(13.5px * var(--ui-scale));
     --titlebar-h:calc(34px * var(--ui-scale));
   }
-  .pill{padding: 8px 12px}
+  .pill{padding: calc(8px * var(--ui-scale)) calc(12px * var(--ui-scale))}
   .chat-head{height:calc(40px * var(--ui-scale))}
 }
 @media (min-width:1600px){
@@ -96,7 +96,7 @@
     --font-read:calc(16px * var(--ui-scale));
     --titlebar-h:calc(42px * var(--ui-scale));
   }
-  .pill{padding: 12px 20px}
+  .pill{padding: calc(12px * var(--ui-scale)) calc(20px * var(--ui-scale))}
   .chat-head{height:calc(52px * var(--ui-scale))}
 }
 
@@ -124,9 +124,9 @@
   }
   .titlebar{gap:var(--space-1)}
   .menu-btn{width:calc(28px * var(--ui-scale));height:calc(28px * var(--ui-scale))}
-  .tb-pill{padding: 4px;gap: 4px}
+  .tb-pill{padding: calc(4px * var(--ui-scale));gap: calc(4px * var(--ui-scale))}
   .tb-pill-btn{width:calc(24px * var(--ui-scale));height:calc(22px * var(--ui-scale))}
-  .tb-pill-btn svg{width:13px;height:13px}
+  .tb-pill-btn svg{width:calc(13px * var(--ui-scale));height:calc(13px * var(--ui-scale))}
   .win-btn{width:calc(28px * var(--ui-scale))}
 }
 

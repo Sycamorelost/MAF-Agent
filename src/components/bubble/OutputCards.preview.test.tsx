@@ -67,7 +67,8 @@ describe('OutputCards 预览弹层', () => {
       await Promise.resolve();
     });
 
-    const views = [...container.querySelectorAll<HTMLElement>('[data-testid="pv"]')];
+    // 弹层通过 Portal 挂到 body(避开虚拟列表的 contain:layout 定位上下文)
+    const views = [...document.querySelectorAll<HTMLElement>('[data-testid="pv"]')];
     expect(views.length).toBeGreaterThan(0);
     const docked = views.find((v) => v.dataset.level === 'docked');
     expect(docked).toBeDefined();

@@ -206,6 +206,9 @@ pub fn update_shared_context(id: &str, ctx: Option<&str>) -> Result<(), String> 
 /// 删除项目,同时把该项目下所有会话的 project_id 置为 NULL(归入「未分类」)。
 pub fn delete(id: &str) -> Result<(), String> {
     let conn = db::conn().lock().map_err(|e| e.to_string())?;
+    // M7 生命周期:删项目即删项目级记忆(条目/版本/关系)与渲染副本;
+    // 会话记忆保留,来源会话的 project_id 置空。
+    let _ = crate::memory::entries::purge_scope(&conn, "project", id);
     conn.execute(
         "UPDATE sessions SET project_id=NULL WHERE project_id=?1",
         [id],
@@ -213,6 +216,8 @@ pub fn delete(id: &str) -> Result<(), String> {
     .map_err(|e| e.to_string())?;
     conn.execute("DELETE FROM projects WHERE id=?1", [id])
         .map_err(|e| e.to_string())?;
+    drop(conn);
+    let _ = std::fs::remove_file(crate::memory::project_memory_path(id));
     Ok(())
 }
 

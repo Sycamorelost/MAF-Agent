@@ -2,18 +2,16 @@
  * 主页:品牌 logo + 预设文案 + 悬浮式输入框。
  * 直接在输入框里输入即可开启新会话(无需先点「新建对话」);
  * 会话创建后把内容写入 sessionStorage 草稿,由对话页一次性消费并直接发送。
- * 输入框工具条与对话页保持一致:附件 / 联网 / 思考 / 智能体。
+ * 输入框工具条与对话页保持一致:附件 / 联网。
  */
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
-import Composer from '../components/Composer';
+import Composer from '../components/composer/Composer';
 import Toast from '../components/Toast';
 import { useSessionsStore } from '../stores/sessions';
 import { useProvidersStore } from '../stores/providers';
 import { useAgentsStore } from '../stores/agents';
-import { DEFAULT_THINKING_LEVEL, useThinkingStore } from '../stores/thinking';
-import type { ThinkingSelection } from '../stores/thinking';
 import * as ipc from '../lib/ipc';
 import { sessionPath } from '../lib/workbench';
 import { useToast } from '../lib/useToast';
@@ -45,16 +43,10 @@ export default function HomePage() {
   const setWebSearch = useSessionsStore((s) => s.setWebSearch);
   const current = useProvidersStore((s) => s.current);
   const { loaded, load } = useAgentsStore();
-  const setThinking = useThinkingStore((s) => s.set);
   const [text, setText] = useState('');
   const [creating, setCreating] = useState(false);
   const [pending, setPending] = useState<PendingFile[]>([]);
   const [webOn, setWebOn] = useState(false);
-  const [thinkSel, setThinkSel] = useState<ThinkingSelection>({
-    on: true,
-    level: DEFAULT_THINKING_LEVEL,
-  });
-  const [thinkCap, setThinkCap] = useState<ipc.ReasoningCapability | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** 拖入文件夹时的逐个文件拒绝提示(轻提示,不占用错误栏) */
   const { toast, showToast, hideToast } = useToast();
@@ -80,22 +72,6 @@ export default function HomePage() {
   useEffect(() => {
     if (!loaded) void load();
   }, [loaded, load]);
-
-  // 当前模型的思考能力(与会话页同源;查询失败按不支持处理,控件隐藏)
-  useEffect(() => {
-    let alive = true;
-    if (!current) {
-      setThinkCap(null);
-      return;
-    }
-    ipc
-      .getReasoningCapability(current.providerId, current.model)
-      .then((cap) => alive && setThinkCap(cap))
-      .catch(() => alive && setThinkCap(null));
-    return () => {
-      alive = false;
-    };
-  }, [current?.providerId, current?.model]);
 
   const attachments = useMemo(() => pending.map((p) => p.meta), [pending]);
 
@@ -163,7 +139,6 @@ export default function HomePage() {
           /* 联网开关失败不阻断发送 */
         }
       }
-      setThinking(id, thinkSel);
 
       // 附件:会话已创建,落盘并交接待发送元数据
       if (pending.length > 0) {
@@ -216,17 +191,6 @@ export default function HomePage() {
         onRemoveAttachment={removeAttachment}
         webSearch={webOn}
         onToggleWebSearch={() => setWebOn((v) => !v)}
-        thinking={
-          thinkCap?.enabled && current
-            ? {
-                capability: thinkCap,
-                providerId: current.providerId,
-                model: current.model,
-                selection: thinkSel,
-                onSelect: setThinkSel,
-              }
-            : null
-        }
       >
       </Composer>
 

@@ -3,11 +3,10 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
-import rehypeHighlight from 'rehype-highlight';
+import { rehypeHighlightLite } from '../lib/highlight';
 import { IconCheck, IconChevronDown, IconChevronRight, IconCopy } from './icons';
 import MermaidBlock from './MermaidBlock';
 import EchartsBlock from './EchartsBlock';
-import { ToolTrace } from './ToolTrace';
 import { copyText } from '../lib/format';
 
 /** 超过该行的代码块默认折叠,防止长消息被大段代码刷屏;短片段保持展开。 */
@@ -220,7 +219,7 @@ export const MemoMarkdown = React.memo(
     const rehype: React.ComponentProps<typeof ReactMarkdown>['rehypePlugins'] = streaming
       ? undefined
       : withCodeBlock
-        ? [[rehypeKatex, { throwOnError: false, errorColor: '#cc0000' }], rehypeHighlight]
+        ? [[rehypeKatex, { throwOnError: false, errorColor: '#cc0000' }], rehypeHighlightLite]
         : [[rehypeKatex, { throwOnError: false, errorColor: '#cc0000' }]];
 
     // 表格外包一层横向滚动容器,避免宽表格撑破气泡(快慢路径共用)
@@ -250,7 +249,7 @@ export const MemoMarkdown = React.memo(
         ...baseComponents,
         pre: (p: { children?: React.ReactNode }) => {
           const info = extractCode(p.children);
-          if (info?.lang === 'maf-tool') return <ToolTrace raw={info.text} />;
+          if (info?.lang === 'maf-tool') return null;
           return withCodeBlock ? <CodeBlock streaming={streaming} {...p} /> : <pre>{p.children}</pre>;
         },
         ...extraComponents,
@@ -272,7 +271,7 @@ export const MemoMarkdown = React.memo(
       pre({ children }) {
         const info = extractCode(children);
         if (info?.lang === 'maf-tool') {
-          return <ToolTrace raw={info.text} />;
+          return null;
         }
         if (info?.lang === 'mermaid') {
           return <MermaidBlock code={info.text} />;

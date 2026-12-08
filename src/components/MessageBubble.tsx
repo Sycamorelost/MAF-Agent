@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import React from 'react';
 // 代码块语法高亮:VS Code Dark+ 配色。必须用深色主题——代码面为深底(见 app.css),
 // 若导入浅色主题(github.css),其 `.hljs{color:#24292e}` 会把灰字压到深底上,可读性崩塌。
@@ -55,6 +55,8 @@ interface Props {
   onRegenerate?: () => void;
   /** 「换模型重试」(F5):弹模型选择,用新模型重发且不动会话模型 */
   onRetryModel?: () => void;
+  /** N2「从这里重来」:把工作区文件恢复到这条消息之前的状态 */
+  onRestoreCheckpoint?: () => void;
   /** 「存入记忆」:把来源列表写入 memory.md 资料节 */
   onSaveSources?: (sources: SourceItem[]) => void;
   /** 「钉入记忆」:把消息正文写入 memory.md 指定节(F8) */
@@ -63,29 +65,6 @@ interface Props {
 
 /** 代码块容器已从 MemoMarkdown.tsx 导出,此处仅做兼容 re-export。 */
 export { CodeBlock };
-
-/** P3:单条超长消息默认折叠预览 —— 超过字符/行数阈值时只渲染前段,
- *  避免一次挂载巨量 Markdown DOM(200k 字符级别)把主线程卡住;仍可一键展开全文。 */
-const LONG_PREVIEW_CHARS = 8000;
-const LONG_PREVIEW_LINES = 300;
-
-/** 计算预览文本:按行数上限或字符上限(优先在上限前最后一个换行处截断)。 */
-function longPreviewText(text: string): { shown: string; long: boolean } {
-  let cut = text.length;
-  let lines = 1;
-  for (let i = 0; i < text.length; i++) {
-    if (text.charCodeAt(i) === 10 && ++lines > LONG_PREVIEW_LINES) {
-      cut = i;
-      break;
-    }
-  }
-  if (cut > LONG_PREVIEW_CHARS) {
-    const at = text.lastIndexOf('\n', LONG_PREVIEW_CHARS);
-    cut = at > 0 ? at : LONG_PREVIEW_CHARS;
-  }
-  if (cut >= text.length) return { shown: text, long: false };
-  return { shown: text.slice(0, cut), long: true };
-}
 
 /** P15:引用卡片 —— 追问/引用展示。>5 行自动折叠,点展开/收起。
  *  内容用 MemoMarkdown 渲染,LaTeX 公式/Markdown/代码块都能正确显示。 */
@@ -133,6 +112,7 @@ function MessageBubbleInner({
   onDelete,
   onRegenerate,
   onRetryModel,
+  onRestoreCheckpoint,
   onSaveSources,
   onPin,
 }: Props) {
@@ -140,8 +120,6 @@ function MessageBubbleInner({
   const [copied, setCopied] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  /** P3:超长消息默认折叠,点击展开/收起 */
-  const [expanded, setExpanded] = useState(false);
   const reasoning = !isUser ? (msg.reasoning ?? '') : '';
   const historyStreaming = useMessagesStore((state) =>
     sessionId ? state.streaming[sessionId] !== undefined : false,
@@ -157,13 +135,8 @@ function MessageBubbleInner({
   };
 
   const hasActions =
-    onQuote || onEditResend || onDelete || onRegenerate || onRetryModel || onPin;
-
-  // 仅用于判断是否进入折叠预览态、展示"展开全文(N 字符)"按钮,
-  // AssistantTimeline 内部按完整 content 先识别 fence 再在 markdown 正文里截断,
-  // 避免先在原始字符串上切把 maf-tool fence 从中切断导致工具/子代理卡片丢失。
-  const preview = useMemo(() => longPreviewText(msg.content), [msg.content]);
-  const showFull = expanded || !preview.long;
+    onQuote || onEditResend || onDelete || onRegenerate || onRetryModel || onPin ||
+    onRestoreCheckpoint;
 
   return (
     <div className={`msg ${isUser ? 'user' : 'assistant'}`}>
@@ -177,10 +150,10 @@ function MessageBubbleInner({
         <AttachmentCards attachments={msg.attachments} />
         {reasoning && <ReasoningBlock text={reasoning} />}
         {isUser
-          ? preview.shown && (
+          ? msg.content && (
               <div className="bubble">
                 {/* 用户输入按纯文本展示,不做 Markdown 渲染(引用/追问卡片仍走 Markdown) */}
-                <div className="bubble-plain">{preview.shown}</div>
+                <div className="bubble-plain">{msg.content}</div>
               </div>
             )
           : (
@@ -188,20 +161,8 @@ function MessageBubbleInner({
                 content={msg.content}
                 sessionId={sessionId}
                 live={!!sessionId && !!isLastAssistant && !historyStreaming}
-                maxChars={showFull ? undefined : LONG_PREVIEW_CHARS}
               />
             )}
-        {preview.long && (
-          <button
-            type="button"
-            className="msg-expand"
-            onClick={() => setExpanded((v) => !v)}
-          >
-            {expanded
-              ? '收起'
-              : `展开全文(共 ${msg.content.length.toLocaleString('zh-CN')} 字符)`}
-          </button>
-        )}
         {!isUser && msg.partial && (
           <div className="msg-partial" title="生成被中断，已保存中断前的内容">
             输出中断 · 已保存部分内容
@@ -281,6 +242,11 @@ function MessageBubbleInner({
                       {!isUser && isLastAssistant && onRetryModel && (
                         <button type="button" onClick={() => { closeMenus(); onRetryModel(); }}>
                           <IconSwap size={13} /><span>换模型重试</span>
+                        </button>
+                      )}
+                      {!isUser && onRestoreCheckpoint && msg.id !== undefined && (
+                        <button type="button" onClick={() => { closeMenus(); onRestoreCheckpoint(); }}>
+                          <IconRefresh size={13} /><span>从这里重来</span>
                         </button>
                       )}
                       {onDelete && msg.id !== undefined && (

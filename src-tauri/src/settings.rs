@@ -68,6 +68,21 @@ pub struct AppSettings {
     /// 单次主对话 run 的累计费用上限（纳元）；0 = 不限。
     #[serde(default)]
     pub run_cost_budget_nano: i64,
+    /// 需求决策默认模式:smart(智能询问) | auto(自动决策)。
+    /// 会话级偏好另存 decision-policy.json;单次任务的明确指令优先级更高。
+    #[serde(default = "default_decision_mode")]
+    pub decision_mode: String,
+    /// 敏感信息落盘扫描(N6):off | warn(默认) | block;仅 Task 模式生效。
+    #[serde(default = "default_secret_scan")]
+    pub secret_scan: String,
+}
+
+fn default_secret_scan() -> String {
+    "warn".into()
+}
+
+fn default_decision_mode() -> String {
+    "smart".into()
 }
 
 /// 生成时长下限(分钟):低于 1 分钟无法完成一次正常请求。
@@ -159,6 +174,8 @@ impl Default for AppSettings {
             chat_timeout_minutes: default_chat_timeout_minutes(),
             run_token_budget: 0,
             run_cost_budget_nano: 0,
+            decision_mode: default_decision_mode(),
+            secret_scan: default_secret_scan(),
         }
     }
 }
@@ -167,6 +184,10 @@ impl AppSettings {
     fn normalized(mut self) -> Self {
         self.run_token_budget = self.run_token_budget.max(0);
         self.run_cost_budget_nano = self.run_cost_budget_nano.max(0);
+        // 手改或旧版本文件里的未知值一律回退为智能询问,不静默改成自动决策。
+        if self.decision_mode != "auto" {
+            self.decision_mode = "smart".into();
+        }
         self
     }
 }
@@ -264,6 +285,20 @@ mod tests {
             back.attachment_session_max_mb,
             DEFAULT_ATTACHMENT_SESSION_MAX_MB
         );
+    }
+
+    #[test]
+    fn decision_mode_defaults_to_smart_and_rejects_unknown() {
+        assert_eq!(AppSettings::default().decision_mode, "smart");
+        let auto = serde_json::from_str::<AppSettings>(r#"{"decision_mode":"auto"}"#)
+            .unwrap()
+            .normalized();
+        assert_eq!(auto.decision_mode, "auto");
+        // 未知值不能被当成自动决策(那会静默跳过所有询问)
+        let bad = serde_json::from_str::<AppSettings>(r#"{"decision_mode":"always"}"#)
+            .unwrap()
+            .normalized();
+        assert_eq!(bad.decision_mode, "smart");
     }
 
     #[test]

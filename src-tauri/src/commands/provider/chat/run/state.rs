@@ -21,6 +21,7 @@ pub fn chat_run_state(
     cancel_state: tauri::State<'_, crate::commands::provider::StreamCancelState>,
     mcp_runtime: tauri::State<'_, crate::mcp::McpRuntime>,
     approval_store: tauri::State<'_, crate::mcp::ApprovalStore>,
+    decision_store: tauri::State<'_, crate::decision::DecisionStore>,
     app: tauri::AppHandle,
     run_id: String,
     after_seq: Option<u64>,
@@ -42,6 +43,7 @@ pub fn chat_run_state(
                 &cancel_state,
                 &mcp_runtime,
                 &approval_store,
+                &decision_store,
                 app,
             )?;
             let map = lock_or_recover(&state.runs);

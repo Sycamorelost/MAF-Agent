@@ -39,6 +39,18 @@ export const fsOpenBackups = () => invoke<void>('fs_open_backups');
 
 // ============ P6 检查器 ============
 
+/** 目录条目(fs_list;rel 为相对工作区的路径)。 */
+export interface FsEntry {
+  name: string;
+  rel: string;
+  is_dir: boolean;
+  bytes: number;
+}
+
+/** 列出工作区目录(缺省为根目录)。 */
+export const fsList = (rel?: string, sessionId?: string | null) =>
+  invoke<FsEntry[]>('fs_list', { rel: rel ?? null, sessionId: sessionId ?? null });
+
 /** 读取文本文件(默认上限 20 万字符;offset 分页续读;相对路径按会话工作区解析)。 */
 export const fsReadText = (
   path: string,

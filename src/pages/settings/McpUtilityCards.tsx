@@ -14,7 +14,8 @@ export function MirrorCard({ chinaMirror, onToggle }: { chinaMirror: boolean | u
         <span className="mcp-trust-body">
           <b>下载优先使用国内镜像</b>
           <span className="mcp-trust-desc">
-            npx 首次启动 MCP server 走 npmmirror,uvx / pip 走清华 PyPI 镜像,避免官方源超时。
+            安装与首次下载走国内镜像:npx / npm / pnpm / yarn / bunx 走 npmmirror,uvx / uv / pip 走清华
+            PyPI。只影响包管理器下载,不改变模型 API、联网搜索和自定义服务地址。
           </span>
         </span>
       </label>

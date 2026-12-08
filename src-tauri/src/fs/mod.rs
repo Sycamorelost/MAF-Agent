@@ -4,6 +4,8 @@ pub mod backup;
 pub mod docgen;
 pub mod formats;
 pub(crate) mod html_core;
+pub mod impact;
 pub mod paths;
+pub mod secret_scan;
 pub mod symbols;
 pub mod text;

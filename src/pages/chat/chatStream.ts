@@ -44,10 +44,11 @@ export function createStreamChunks(
     // Phase 5e:工具执行结果 —— 以 maf-tool 围栏块并入正文(小字一行 + 折叠详情)
     // 性能:该正文会落库并随历史每轮重发,故单条结果截断到 1000 字符(原 4000)
     else if (chunk.type === 'tool_call_result') {
-      const activity = useToolActivityStore.getState().bySession[sessionId];
-      if (activity?.toolCallId === chunk.tool_call_id) {
-        useToolActivityStore.getState().clear(sessionId);
-      }
+      useToolActivityStore.getState().finish(sessionId, chunk.tool_call_id, {
+        ok: chunk.ok,
+        elapsedMs: chunk.elapsed_ms ?? null,
+        content: chunk.content,
+      });
       const body = chunk.content.length > 1000
         ? `${chunk.content.slice(0, 1000)}\n…(已截断,完整结果见工具详情)`
         : chunk.content;

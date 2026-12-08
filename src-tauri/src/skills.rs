@@ -1,4 +1,4 @@
-//! Skills 渐进披露：常驻索引，按需加载正文；项目级覆盖全局。
+//! Skills 渐进披露：常驻索引，按需加载正文；项目级覆盖全局，全局覆盖内置。
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::provider::ChatMessage;
+
+mod builtin;
 
 const MAX_BYTES: usize = 32 * 1024;
 const INDEX_MARKER: &str = "【Skills 能力索引】";
@@ -21,7 +23,8 @@ pub(crate) struct SkillIndex {
 #[derive(Debug, Clone)]
 struct SkillEntry {
     index: SkillIndex,
-    path: PathBuf,
+    /// 内置 Skill 没有磁盘路径，正文直接取自 `builtin` 注册表。
+    path: Option<PathBuf>,
     body: String,
     truncated: bool,
 }
@@ -39,7 +42,7 @@ pub(crate) fn inject(messages: &mut Vec<ChatMessage>, session_id: Option<&str>) 
         return 0;
     }
     let mut block = String::from(
-        "【Skills 能力索引】以下仅列出能力索引，正文不常驻。任务匹配名称、描述或触发条件时，先调用 skill_load(name) 加载完整指令并遵循；项目级同名 Skill 优先于全局。会话系统提示与 AGENTS.md 的优先级高于 Skills。\n",
+        "【Skills 能力索引】以下仅列出能力索引，正文不常驻。任务匹配名称、描述或触发条件时，先调用 skill_load(name) 加载完整指令并遵循；项目级同名 Skill 优先于全局，全局优先于内置。会话系统提示与 AGENTS.md 的优先级高于 Skills。\n",
     );
     for entry in &entries {
         block.push_str(&format!(
@@ -88,12 +91,15 @@ pub(crate) fn exec_load(args: &serde_json::Value, session_id: Option<&str>) -> (
             false,
         );
     };
-    let content = match std::fs::read_to_string(&skill.path) {
-        Ok(content) => content,
-        Err(error) => return (format!("读取 Skill `{name}` 失败：{error}"), false),
+    let (body, truncated) = match skill.path.as_deref() {
+        Some(path) => match std::fs::read_to_string(path) {
+            Ok(content) => parse_document(&content, &skill.index.name, skill.index.source)
+                .map(|(_, body, truncated)| (body, truncated))
+                .unwrap_or((skill.body.clone(), skill.truncated)),
+            Err(error) => return (format!("读取 Skill `{name}` 失败：{error}"), false),
+        },
+        None => (skill.body, skill.truncated),
     };
-    let (_, body, truncated) = parse_document(&content, &skill.index.name, skill.index.source)
-        .unwrap_or((skill.index.clone(), skill.body, skill.truncated));
     serde_json::to_string(&serde_json::json!({
         "name": name,
         "description": skill.index.description,
@@ -108,6 +114,23 @@ pub(crate) fn exec_load(args: &serde_json::Value, session_id: Option<&str>) -> (
 
 fn discover(workspace: Option<&Path>, global: &Path) -> Vec<SkillEntry> {
     let mut by_name = BTreeMap::new();
+    // 内置项先入表，后续全局与项目级同名项按顺序覆盖。
+    for skill in builtin::SKILLS {
+        by_name.insert(
+            skill.name.to_string(),
+            SkillEntry {
+                index: SkillIndex {
+                    name: skill.name.to_string(),
+                    description: skill.description.to_string(),
+                    triggers: skill.triggers.iter().map(|t| t.to_string()).collect(),
+                    source: "builtin",
+                },
+                path: None,
+                body: skill.body.trim().to_string(),
+                truncated: false,
+            },
+        );
+    }
     scan(global, "global", &mut by_name);
     if let Some(root) = workspace {
         scan(
@@ -141,7 +164,7 @@ fn scan(root: &Path, source: &'static str, out: &mut BTreeMap<String, SkillEntry
                 index.name.clone(),
                 SkillEntry {
                     index,
-                    path: file,
+                    path: Some(file),
                     body,
                     truncated,
                 },
@@ -289,8 +312,12 @@ mod tests {
             "---\nname: slides\ndescription: 演示文稿\n---\n制作幻灯片",
         );
         let found = discover(Some(&project), &global);
-        assert_eq!(found.len(), 2);
-        let review = found.iter().find(|s| s.index.name == "review").unwrap();
+        let local: Vec<&SkillEntry> = found
+            .iter()
+            .filter(|s| s.index.source != "builtin")
+            .collect();
+        assert_eq!(local.len(), 2);
+        let review = local.iter().find(|s| s.index.name == "review").unwrap();
         assert_eq!(review.index.source, "project");
         assert_eq!(review.index.description, "项目审查");
         assert_eq!(review.index.triggers, ["提交前"]);
@@ -324,5 +351,46 @@ mod tests {
         );
         let (_, _, truncated) = parse_document(&huge, "huge", "project").unwrap();
         assert!(truncated);
+    }
+
+    /// S1-1/S2/S4:建模阶段、文学创作阶段与表达优化 Skill 默认可用,且全局同名可覆盖内置正文。
+    #[test]
+    fn builtin_skills_are_loadable() {
+        let empty = temp();
+        let found = discover(None, &empty);
+        // 遍历内置注册表，确保每个内置 Skill 都可加载、无磁盘路径、正文非空；新增 Skill 自动覆盖。
+        for skill in builtin::SKILLS {
+            let name = skill.name;
+            let entry = found
+                .iter()
+                .find(|s| s.index.name == name)
+                .unwrap_or_else(|| panic!("缺少内置 Skill:{name}"));
+            assert_eq!(entry.index.source, "builtin");
+            assert!(entry.path.is_none(), "{name} 不应有磁盘路径");
+            assert!(!entry.body.trim().is_empty(), "{name} 正文为空");
+        }
+        let (text, ok) = exec_load(&serde_json::json!({"name": "math-modeling-review"}), None);
+        assert!(ok);
+        assert!(text.contains("九步验收清单"));
+        let (text, ok) = exec_load(&serde_json::json!({"name": "expression-polish"}), None);
+        assert!(ok);
+        assert!(text.contains("不改写事实"));
+        let (text, ok) = exec_load(&serde_json::json!({"name": "literary-consistency"}), None);
+        assert!(ok);
+        assert!(text.contains("冲突表"));
+
+        write(
+            &empty,
+            "math-modeling-start",
+            "---\nname: math-modeling-start\ndescription: 覆盖版\n---\nOVERRIDE-BODY",
+        );
+        let overridden = discover(None, &empty);
+        let entry = overridden
+            .iter()
+            .find(|s| s.index.name == "math-modeling-start")
+            .unwrap();
+        assert_eq!(entry.index.source, "global");
+        assert_eq!(entry.body, "OVERRIDE-BODY");
+        std::fs::remove_dir_all(empty).ok();
     }
 }

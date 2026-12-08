@@ -21,7 +21,8 @@ use windows::Win32::UI::Accessibility::{
     UIA_TogglePatternId, UIA_ValuePatternId,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible,
+    EnumWindows, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindow,
+    IsWindowVisible,
 };
 use windows::core::{BOOL, BSTR, PWSTR};
 
@@ -93,6 +94,35 @@ unsafe extern "system" fn enum_window(hwnd: HWND, lparam: LPARAM) -> BOOL {
 /// 按 hwnd 取窗口信息(用于动作前复核进程白名单)。
 pub fn find_window(hwnd: i64) -> Option<WindowInfo> {
     list_windows().into_iter().find(|w| w.hwnd == hwnd)
+}
+
+/// 直接查询任意有效窗口(含本进程与不可见窗口)。
+///
+/// `list_windows` 会过滤本进程与无标题窗口;截图/等待需要针对明确 hwnd,
+/// 因此单独走这条查询,避免把「自己截不了自己」变成硬限制。
+pub fn window_info(hwnd: i64) -> Option<WindowInfo> {
+    let h = HWND(hwnd as *mut c_void);
+    if !unsafe { IsWindow(Some(h)) }.as_bool() {
+        return None;
+    }
+    let len = unsafe { GetWindowTextLengthW(h) };
+    let mut buf = vec![0u16; len.max(0) as usize + 1];
+    let n = if len > 0 {
+        unsafe { GetWindowTextW(h, &mut buf) }
+    } else {
+        0
+    };
+    let title = String::from_utf16_lossy(&buf[..n.max(0) as usize])
+        .trim()
+        .to_string();
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(h, Some(&mut pid)) };
+    Some(WindowInfo {
+        hwnd,
+        pid,
+        process: process_name(pid),
+        title,
+    })
 }
 
 /// 窗口内搜索元素并登记短句柄。
@@ -353,71 +383,11 @@ fn own_exe() -> &'static str {
     })
 }
 
-/// UIA 控件类型 id → 常用英文名(未收录的返回 `control_<id>`)。
-fn control_type_name(id: u32) -> String {
-    let name = match id {
-        50000 => "button",
-        50001 => "calendar",
-        50002 => "checkbox",
-        50003 => "combobox",
-        50004 => "edit",
-        50005 => "hyperlink",
-        50006 => "image",
-        50007 => "listitem",
-        50008 => "list",
-        50009 => "menu",
-        50010 => "menubar",
-        50011 => "menuitem",
-        50012 => "progressbar",
-        50013 => "radiobutton",
-        50014 => "scrollbar",
-        50015 => "slider",
-        50016 => "spinner",
-        50017 => "statusbar",
-        50018 => "tab",
-        50019 => "tabitem",
-        50020 => "text",
-        50021 => "toolbar",
-        50022 => "tooltip",
-        50023 => "tree",
-        50024 => "treeitem",
-        50025 => "custom",
-        50026 => "group",
-        50028 => "datagrid",
-        50029 => "dataitem",
-        50030 => "document",
-        50031 => "splitbutton",
-        50032 => "window",
-        50033 => "pane",
-        50034 => "header",
-        50035 => "headeritem",
-        50036 => "table",
-        50037 => "titlebar",
-        50038 => "separator",
-        _ => return format!("control_{id}"),
-    };
-    name.to_string()
-}
+#[path = "uia_names.rs"]
+mod uia_names;
+
+use uia_names::control_type_name;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn control_type_names_cover_common_controls() {
-        assert_eq!(control_type_name(50000), "button");
-        assert_eq!(control_type_name(50004), "edit");
-        assert_eq!(control_type_name(50033), "pane");
-        assert_eq!(control_type_name(59999), "control_59999");
-    }
-
-    #[test]
-    fn rect_close_tolerates_small_drift() {
-        assert!(rect_close([10, 10, 110, 40], [12, 9, 108, 43]));
-        assert!(!rect_close([10, 10, 110, 40], [0, 0, 110, 40]));
-        assert!(
-            rect_close([1, 2, 3, 4], [0, 0, 0, 0]),
-            "目标矩形缺失时不做校验"
-        );
-    }
-}
+#[path = "uia_tests.rs"]
+mod tests;

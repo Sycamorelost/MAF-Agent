@@ -9,7 +9,7 @@
 //! messages store,结束时统一落库。页面重挂只需继续读 store;
 //! 整页刷新则凭 localStorage 里的 run 元信息 + `chat_run_state` 重放。
 
-import type { AgentTemplate, ReasoningCapability, SourceItem, StreamChunk } from '../../lib/ipc';
+import type { AgentTemplate, ChatMode, ReasoningCapability, SourceItem, StreamChunk } from '../../lib/ipc';
 import * as ipc from '../../lib/ipc';
 import { useMessagesStore } from '../../stores/messages';
 import { useDeliverablesStore } from '../../stores/deliverables';
@@ -17,7 +17,6 @@ import { useChatRunsStore } from '../../stores/chatRuns';
 import { useToolActivityStore } from '../../stores/toolActivity';
 import { useSubagentsStore } from '../../stores/subagents';
 import { runningTask, useTasksStore } from '../../stores/tasks';
-import type { ThinkingSelection } from '../../stores/thinking';
 import { maybeAutoSummarize } from './memoryContext';
 import { collectSessionTools, resolveReasoningEffort } from './chatTools';
 import { createStreamChunks } from './chatStream';
@@ -30,7 +29,7 @@ export interface RunChatStreamParams {
   sources?: SourceItem[] | null;
   agent: AgentTemplate | null;
   thinkCap: ReasoningCapability | null;
-  thinkingSel: ThinkingSelection | undefined;
+  mode: ChatMode;
 }
 
 interface ActiveRun {
@@ -219,6 +218,7 @@ export function cancelChatRun(sessionId: string) {
   }
   const run = runs.get(runId);
   if (run) run.interrupted = true;
+  useToolActivityStore.getState().cancel(sessionId);
   void ipc.cancelStream(runId).catch(() => {
     /* 送达失败也由前端收流 */
   });
@@ -278,7 +278,8 @@ export async function runChatStream(params: RunChatStreamParams): Promise<void> 
       custom_base_url: null,
       custom_display_name: null,
       session_id: sessionId,
-      reasoning_effort: resolveReasoningEffort(params.thinkCap, params.thinkingSel),
+      reasoning_effort: resolveReasoningEffort(params.thinkCap, params.mode),
+      mode: params.mode,
       tools,
     });
   } catch (e) {

@@ -51,6 +51,7 @@ pub fn validate_package(bytes: &[u8]) -> Vec<Violation> {
     }
 
     check_well_formed(&parts, &mut out);
+    super::content_types::check(&parts, &mut out);
     check_relationships(&parts, &mut out);
     if let Some(xml) = parts.get("word/numbering.xml") {
         check_numbering(text(xml), &mut out);
@@ -62,7 +63,7 @@ pub fn validate_package(bytes: &[u8]) -> Vec<Violation> {
     out
 }
 
-fn text(bytes: &[u8]) -> &str {
+pub(super) fn text(bytes: &[u8]) -> &str {
     std::str::from_utf8(bytes).unwrap_or("")
 }
 
@@ -267,7 +268,7 @@ fn check_footnotes(parts: &HashMap<String, Vec<u8>>, xml: &str, out: &mut Vec<Vi
 }
 
 /// 提取全部开始/空元素标签(本地名 + 属性,属性键去命名空间前缀)。
-fn tags(xml: &str) -> Vec<Tag> {
+pub(super) fn tags(xml: &str) -> Vec<Tag> {
     let mut reader = Reader::from_str(xml);
     reader.config_mut().trim_text(true);
     let mut out = Vec::new();

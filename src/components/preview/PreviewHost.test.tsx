@@ -176,4 +176,29 @@ describe('PreviewHost 操作栏集成', () => {
     await act(async () => { btn('外部打开')!.click(); await Promise.resolve(); });
     expect(fsOpen).toHaveBeenCalledWith('C:\\vault\\a.md', null);
   });
+
+  it('缩略层只渲染图片本体:不出现顶栏与操作栏', async () => {
+    (fetchContent as Mock).mockResolvedValue({
+      kind: 'dataUrl',
+      dataUrl: 'data:image/png;base64,AAAA',
+    });
+    const imgTarget: PreviewTarget = {
+      source: 'deliverable',
+      deliverable_path: 'docs/a.png',
+      session_id: 's1',
+      display_name: 'a.png',
+      requested_mode: 'auto',
+    };
+    await act(async () => {
+      root.render(
+        <PreviewHost target={imgTarget} fileInfo={{ size: 10, mime: 'image/png' }} level="thumb" />,
+      );
+      await Promise.resolve();
+    });
+    await flush();
+
+    expect(container.querySelector('.pv-topbar')).toBeNull();
+    expect(btn('复制')).toBeNull();
+    expect(container.querySelector('.pv-image img')).not.toBeNull();
+  });
 });

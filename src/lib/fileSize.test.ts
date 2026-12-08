@@ -17,38 +17,12 @@ const MAX_BYTES = 24 * 1024;
 const LEGACY_MAX_BYTES = 40 * 1024;
 
 /** 存量基线:路径 → 当前行数(只降不升)。路径统一用 `/`。 */
-const LEGACY: Record<string, number> = {
-  'src/styles/settings/tokens.css': 583,
-  'src-tauri/src/notes_presets.rs': 560,
-  'src/styles/chat/enhancements.css': 557,
-  'src-tauri/src/db/schema/mod.rs': 527,
-  'src-tauri/src/fs/docgen/inline.rs': 522,
-  'src-tauri/src/commands/provider/keys.rs': 500,
-  'src-tauri/src/provider/model_cards/vendor.rs': 494,
-  'src/pages/settings/ProviderSettingsCard.tsx': 479,
-  'src-tauri/src/attachment.rs': 478,
-  'src/components/agent/AgentCard.tsx': 472,
-  'src-tauri/src/provider/rotation.rs': 471,
-  'src-tauri/src/provider/openai/tests.rs': 467,
-  'src-tauri/src/db/schema/tests.rs': 463,
-  'src-tauri/src/fs/text/tests.rs': 460,
-  'src-tauri/src/commands/notes.rs': 459,
-  'src-tauri/src/db/messages/crud.rs': 454,
-  'src-tauri/src/doc/search.rs': 449,
-  'src-tauri/src/websearch/engine/tests.rs': 446,
-  'src-tauri/src/websearch/page/fetch.rs': 445,
-  'src/styles/_tokens/components.css': 444,
-  'src/stores/messages.ts': 440,
-  'src-tauri/src/mcp/safety.rs': 435,
-  'src-tauri/src/gui/uia.rs': 423,
-  'src-tauri/src/db/sessions.rs': 412,
-  'src/pages/NotesPage.tsx': 404,
-  'src-tauri/src/commands/memory/crud.rs': 403,
-};
+const LEGACY: Record<string, number> = {};
 
 const SCAN: { dir: string; exts: string[] }[] = [
   { dir: join(ROOT, 'src'), exts: ['.ts', '.tsx', '.css'] },
   { dir: join(ROOT, 'src-tauri', 'src'), exts: ['.rs'] },
+  { dir: join(ROOT, 'evals'), exts: ['.mjs'] },
 ];
 
 function walk(dir: string, exts: string[], out: string[] = []): string[] {

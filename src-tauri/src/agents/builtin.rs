@@ -1,11 +1,12 @@
-//! 16 个内置 Agent 模板定义(已按「保留有效、合并重叠」收缩)。
+//! 14 个内置 Agent 模板定义(已按「保留有效、合并重叠」收缩)。
 
 use crate::agents_prompts::prompt_for;
 
 use super::template::{AgentTemplate, v2_defaults};
 
-/// 16 个内置模板:chat 3 + doc 2 + dev 3 + create 1 + ops 1 + meta 1 + study 2 + work 1 + academic 2。
-/// 已删除与报告/中文优化重叠的 weekly-report、lab-report-writer、academic-voice、style-anchor。
+/// 14 个内置模板:chat 1 + doc 1 + dev 3 + create 1 + ops 1 + meta 1 + study 2 + work 1 + academic 3。
+/// 已删除与报告/中文优化重叠的 weekly-report、lab-report-writer、academic-voice、style-anchor;
+/// S4 收敛:文档组 3→1(合并到文档工作台)、chinese-assistant 转为 expression-polish Skill。
 pub fn builtin_templates() -> Vec<AgentTemplate> {
     let t = |agent_id: &str,
              name: &str,
@@ -34,7 +35,7 @@ pub fn builtin_templates() -> Vec<AgentTemplate> {
         ..v2_defaults()
     };
     let list = vec![
-        // 一、Chat 类（3 个核心）
+        // 一、Chat 类（1 个核心；原中文优化收敛为 expression-polish Skill，纪要并入文档工作台）
         t(
             "product-assistant",
             "产品助手",
@@ -48,58 +49,23 @@ pub fn builtin_templates() -> Vec<AgentTemplate> {
             true,
             &["会话摘要", "关键事实与结论", "待办"],
         ),
-        t(
-            "chinese-assistant",
-            "中文优化助手",
-            "languages",
-            "chat",
-            "中文表达优化、术语统一、文风调整",
-            "qwen-max",
-            "full",
-            prompt_for("chinese-assistant"),
-            &["优化这段中文", "把这段话改得更正式", "统一术语"],
-            true,
-            &[],
-        ),
-        t(
-            "meeting-minutes",
-            "会议纪要生成器",
-            "clipboard-list",
-            "chat",
-            "会议录音转写 → 结构化纪要 → 自动提炼到 memory.md",
-            "claude-sonnet-4-5",
-            "summary",
-            prompt_for("meeting-minutes"),
-            &["输入转写文本…", "生成纪要", "提取行动项"],
-            true,
-            &["待办", "关键事实与结论"],
-        ),
-        // 二、Doc 类（3 个核心 + 2 个去 AI 味）
-        t(
-            "doc-analyst",
-            "文档分析师",
-            "file-text",
-            "doc",
-            "上传文档 → 自动解析 → 提炼要点 → 写入 memory.md",
-            "claude-sonnet-4-5",
-            "full",
-            prompt_for("doc-analyst"),
-            &["上传文档开始分析", "这份 PDF 的核心论点"],
-            true,
-            &["文档摘要"],
-        ),
+        // 二、Doc 类（1 个：文档工作台，覆盖报告撰写/文档提炼/会议纪要三种场景）
         t(
             "report-writer",
-            "报告撰写助手",
+            "文档工作台",
             "note",
             "doc",
-            "素材 → 结构化报告(背景/方法/结论/建议)",
+            "报告撰写 / 文档提炼 / 会议纪要,统一交付可直接使用的文档产物",
             "gpt-5.2",
             "full",
             prompt_for("report-writer"),
-            &["根据这些素材写周报", "整理成调研报告"],
+            &[
+                "根据这些素材写周报",
+                "提炼这份 PDF 的要点",
+                "把转写整理成会议纪要",
+            ],
             true,
-            &["文档摘要", "关键事实与结论"],
+            &["文档摘要", "关键事实与结论", "待办"],
         ),
         // 三、Dev 类（3 个核心）
         t(
@@ -229,7 +195,7 @@ pub fn builtin_templates() -> Vec<AgentTemplate> {
             false,
             &[],
         ),
-        // 九、学术类（2 个核心）
+        // 九、学术类（3 个核心）
         t(
             "exp-designer",
             "实验设计",
@@ -253,6 +219,19 @@ pub fn builtin_templates() -> Vec<AgentTemplate> {
             "summary",
             prompt_for("data-analyst"),
             &["这组数据用什么检验", "帮我写清洗脚本", "结果应该怎么解读"],
+            true,
+            &["实验记录", "关键事实与结论"],
+        ),
+        t(
+            "math-modeler",
+            "数学建模",
+            "research",
+            "academic",
+            "赛题拆解 → 选型建模 → 数值校验 → 九段论文",
+            "",
+            "full",
+            prompt_for("math-modeler"),
+            &["分析这道建模赛题", "帮我选模型并求解", "结果怎么校验"],
             true,
             &["实验记录", "关键事实与结论"],
         ),

@@ -6,6 +6,9 @@ export type WorkbenchMode = 'inherit' | 'chat' | 'work';
 /** 会话级权限档覆盖(D11):inherit = 跟随全局审批策略;ask / workspace / full = 强制。 */
 export type PermissionMode = 'inherit' | 'ask' | 'workspace' | 'full';
 
+/** 运行模式(V50):chat 不接触本机;task 放开全量能力。空串 = 按工作区推断。 */
+export type ChatMode = 'chat' | 'task';
+
 export interface SessionRow {
   id: string;
   title: string;
@@ -33,6 +36,8 @@ export interface SessionRow {
   project_id: string | null;
   /** 是否已归档(V41):归档后从会话列表隐藏,数据与属性全部保留,可随时恢复 */
   archived: boolean;
+  /** 运行模式(V50);空串 = 未显式选择,前端按是否绑定工作区推断 */
+  mode: ChatMode | '';
 }
 
 /** Agent 模板(迭代 B2,与后端 AgentTemplate 对齐)。 */

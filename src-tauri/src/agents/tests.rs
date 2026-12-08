@@ -1,13 +1,13 @@
 use super::*;
 
 #[test]
-fn builtin_has_16_unique_agents() {
+fn builtin_has_14_unique_agents() {
     let list = builtin_templates();
-    assert_eq!(list.len(), 16);
+    assert_eq!(list.len(), 14);
     let mut ids: Vec<&str> = list.iter().map(|t| t.agent_id.as_str()).collect();
     ids.sort();
     ids.dedup();
-    assert_eq!(ids.len(), 16, "agent_id 必须唯一");
+    assert_eq!(ids.len(), 14, "agent_id 必须唯一");
     for t in &list {
         assert!(
             CATEGORIES.contains(&t.category.as_str()),
@@ -23,18 +23,18 @@ fn builtin_has_16_unique_agents() {
         );
         assert!(!t.input_hints.is_empty(), "{} 缺 input_hints", t.agent_id);
     }
-    // 删除 translator / 去AI味 / 重叠报告类模板后:
-    // chat=3,doc=2,dev=3,create=1,ops=1,meta=1,study=2,work=1,academic=2 = 16
+    // S4 收敛后:文档组 3→1、chinese-assistant→Skill,共 14 个内置角色
+    // chat=1,doc=1,dev=3,create=1,ops=1,meta=1,study=2,work=1,academic=3 = 14
     let expect = [
-        ("chat", 3),
-        ("doc", 2),
+        ("chat", 1),
+        ("doc", 1),
         ("dev", 3),
         ("create", 1),
         ("ops", 1),
         ("meta", 1),
         ("study", 2),
         ("work", 1),
-        ("academic", 2),
+        ("academic", 3),
     ];
     for (c, want) in expect {
         let n = list.iter().filter(|t| t.category == c).count();
@@ -182,5 +182,59 @@ fn orchestrator_prompt_defines_all_selection_rules() {
             prompt.contains(pattern),
             "编排提示词缺少选择规则：{pattern}"
         );
+    }
+}
+
+/// S1-1:数学建模提示词必须含九段强制小节,并绑定受控执行与阶段 Skill。
+#[test]
+fn math_modeler_prompt_has_nine_sections() {
+    let prompt = crate::agents_prompts::prompt_for("math-modeler");
+    for section in [
+        "## 一、问题重述",
+        "## 二、模型假设（逐条可检验）",
+        "## 三、符号说明（含单位）",
+        "## 四、模型建立",
+        "## 五、模型求解",
+        "## 六、结果与数值校验",
+        "## 七、敏感性分析",
+        "## 八、模型评价与推广",
+        "## 九、参考文献",
+    ] {
+        assert!(
+            prompt.contains(section),
+            "数学建模提示词缺少必备小节:{section}"
+        );
+    }
+    for rule in [
+        "math_run",
+        "math-modeling-start",
+        "math-modeling-review",
+        "decision",
+    ] {
+        assert!(prompt.contains(rule), "数学建模提示词缺少约束:{rule}");
+    }
+}
+
+/// S4 准入:收敛后被移除的角色不得再出现在内置表;文档工作台必须覆盖三场景。
+#[test]
+fn s4_removed_roles_absent_and_doc_workbench_covers_scenes() {
+    let list = builtin_templates();
+    let ids: Vec<&str> = list.iter().map(|t| t.agent_id.as_str()).collect();
+    for removed in ["chinese-assistant", "doc-analyst", "meeting-minutes"] {
+        assert!(!ids.contains(&removed), "{removed} 应已收敛,不应仍在内置表");
+        assert!(
+            crate::agents_prompts::prompt_for(removed).is_empty(),
+            "{removed} 的提示词分支应已删除"
+        );
+    }
+    let prompt = crate::agents_prompts::prompt_for("report-writer");
+    for scene in [
+        "报告撰写",
+        "文档提炼",
+        "会议纪要",
+        "## 输出结构",
+        "## 不适用",
+    ] {
+        assert!(prompt.contains(scene), "文档工作台提示词缺少:{scene}");
     }
 }

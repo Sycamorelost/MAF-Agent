@@ -153,9 +153,22 @@ pub(crate) fn is_business_error(text: &str) -> bool {
         return false;
     }
     const HINTS: &[&str] = &[
-        "error:", "rate limit", "too many requests", "quota exceeded", "insufficient credit",
-        "invalid api key", "api key not", "unauthorized", "not configured", "未配置", "余额不足",
-        "配额", "限流", "调用失败", "请求失败", "搜索失败",
+        "error:",
+        "rate limit",
+        "too many requests",
+        "quota exceeded",
+        "insufficient credit",
+        "invalid api key",
+        "api key not",
+        "unauthorized",
+        "not configured",
+        "未配置",
+        "余额不足",
+        "配额",
+        "限流",
+        "调用失败",
+        "请求失败",
+        "搜索失败",
     ];
     HINTS.iter().any(|h| lower.contains(h))
 }

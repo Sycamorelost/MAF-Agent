@@ -11,6 +11,7 @@
 mod book;
 mod business;
 mod manual;
+mod modeling;
 pub mod numbering;
 mod official;
 pub mod package;
@@ -19,6 +20,8 @@ mod thesis;
 
 use super::profile::Profile;
 use super::style::{DocStyle, HeadingNumbering};
+
+pub use modeling::validate_summary;
 
 /// 一套文体模板。
 pub struct Template {
@@ -81,6 +84,7 @@ pub fn spec_of(id: &str) -> TemplateSpec {
     match lookup(id).map(|t| t.id).unwrap_or("general") {
         "thesis" => thesis::SPEC,
         "book" => book::SPEC,
+        "modeling" => modeling::SPEC,
         _ => TemplateSpec::DEFAULT,
     }
 }
@@ -135,6 +139,7 @@ const TEMPLATES: &[Template] = &[
     },
     thesis::TEMPLATE,
     book::TEMPLATE,
+    modeling::TEMPLATE,
     Template {
         id: "lab",
         name: "实验报告",
@@ -237,6 +242,38 @@ const TEMPLATES: &[Template] = &[
         hints: "新闻体:导语含 5W1H,正文倒金字塔,引语注明身份,结尾给媒体联系。",
     },
     Template {
+        id: "novel",
+        name: "小说",
+        profile: Profile::General,
+        numbering: HeadingNumbering::None,
+        keys: &["小说", "连载", "长篇", "短篇小说", "网文", "故事"],
+        skeleton: &["卷/章编号", "章节标题", "正文", "章节作者注"],
+        hints: "小说体:按「第 N 章 ×××」分章,每章 2000-5000 字,首章给世界观钩子,伏笔与回收前后呼应。",
+    },
+    Template {
+        id: "drama",
+        name: "剧本",
+        profile: Profile::General,
+        numbering: HeadingNumbering::None,
+        keys: &["剧本", "场景", "对白", "幕", "场"],
+        skeleton: &[
+            "场景标题(时间/地点/人物)",
+            "动作描述",
+            "对白(角色名:台词)",
+            "舞台提示",
+        ],
+        hints: "剧本体:场景标「场景 N 日 地点」,对白独占一行,角色名顶格;动作与舞台提示用括号或独立段。",
+    },
+    Template {
+        id: "essay",
+        name: "散文",
+        profile: Profile::General,
+        numbering: HeadingNumbering::None,
+        keys: &["散文", "随笔", "杂文", "有感", "小记"],
+        skeleton: &["篇名", "起(引入)", "承(展开)", "转(变化)", "合(收束)"],
+        hints: "散文体:结构为起承转合,不拘一格;语言重意境与节奏,避免公文式小标题。",
+    },
+    Template {
         id: "general",
         name: "通用文档",
         profile: Profile::General,
@@ -261,6 +298,7 @@ pub fn lookup(id: &str) -> Option<&'static Template> {
         "nature" | "nature_article" | "自然论文" => "nature-article",
         "学位论文" | "毕业论文" | "thesis" => "thesis",
         "书稿" | "图书" | "book" => "book",
+        "数学建模" | "建模" | "建模论文" | "modeling" => "modeling",
         "实验" | "实验报告" | "experiment" => "lab",
         "实践" | "调研" | "调研报告" | "practice" | "report" => "practice",
         "总结" | "工作总结" | "work_summary" => "summary",
@@ -269,6 +307,9 @@ pub fn lookup(id: &str) -> Option<&'static Template> {
         "白皮书" | "whitepaper" => "whitepaper",
         "手册" | "产品手册" | "manual" => "manual",
         "新闻" | "新闻稿" | "news" => "news",
+        "小说" | "novel" | "fiction" => "novel",
+        "剧本" | "戏剧" | "drama" | "script" => "drama",
+        "散文" | "随笔" | "essay" => "essay",
         "通用" | "doc" => "general",
         _ => key.as_str(),
     };

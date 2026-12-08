@@ -11,7 +11,10 @@ interface ChatBannersProps {
   onCloseCompress: () => void;
 }
 
-/** 会话页顶部横幅:模型切换提示 + 压缩提示。 */
+/**
+ * 会话页顶部提示:切换、压缩、错误共用同一 notice 外观(一行 + 可关闭)。
+ * 同一时刻最多一条,避免顶部堆叠条带;切换提示优先。
+ */
 export function ChatBanners({
   switchBanner,
   compressNotice,
@@ -19,40 +22,31 @@ export function ChatBanners({
   onCloseSwitch,
   onCloseCompress,
 }: ChatBannersProps) {
-  return (
-    <>
-      {switchBanner && (
-        <div className="switch-banner">
-          <span className="switch-banner-text">
-            已从 {switchBanner.from} 切换到 {switchBanner.to} · 记忆已注入约{' '}
-            {switchBanner.tokens} tokens
-          </span>
-          <button type="button" className="switch-banner-btn" onClick={onShowInjected}>
-            查看注入内容
-          </button>
-          <button
-            type="button"
-            className="switch-banner-close"
-            title="关闭"
-            onClick={onCloseSwitch}
-          >
-            <IconX size={14} />
-          </button>
-        </div>
-      )}
-      {compressNotice && (
-        <div className="switch-banner compress">
-          <span className="switch-banner-text">{compressNotice}</span>
-          <button
-            type="button"
-            className="switch-banner-close"
-            title="关闭"
-            onClick={onCloseCompress}
-          >
-            <IconX size={14} />
-          </button>
-        </div>
-      )}
-    </>
-  );
+  if (switchBanner) {
+    return (
+      <div className="chat-notice">
+        <span className="chat-notice-text">
+          已从 {switchBanner.from} 切换到 {switchBanner.to} · 记忆已注入约{' '}
+          {switchBanner.tokens} tokens
+        </span>
+        <button type="button" className="chat-notice-btn" onClick={onShowInjected}>
+          查看注入内容
+        </button>
+        <button type="button" className="chat-notice-close" title="关闭" onClick={onCloseSwitch}>
+          <IconX size={14} />
+        </button>
+      </div>
+    );
+  }
+  if (compressNotice) {
+    return (
+      <div className="chat-notice is-warn">
+        <span className="chat-notice-text">{compressNotice}</span>
+        <button type="button" className="chat-notice-close" title="关闭" onClick={onCloseCompress}>
+          <IconX size={14} />
+        </button>
+      </div>
+    );
+  }
+  return null;
 }

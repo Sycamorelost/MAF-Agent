@@ -1,7 +1,7 @@
 //! GUI 自动化策略 —— 持久化在 `data/gui-policy.json`。
 //!
-//! 总开关已并入审批策略「完全信任」(见 gui::tools::run);本文件只保留
-//! 内容层约束:进程白名单(默认只放行记事本)、句柄 TTL、返回上限、字数上限。
+//! 权限边界见 `gui::tools`:只读工具免审批,动作类需要「完全信任」;
+//! 本文件只保留内容层约束:进程白名单(默认只放行记事本)、句柄 TTL、返回上限、字数上限。
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};

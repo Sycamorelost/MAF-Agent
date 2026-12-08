@@ -1,0 +1,387 @@
+/* 状态坞:底部固定区同一时刻最多一张主卡,内部纵向排列、互不描边重叠 */
+.chat-dock {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* 会话底部需求决策卡:整张卡片包裹头部与题面,并与 Composer 输入卡同宽同款——
+   同一列、同一 --pad-x 侧留白、同一 --chat-max-w 上限、同一描边/圆角/阴影/底色。 */
+.chat-decision {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  /* 整卡硬约束在半窗高度内:超出部分只让题组内部滚动,
+     头部与操作按钮永远留在视野里,不会把输入框挤出窗口 */
+  max-height: 50vh;
+  min-height: 0;
+  overflow: hidden;
+  /* 宽度跟随输入卡:窄窗时两侧各让出 --pad-x,宽屏时同为 --chat-max-w */
+  width: calc(100% - var(--pad-x) * 2);
+  max-width: var(--chat-max-w);
+  margin: 0 auto var(--space-2);
+  box-sizing: border-box;
+  border: 1px solid var(--composer-border);
+  border-radius: var(--radius-m);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-composer);
+  color: var(--text-1);
+  font-size: var(--font-caption);
+}
+
+/* 展开主体:留在同一张卡片内,只补内边距,不再另起描边 */
+.dec-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-2) var(--space-3);
+}
+/* 与任务清单条的「任务」标题同级:小字重标题 */
+.dec-kicker {
+  flex: none;
+  font-size: var(--font-caption);
+  font-weight: 600;
+  color: var(--text-1);
+  white-space: nowrap;
+}
+.dec-queue {
+  flex: 0 0 auto;
+  margin: 0 0 var(--space-2);
+  color: var(--warn);
+  font-size: var(--font-micro);
+}
+
+.dec-questions {
+  /* 唯一可压缩的区块:整卡到顶时由它让出高度并内部滚动 */
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* 还能继续下滑时才加渐隐:提示「下面还有题」,到底后恢复清晰 */
+.dec-questions.is-scroll {
+  mask-image: linear-gradient(
+    180deg,
+    #000 0,
+    #000 calc(100% - calc(24px * var(--ui-scale))),
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    #000 0,
+    #000 calc(100% - calc(24px * var(--ui-scale))),
+    transparent 100%
+  );
+}
+
+/* 一题一张卡:与清单抽屉同材质(描边 + radius-m + bg-surface),
+   题干、选项与「其他方案」输入都收在同一层边界内 */
+.dec-q {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--bg-surface);
+  min-width: 0;
+  min-inline-size: 0;
+}
+/* 题头行高与任务清单行一致(1.75),字重与「任务」标题一致 */
+.dec-q-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  padding: 0;
+  font-weight: 600;
+  line-height: 1.75;
+  color: var(--text-1);
+}
+/* 题干独占剩余宽度并换行,不再溢出模块边界 */
+.dec-q-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* 与任务状态同款小胶囊,不再是描边标签 */
+.dec-required {
+  flex: 0 0 auto;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: var(--bg-hover);
+  color: var(--text-3);
+  font-size: var(--font-micro);
+  font-weight: 400;
+}
+.dec-q-context {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--font-caption);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* 选项列表:与任务清单一样不画容器边框,靠行底色区分状态 */
+.dec-options {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-1);
+  min-width: 0;
+}
+/* 单个选项 = 一条任务清单行:同字号、同行高、同圆角、同悬停反馈 */
+.dec-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  font-size: var(--font-caption);
+  color: var(--text-2);
+  line-height: 1.75;
+  cursor: pointer;
+  transition: background var(--motion-base) var(--ease-out);
+}
+.dec-option:hover { background: var(--bg-hover); }
+/* 选中行:与「进行中」任务行同款浅底高亮 */
+.dec-option.on { background: var(--bg-hover); }
+.dec-option.on .dec-option-title {
+  font-weight: 600;
+  color: var(--text-1);
+}
+.dec-option input {
+  grid-row: 1;
+  align-self: start;
+  width: calc(13px * var(--ui-scale));
+  height: calc(13px * var(--ui-scale));
+  /* 与 1.75 行高的首行文字垂直居中 */
+  margin: calc(4px * var(--ui-scale)) 0 0;
+  accent-color: var(--text-2);
+  cursor: pointer;
+}
+.dec-option input:disabled { cursor: not-allowed; }
+.dec-option-title {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  min-width: 0;
+  color: var(--text-1);
+}
+/* 标题按内容换行,不横向溢出 */
+.dec-option-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* 说明与任务清单的次级文字同色同号 */
+.dec-option-desc {
+  grid-column: 2;
+  margin-top: 0;
+  min-width: 0;
+  color: var(--text-3);
+  font-size: var(--font-micro);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+/* 推荐胶囊 = 任务「进行中」胶囊:品牌浅底 + 品牌字 */
+.dec-recommend {
+  flex: 0 0 auto;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: var(--font-micro);
+  font-weight: 400;
+}
+
+/* 「其他方案」输入框:与选项标题同列,选中该选项后才展开 */
+.dec-option-custom-input {
+  grid-column: 2;
+  margin-top: var(--space-1);
+}
+
+.dec-custom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+.dec-custom-label {
+  color: var(--text-3);
+  font-size: var(--font-micro);
+}
+.dec-custom-input {
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg-main);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--font-caption);
+  line-height: 1.5;
+  resize: vertical;
+}
+.dec-custom-input:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+/* 选项行在 overflow:hidden 的列表里,焦点环向内收才不会被裁掉;
+   仅键盘聚焦时显示,鼠标点选不再出现整行描边 */
+.dec-option:has(input:focus-visible) {
+  outline: 2px solid var(--text-1);
+  outline-offset: -2px;
+}
+
+.dec-error {
+  flex: 0 0 auto;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--err);
+  border-radius: var(--radius-s);
+  color: var(--err);
+  background: var(--bg-main);
+  font-size: var(--font-micro);
+  max-height: calc(96px * var(--ui-scale));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.dec-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+  /* 与清单抽屉头部的分隔线呼应,按钮区不另立卡片 */
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+/* 操作按钮与任务清单条同高,避免小字卡片配一排大按钮 */
+.dec-actions .btn,
+.dec-actions .btn-ghost {
+  min-height: var(--ctl-h);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-s);
+  font-size: var(--font-caption);
+}
+/* 主操作固定在右下角:窄到需要换行时,「提交决策」也单独占末行右侧 */
+.dec-actions > .btn { margin-left: auto; }
+.dec-spacer { flex: 1 1 auto; }
+.dec-cancel {
+  min-height: calc(22px * var(--ui-scale));
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--font-micro);
+  cursor: pointer;
+}
+.dec-cancel:hover {
+  color: var(--err);
+  background: var(--bg-hover);
+}
+
+/* 自动决策提示:Composer 下方一行,与输入卡同轴,不占固定区高度。 */
+.dec-inline-note {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: calc(100% - var(--space-3) * 2);
+  max-width: var(--chat-max-w);
+  margin: calc(var(--space-1) * -1) auto var(--space-2);
+  padding: 0 var(--space-1);
+  color: var(--text-3);
+  font-size: var(--font-caption);
+}
+.dec-inline-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dec-inline-btn {
+  flex: none;
+  min-height: calc(22px * var(--ui-scale));
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--font-caption);
+  cursor: pointer;
+}
+.dec-inline-btn:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+/* 已解决摘要:消息流末尾的轻量行,不描边、不占底部固定区。 */
+.dec-summary-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) 0 var(--space-2) var(--space-3);
+  border-left: 2px solid var(--border-strong);
+  color: var(--text-2);
+  font-size: var(--font-caption);
+}
+.dec-summary-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.dec-summary-topic {
+  color: var(--text-1);
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dec-summary-close {
+  margin-left: auto;
+  flex: none;
+  width: calc(20px * var(--ui-scale));
+  height: calc(20px * var(--ui-scale));
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.dec-summary-close:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+.dec-summary-text {
+  margin: 0;
+  color: var(--text-2);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dec-option {
+    transition: none;
+  }
+}

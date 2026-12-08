@@ -2,13 +2,7 @@
 //! 字体大小只缩放字号 token(-font-*),不改布局间距;主题切换通过 data-theme 覆盖 CSS 变量。
 
 import { useEffect, useState } from 'react';
-import {
-  applyUiScale,
-  loadUiScale,
-  UI_SCALE_DEFAULT,
-  UI_SCALE_MAX,
-  UI_SCALE_MIN,
-} from '../../lib/uiScale';
+import { applyUiScale, loadUiScale, UI_SCALE_DEFAULT, UI_SCALE_MAX, UI_SCALE_MIN } from '../../lib/uiScale';
 import {
   applyContentWidth,
   loadContentWidth,
@@ -20,6 +14,7 @@ import {
 import { useThemeStore, THEMES, type ThemeKey } from '../../stores/theme';
 import { IconCheck } from '../../components/icons';
 import * as ipc from '../../lib/ipc';
+import IslandPinsCard from './IslandPinsCard';
 
 /** 预设档位(百分比)。 */
 const PRESETS: { pct: number; label: string }[] = [
@@ -48,7 +43,8 @@ export function AppearanceView() {
   const [promptSaved, setPromptSaved] = useState(false);
 
   useEffect(() => {
-    ipc.getSettings()
+    ipc
+      .getSettings()
       .then((s) => setHomePrompt(s.home_prompt ?? ''))
       .catch(() => {});
   }, []);
@@ -80,6 +76,26 @@ export function AppearanceView() {
     await ipc.saveSettings({ ...settings, home_prompt: null });
     setPromptSaved(true);
     setTimeout(() => setPromptSaved(false), 2000);
+  };
+
+  // ---------- 需求决策默认模式(全局) ----------
+  const [decisionMode, setDecisionMode] = useState<'smart' | 'auto'>('smart');
+  const [decisionMsg, setDecisionMsg] = useState('');
+  useEffect(() => {
+    ipc
+      .decisionGetPolicy()
+      .then((p) => setDecisionMode(p.global === 'auto' ? 'auto' : 'smart'))
+      .catch(() => {});
+  }, []);
+  const onPickDecisionMode = async (mode: 'smart' | 'auto') => {
+    setDecisionMsg('');
+    try {
+      await ipc.decisionSetPolicy(mode);
+      setDecisionMode(mode);
+      setDecisionMsg('已保存,对下一次生成生效');
+    } catch (e) {
+      setDecisionMsg(`保存失败:${e instanceof Error ? e.message : String(e)}`);
+    }
   };
 
   return (
@@ -268,9 +284,7 @@ export function AppearanceView() {
       </div>
 
       <h2 style={{ marginTop: 'var(--space-6)' }}>首页</h2>
-      <p className="set-desc">
-        自定义首页中央的品牌提示语,保存后首页立即生效,无需重启。
-      </p>
+      <p className="set-desc">自定义首页中央的品牌提示语,保存后首页立即生效,无需重启。</p>
 
       <div className="set-card">
         <div className="set-card-h">首页提示语</div>
@@ -290,10 +304,52 @@ export function AppearanceView() {
             <button className="btn btn-xs" onClick={onResetHomePrompt} disabled={!homePrompt}>
               恢复默认
             </button>
-            {promptSaved && <span className="set-hint" style={{ color: 'var(--brand)' }}>已保存</span>}
+            {promptSaved && (
+              <span className="set-hint" style={{ color: 'var(--brand)' }}>
+                已保存
+              </span>
+            )}
           </div>
           <div className="set-hint" style={{ marginTop: 'var(--space-2)' }}>
             仅影响首页文案,不改变系统提示词,也不影响关于页。
+          </div>
+        </div>
+      </div>
+
+      <h2 style={{ marginTop: 'var(--space-6)' }}>状态岛</h2>
+      <p className="set-desc">
+        桌面状态岛的快捷磁贴:这里维护会话 / 网址 / 路径;文件也可直接拖到状态岛的「快捷」浮层。
+        状态岛可从系统托盘关闭或开启。
+      </p>
+      <IslandPinsCard />
+
+      <h2 style={{ marginTop: 'var(--space-6)' }}>需求决策</h2>
+      <p className="set-desc">
+        任务开始前或执行中遇到会明显改变交付方向的选择时,可在会话底部合并展示 1—3 个问题。
+        这里设置全局默认;决策卡里的「由模型决定」只跳过当前这一次询问。
+      </p>
+
+      <div className="set-card">
+        <div className="set-card-h">默认询问方式</div>
+        <div className="set-card-b">
+          <div className="set-actions" style={{ flexWrap: 'wrap' }}>
+            <button
+              className={`btn btn-xs${decisionMode === 'smart' ? ' btn-primary' : ''}`}
+              onClick={() => void onPickDecisionMode('smart')}
+            >
+              智能询问
+            </button>
+            <button
+              className={`btn btn-xs${decisionMode === 'auto' ? ' btn-primary' : ''}`}
+              onClick={() => void onPickDecisionMode('auto')}
+            >
+              自动决策
+            </button>
+            {decisionMsg && <span className="set-hint">{decisionMsg}</span>}
+          </div>
+          <div className="set-hint" style={{ marginTop: 'var(--space-2)' }}>
+            自动决策下模型自行选择方案并说明假设,不再弹出决策卡;
+            需求决策不构成工具授权,写文件、执行命令等仍按原有审批策略处理。
           </div>
         </div>
       </div>

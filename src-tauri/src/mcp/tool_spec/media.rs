@@ -136,8 +136,8 @@ pub fn write_media_tool_defs() -> Vec<ToolDef> {
                                 },
                                 "cards": {
                                     "type": "array",
-                                    "maxItems": 4,
-                                    "description": "卡片内容(layout=cards,如读书卡片/概念卡),最多 4 张",
+                                    "maxItems": 8,
+                                    "description": "卡片内容(layout=cards,如读书卡片/概念卡),最多 8 张;每页 4 张,超出自动续页",
                                     "items": {
                                         "type": "object",
                                         "properties": {

@@ -23,7 +23,9 @@ fn groups_cover_every_optional_tool_once() {
 
 #[test]
 fn core_set_stays_small() {
-    assert!(CORE.len() <= 12, "核心集过大:{}", CORE.len());
+    // M5 起 request_user_decision 常驻核心集(任何一轮都可能需要用户决策),
+    // 上限由 12 调整为 13;其余新增工具仍必须走按需分组。
+    assert!(CORE.len() <= 13, "核心集过大:{}", CORE.len());
     for name in CORE {
         assert!(
             all_builtin_defs().iter().any(|d| d.function.name == *name),
@@ -85,4 +87,13 @@ fn heuristics_pick_expected_groups() {
     let web = heuristic_names("打开这个网页 https://example.com");
     assert!(web.contains("web_fetch"));
     assert!(heuristic_names("你好").is_empty());
+}
+
+/// `ui` 这种两字母关键词必须按词边界命中,否则 build / require 会误触发 UI 分组。
+#[test]
+fn short_ascii_keywords_require_word_boundary() {
+    assert!(heuristic_names("优化一下 ui").contains("design_check"));
+    assert!(heuristic_names("UI 太丑了").contains("design_check"));
+    assert!(!heuristic_names("please build the project").contains("design_check"));
+    assert!(!heuristic_names("require a quick guide").contains("design_check"));
 }

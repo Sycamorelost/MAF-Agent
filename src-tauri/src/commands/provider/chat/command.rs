@@ -30,6 +30,7 @@ pub async fn chat_start_run(
     runs: tauri::State<'_, ChatRunRegistry>,
     mcp_runtime: tauri::State<'_, crate::mcp::McpRuntime>,
     approval_store: tauri::State<'_, crate::mcp::ApprovalStore>,
+    decision_store: tauri::State<'_, crate::decision::DecisionStore>,
     app: tauri::AppHandle,
     mut input: ChatStreamInput,
 ) -> Result<String, String> {
@@ -40,6 +41,11 @@ pub async fn chat_start_run(
     {
         input.provider_id = pid;
         input.model = model;
+    }
+    // V50:模式即能力边界 —— 请求显式值写入会话,保证本轮工具调度读到的模式与请求一致
+    // (前端切换模式时已先落库;这里是漏写/旧客户端请求的兜底)。
+    if let Some(sid) = input.session_id.as_deref() {
+        crate::db::sessions::apply_mode(sid, input.mode.as_deref());
     }
     // 1. 组装 Provider 规格(base_url / display_name 优先显式入参,回退模板)
     let spec = resolve_spec(
@@ -118,6 +124,28 @@ pub async fn chat_start_run(
             }
         }
     }
+    // 统一记忆兜底:前端正常会先调用 memory_compose 并写入 system;其他入口或前端失败时,
+    // 后端在这里补一次,保证记忆不丢。追加在 system 尾部,维持稳定前缀。
+    if let Some(sid) = input.session_id.as_deref() {
+        let composed = match crate::db::conn().lock() {
+            Ok(conn) => {
+                let strategy: String = conn
+                    .query_row(
+                        "SELECT COALESCE(memory_injection_strategy,'hybrid') FROM sessions WHERE id=?1",
+                        rusqlite::params![sid],
+                        |r| r.get(0),
+                    )
+                    .unwrap_or_else(|_| "hybrid".into());
+                crate::memory::compose::compose(&conn, sid, &strategy).ok()
+            }
+            Err(_) => None,
+        };
+        if let Some(result) = composed
+            && crate::memory::compose::ensure_injected(&mut messages, &result.text)
+        {
+            log::debug!("[memory] 后端兜底注入 {sid}: {} tokens", result.tokens);
+        }
+    }
     // P0:跨轮上下文治理(后端接管历史窗):
     //   1) 应用已落库的「前情摘要」,丢弃水位线之前的历史(不再每轮重复计费/重复摘要);
     //   2) 会话显式设置了 max_context_messages>0 时按最近 N 条裁剪;0 = 全部,仅按预算裁。
@@ -192,6 +220,7 @@ pub async fn chat_start_run(
         app,
         mcp_runtime.inner().clone(),
         approval_store.inner().clone(),
+        decision_store.inner().clone(),
     );
     Ok(input.run_id)
 }

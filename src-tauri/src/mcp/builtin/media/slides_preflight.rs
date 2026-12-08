@@ -3,10 +3,12 @@
 //! 中文 1.0em、英文 0.55em、数字 0.5em。要点页与双栏/右图页可分页;
 //! 表格、结构图等不可拆组合页若溢出则明确诊断,不静默丢内容。
 
-use super::slides::{Layout, Slide, SlideChart, SlideTable};
+use super::slides::{CARDS_PER_PAGE, Layout, Slide, SlideChart, SlideTable};
 use super::slides_theme::{
-    BODY_MIN_PT, BODY_SIZE_STEPS, CONTENT_BOTTOM_IN, CONTENT_TOP_IN, LINE_SPACING, PT_PER_IN,
-    TABLE_Y_EMU, TEXT_W_IN, TITLE_PT, TWO_COL_W_IN, aa_ok, check_theme, colors, contrast_ratio,
+    BODY_MIN_PT, BODY_SIZE_STEPS, CARD_H_IN, CARD_TEXT_BOTTOM_PAD_IN, CARD_TEXT_TOP_IN,
+    CONTENT_BOTTOM_IN, CONTENT_TOP_IN, CONTENT_W_IN, KPI_GAP_IN, KPI_PAD_IN, LINE_SPACING,
+    PT_PER_IN, TABLE_Y_EMU, TEXT_W_IN, TITLE_PT, TWO_COL_W_IN, aa_ok, check_theme, colors,
+    contrast_ratio,
 };
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -229,6 +231,35 @@ fn check_combined(page: usize, s: &Slide, out: &mut PreflightReport) {
     }
 }
 
+/// 卡片正文可用宽度与高度(与 `slides_chrome::cards_shapes` 共用 token)。
+fn card_text_box() -> (f64, f64) {
+    let card_w = (CONTENT_W_IN - KPI_GAP_IN) / 2.0;
+    (
+        card_w - 2.0 * KPI_PAD_IN,
+        CARD_H_IN - CARD_TEXT_TOP_IN - CARD_TEXT_BOTTOM_PAD_IN,
+    )
+}
+
+/// 卡片容量:正文框固定,超长只能靠渲染时自动缩字,低于 12pt 时提示精简(不阻断)。
+fn check_cards(page: usize, s: &Slide, out: &mut PreflightReport) {
+    let (width, height) = card_text_box();
+    for (i, c) in s.cards.iter().enumerate() {
+        if c.text.is_empty() {
+            continue;
+        }
+        let fits = [18, 17, 16, 15, 14, 13, 12]
+            .into_iter()
+            .any(|pt| lines_in(&c.text, pt, width) <= capacity_lines(pt, height));
+        if !fits {
+            out.warnings.push(format!(
+                "第 {page} 页第 {} 张卡片正文约 {} 字,超出单卡容量(12pt 仍放不下),建议精简或拆成两张",
+                i + 1,
+                c.text.chars().count()
+            ));
+        }
+    }
+}
+
 pub(super) fn run(slides: &[Slide], theme: &str) -> (Vec<Slide>, PreflightReport) {
     let mut report = PreflightReport::default();
     report.diagnostics.extend(check_theme(theme));
@@ -243,6 +274,27 @@ pub(super) fn run(slides: &[Slide], theme: &str) -> (Vec<Slide>, PreflightReport
             check_chart(page, c, theme, &mut report);
         }
         check_combined(page, s, &mut report);
+        check_cards(page, s, &mut report);
+        // 卡片超出 2×2 网格容量时无损拆成续页,讲稿只保留在首张
+        if s.layout == Layout::Cards && s.cards.len() > CARDS_PER_PAGE {
+            let pages = s.cards.len().div_ceil(CARDS_PER_PAGE);
+            report.page_split.push((page, pages - 1));
+            report.warnings.push(format!(
+                "第 {page} 页卡片 {} 张超过单页 {CARDS_PER_PAGE} 张容量,已拆为 {pages} 页",
+                s.cards.len()
+            ));
+            for (k, chunk) in s.cards.chunks(CARDS_PER_PAGE).enumerate() {
+                let mut copy = s.clone();
+                if k > 0 {
+                    copy.title = format!("{}（续）", s.title);
+                    copy.bullets.clear();
+                    copy.notes = None;
+                }
+                copy.cards = chunk.to_vec();
+                out.push(copy);
+            }
+            continue;
+        }
         if !splittable(s) || s.bullets.is_empty() {
             out.push(s.clone());
             continue;
@@ -296,103 +348,5 @@ pub(super) fn run(slides: &[Slide], theme: &str) -> (Vec<Slide>, PreflightReport
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::mcp::builtin::media::chart::ChartStyle;
-    use crate::mcp::builtin::media::slides_theme::{BODY_2COL_PT, BODY_PT};
-
-    fn slide(title: &str, bullets: Vec<String>) -> Slide {
-        Slide {
-            title: title.into(),
-            bullets,
-            image: None,
-            notes: None,
-            layout: Layout::Bullets,
-            table: None,
-            kpis: Vec::new(),
-            chart: None,
-            chart_style: ChartStyle::Native,
-            raster_chart: None,
-            diagram: None,
-            cards: Vec::new(),
-            quote: None,
-            formula_note: None,
-            body_pt: BODY_PT,
-        }
-    }
-
-    #[test]
-    fn estimates_width_by_char_class() {
-        assert_eq!(text_em("中文"), 2.0);
-        assert!((text_em("abc") - 1.65).abs() < 1e-9);
-        assert!((text_em("123") - 1.5).abs() < 1e-9);
-        assert!(lines_of("短句", BODY_PT) >= 1);
-    }
-
-    #[test]
-    fn splits_overflowing_bullets_without_losing_text() {
-        let many: Vec<String> = (0..10)
-            .map(|i| format!("要点{i}{}", "很长的说明文字".repeat(14)))
-            .collect();
-        let original = many.concat();
-        let (out, report) = run(&[slide("超长页", many)], "corporate");
-        assert!(out.len() > 1);
-        assert_eq!(
-            out.iter()
-                .flat_map(|s| &s.bullets)
-                .cloned()
-                .collect::<String>(),
-            original
-        );
-        assert!(!report.page_split.is_empty());
-        assert!(report.diagnostics.is_empty());
-    }
-
-    #[test]
-    fn one_long_bullet_continues_at_utf8_boundaries() {
-        let text = format!("前缀🙂{}后缀", "长要点".repeat(700));
-        let (out, report) = run(&[slide("长句", vec![text.clone()])], "corporate");
-        assert!(out.len() > 1);
-        assert_eq!(
-            out.iter()
-                .flat_map(|s| &s.bullets)
-                .cloned()
-                .collect::<String>(),
-            text
-        );
-        assert!(report.diagnostics.is_empty());
-    }
-
-    #[test]
-    fn two_col_and_image_right_use_real_capacity() {
-        for layout in [Layout::TwoCol, Layout::ImageRight] {
-            let mut s = slide("分栏", vec!["分栏内容".repeat(100); 3]);
-            s.layout = layout;
-            s.body_pt = if layout == Layout::TwoCol {
-                BODY_2COL_PT
-            } else {
-                17
-            };
-            s.image = (layout == Layout::ImageRight).then(|| "qa.png".into());
-            let original = s.bullets.concat();
-            let (out, report) = run(&[s], "corporate");
-            assert!(out.len() > 1);
-            assert_eq!(
-                out.iter()
-                    .flat_map(|s| &s.bullets)
-                    .cloned()
-                    .collect::<String>(),
-                original
-            );
-            assert!(report.diagnostics.is_empty());
-        }
-    }
-
-    #[test]
-    fn keeps_short_page_unchanged() {
-        let (out, report) = run(&[slide("简短", vec!["一条要点".into()])], "corporate");
-        assert_eq!(out.len(), 1);
-        assert!(report.diagnostics.is_empty());
-        assert!(report.warnings.is_empty());
-    }
-}
+#[path = "slides_preflight_tests.rs"]
+mod tests;

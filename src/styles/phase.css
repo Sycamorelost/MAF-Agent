@@ -28,8 +28,8 @@
 }
 .outline-rail-wrap:hover .outline-dash { opacity: 1; }
 .outline-dash:hover { width: calc(26px * var(--ui-scale)); background: var(--text-2); }
-/* 空间不足(聊天列窄于 840px)时隐藏横线轨,避免遮挡正文 */
-@container (max-width: 840px) {
+/* 空间不足(聊天列窄于 1024px)时隐藏横线轨,避免与「回到最新」/正文重叠(U6) */
+@container (max-width: 1024px) {
   .outline-rail-wrap { display: none; }
 }
 /* hover 浮层:无边框,柔和投影,列表可滚动 */

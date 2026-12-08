@@ -41,3 +41,37 @@ fn flags_missing_parts_in_empty_zip() {
     assert!(errs.iter().any(|e| e.contains("[Content_Types].xml")));
     assert!(errs.iter().any(|e| e.contains("presentation.xml")));
 }
+
+fn zip_of(parts: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut buf = Vec::new();
+    {
+        let mut w = zip::ZipWriter::new(Cursor::new(&mut buf));
+        let opts = zip::write::SimpleFileOptions::default();
+        for (name, data) in parts {
+            w.start_file(*name, opts).unwrap();
+            std::io::Write::write_all(&mut w, data).unwrap();
+        }
+        w.finish().unwrap();
+    }
+    buf
+}
+
+#[test]
+fn flags_uncovered_parts_and_missing_root_rels() {
+    let ct = br#"<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/></Types>"#;
+    let buf = zip_of(&[
+        ("[Content_Types].xml", ct),
+        ("ppt/presentation.xml", b"<p:presentation xmlns:p=\"x\"/>"),
+        ("ppt/media/logo.png", b"\x89PNG\r\n\x1a\n"),
+    ]);
+    let errs = validate_pptx(&buf).unwrap_err();
+    assert!(
+        errs.iter()
+            .any(|e| e.contains("logo.png") && e.contains("覆盖")),
+        "缺少内容类型覆盖应被报告:{errs:?}"
+    );
+    assert!(
+        errs.iter().any(|e| e.contains("_rels/.rels")),
+        "缺少包级关系应被报告:{errs:?}"
+    );
+}

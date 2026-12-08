@@ -25,7 +25,8 @@ export async function maybeAutoSummarize(
       model: settings?.summarize_model || model,
       custom_base_url: null, custom_display_name: null,
     });
-    await ipc.writeMemory(sessionId, content, 'auto_summarize');
+    // M3:提炼命令已在后端落盘 memory.md 并写入结构化条目,这里不再二次 writeMemory。
+    void content;
     await useMemoryStore.getState().load(sessionId);
   } catch (e) {
     console.warn('[auto_summarize] failed:', e);
@@ -67,7 +68,7 @@ export async function compressMemoryIfOverBudget(
       model: settings?.summarize_model || current.model,
       custom_base_url: null, custom_display_name: null,
     });
-    await ipc.writeMemory(sessionId, content, 'auto_compress');
+    void content;
     await reload(sessionId);
     const after = await ipc.memoryBudgetStatus(sessionId).catch(() => null);
     const to = after?.tokens ?? '?';

@@ -1,80 +1,89 @@
-/* ============ P0-A: 工具执行实时活动条 ============ */
-
-.tool-activity {
+/* 命令进度:主题化。整个会话只保留一个状态岛,只显示最新一条执行中的命令;
+   命令结束即从岛内移除,不累积历史卡片。 */
+.command-progress-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+.tool-island {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-l);
+}
+.tool-island-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
+  width: 100%;
   min-width: 0;
-  margin: 4px 0;
-  font-size: var(--font-caption);
-  color: var(--text-2);
-  line-height: 1.4;
+  color: var(--text-1);
+  font: inherit;
 }
-.tool-activity .ta-dot {
+.tool-island-tool {
   flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--brand);
-  animation: ta-breath 1.4s ease-in-out infinite;
+  max-width: 44%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-sub);
+  font-weight: 600;
 }
-@keyframes ta-breath {
-  0%,
-  100% {
-    opacity: 0.3;
-    transform: scale(0.8);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-.tool-activity .ta-name {
-  flex: none;
-  font-weight: 500;
-}
-.tool-activity .ta-warn {
-  flex: none;
-  font-size: var(--font-micro);
-  color: var(--warn);
-}
-.tool-activity .ta-warn-err {
-  color: var(--err);
-}
-.tool-activity .ta-arg {
-  flex: 0 1 auto;
+.tool-island-now {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--font-mono);
-  font-size: var(--font-micro);
-  color: var(--text-3);
-}
-.tool-activity .ta-sp {
-  flex: 1 1 0;
-  min-width: 8px;
-}
-.tool-activity .ta-time {
-  flex: none;
-  font-size: var(--font-micro);
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-}
-
-/* 实时输出最后一行:等宽、单行、超长省略 */
-.ta-out {
-  margin: 4px 0;
-  padding: 3px 8px;
-  max-height: 1.7em;
-  overflow: hidden;
-  white-space: pre;
-  text-overflow: ellipsis;
-  background: var(--bg-main);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  font-family: var(--font-mono);
-  font-size: var(--font-micro);
-  line-height: 1.7;
   color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--font-caption);
+}
+.tool-island-sp { flex: 1 1 auto; }
+.command-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  color: var(--text-2);
+  font-size: var(--font-caption);
+}
+.command-status-dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: currentColor;
+}
+.command-status-running, .command-status-preparing { color: var(--brand); }
+.command-status-success { color: var(--ok); }
+.command-status-failed, .command-status-cancelled { color: var(--err); }
+.command-status-background { color: var(--warn); }
+.command-elapsed {
+  flex: none;
+  color: var(--text-3);
+  font-size: var(--font-caption);
+}
+.command-progress-track {
+  height: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--bg-hover);
+}
+.command-progress-track > span {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand);
+  animation: command-progress-slide var(--drawer-dur) var(--drawer-ease) infinite alternate;
+}
+@keyframes command-progress-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .command-progress-track > span { animation: none; width: 100%; }
 }

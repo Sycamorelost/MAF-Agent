@@ -6,9 +6,9 @@
 //! WSL:`wsl.exe` 存在不代表装了发行版。无发行版时不返回该入口,
 //! 避免用户点开一个必然失败的终端。
 
-use std::process::Command;
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
+use std::process::Command;
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;

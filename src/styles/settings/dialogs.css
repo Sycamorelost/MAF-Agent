@@ -1,42 +1,48 @@
-/* ============ D3.2 模型切换横幅 / D3.5 压缩提示 ============ */
+/* ============ 统一提示条:模型切换 / 压缩 / 错误共用 ============ */
 
-.switch-banner {
+.chat-notice {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  background: var(--brand-soft);
-  border: 1px solid var(--brand-line);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius-m);
   font-size: var(--font-caption);
   color: var(--text-2);
   margin-bottom: var(--space-3);
 }
-.switch-banner.compress {
-  background: rgba(201, 148, 42, .08);
-  border-color: rgba(201, 148, 42, .3);
+/* 压缩提示:中性底 + 更明显的边界,不引入第二种视觉语言 */
+.chat-notice.is-warn {
+  border-color: var(--border-strong);
 }
-.switch-banner-text { flex: 1; min-width: 0; }
-.switch-banner-btn {
+.chat-notice.is-error {
+  background: var(--err-soft);
+  border-color: var(--err);
+  color: var(--err);
+  margin-bottom: var(--space-2);
+}
+.chat-notice-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.chat-notice-btn {
   font-size: var(--font-caption);
-  color: var(--brand);
-  padding: 4px 8px;
+  color: var(--text-1);
+  padding: calc(4px * var(--ui-scale)) calc(8px * var(--ui-scale));
   border-radius: var(--radius-s);
 }
-.switch-banner-btn:hover { background: var(--brand-line); }
-.switch-banner-close {
+.chat-notice-btn:hover { background: var(--bg-hover); }
+.chat-notice-close {
   display: flex;
   align-items: center;
-  padding: 4px;
+  padding: calc(4px * var(--ui-scale));
   border-radius: var(--radius-s);
   color: var(--text-3);
 }
-.switch-banner-close:hover { background: var(--bg-hover); color: var(--text-1); }
+.chat-notice-close:hover { background: var(--bg-hover); color: var(--text-1); }
 
 .injected-view {
   font-family: var(--font-mono);
   font-size: var(--font-caption);
-  line-height: 1.65;
+  line-height: var(--lh-ui);
   white-space: pre-wrap;
   word-wrap: break-word;
   color: var(--text-2);
@@ -106,7 +112,7 @@
 .handoff-option-name { min-width: 0; font-size: var(--font-sub); font-weight: 600; color: var(--text-1); }
 .handoff-option-tokens { font-size: var(--font-micro); color: var(--text-4); }
 .handoff-option.active .handoff-option-tokens { color: var(--brand); }
-.handoff-option-desc { font-size: var(--font-caption); color: var(--text-3); margin-top: 4px; }
+.handoff-option-desc { font-size: var(--font-caption); color: var(--text-3); margin-top: calc(4px * var(--ui-scale)); }
 .handoff-footer {
   display: flex;
   justify-content: flex-end;

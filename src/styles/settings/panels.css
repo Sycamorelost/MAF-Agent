@@ -1,0 +1,378 @@
+/* 设置页的形态卡 / 说明条 / 长期记忆图谱 / 用量筛选条。
+   从原 tokens.css(实为设置页杂项样式)拆出;字号与间距全部走 token。 */
+
+/* ---------- 工作台模式:两张形态卡与差异矩阵 ---------- */
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.choice {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--bg-surface);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  text-align: left;
+  transition: var(--transition-ui);
+}
+.choice:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-card);
+}
+.choice.on {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  box-shadow: var(--shadow-card);
+}
+.choice-mark {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  width: calc(20px * var(--ui-scale));
+  height: calc(20px * var(--ui-scale));
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: transparent;
+  background: var(--bg-surface);
+}
+.choice.on .choice-mark {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+.choice-ic {
+  width: calc(40px * var(--ui-scale));
+  height: calc(40px * var(--ui-scale));
+  border-radius: var(--radius-m);
+  background: var(--bg-side);
+  color: var(--text-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.choice.on .choice-ic {
+  background: var(--bg-surface);
+  color: var(--brand);
+}
+.choice h3 {
+  font-size: var(--font-h3);
+  font-weight: 600;
+  color: var(--text-1);
+}
+.choice p {
+  font-size: var(--font-caption);
+  color: var(--text-3);
+  line-height: 1.6;
+}
+.choice ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+}
+.choice li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--font-caption);
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.choice li svg {
+  color: var(--ok);
+  margin-top: 0;
+  flex: none;
+}
+.choice-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: 1px dashed var(--border);
+  font-size: var(--font-micro);
+  color: var(--text-3);
+}
+.choice-foot .sp {
+  flex: 1;
+}
+.choice-foot .tag-cur {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-s);
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-line);
+  color: var(--brand-deep);
+  font-size: var(--font-mini);
+  font-weight: 600;
+}
+
+/* 设置页说明条(对齐 ui-design 的 set-note) */
+.set-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--bg-side);
+  border: 1px dashed var(--border);
+  font-size: var(--font-caption);
+  color: var(--text-3);
+  line-height: 1.7;
+}
+.set-note svg {
+  color: var(--brand);
+  margin-top: 0;
+  flex: none;
+}
+.set-note b {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+/* ---------- 可折叠卡片头(原生记忆等) ---------- */
+.set-card-toggle {
+  width: 100%;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+.set-card-toggle:hover {
+  background: var(--bg-hover);
+}
+.set-card-toggle:not(.open) {
+  border-bottom: none;
+}
+.set-toggle-arrow {
+  flex: none;
+  color: var(--text-3);
+  transition: transform var(--motion-base) var(--ease-out);
+}
+.set-toggle-arrow.open {
+  transform: rotate(90deg);
+}
+
+/* ---------- 长期记忆(知识图谱):统计 / 类型分布 / 关系图 / 实体明细 ---------- */
+.ltm-st {
+  color: var(--text-4);
+}
+.ltm-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.ltm-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-3);
+  border-radius: var(--radius-s);
+  background: var(--bg-hover);
+}
+.ltm-stat b {
+  font-size: var(--font-h2);
+  font-weight: 650;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.ltm-stat span {
+  font-size: var(--font-caption);
+  color: var(--text-3);
+}
+.ltm-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: var(--space-3);
+}
+.ltm-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.ltm-bar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ltm-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.ltm-bar-label {
+  width: calc(84px * var(--ui-scale));
+  flex-shrink: 0;
+  font-size: var(--font-caption);
+  color: var(--text-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ltm-bar-track {
+  flex: 1;
+  min-width: 0;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+.ltm-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+.ltm-bar-num {
+  width: calc(64px * var(--ui-scale));
+  flex-shrink: 0;
+  text-align: right;
+  font-size: var(--font-micro);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.ltm-graph {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(320px * var(--ui-scale));
+}
+.ltm-edge {
+  stroke: var(--text-4);
+  stroke-opacity: 0.35;
+  stroke-width: 1;
+}
+.ltm-node-label {
+  font-size: var(--font-mini);
+  fill: var(--text-3);
+}
+.ltm-search {
+  width: 100%;
+  margin-bottom: var(--space-2);
+}
+.ltm-entities {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: calc(360px * var(--ui-scale));
+  overflow-y: auto;
+}
+.ltm-entity {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-s);
+  background: var(--bg-hover);
+}
+.ltm-entity summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  list-style: none;
+}
+.ltm-entity summary::-webkit-details-marker {
+  display: none;
+}
+.ltm-entity-name {
+  font-size: var(--font-sub);
+  font-weight: 600;
+  color: var(--text-1);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ltm-entity-type {
+  font-size: var(--font-micro);
+  color: var(--text-3);
+}
+.ltm-entity-count {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: var(--font-micro);
+  color: var(--text-4);
+}
+.ltm-entity-body {
+  margin-top: var(--space-2);
+  padding-left: calc(16px * var(--ui-scale));
+}
+.ltm-observations {
+  margin: 0;
+  padding-left: calc(16px * var(--ui-scale));
+  font-size: var(--font-caption);
+  color: var(--text-2);
+  line-height: 1.7;
+}
+.ltm-relations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+.ltm-relation-chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--bg-main);
+  color: var(--text-3);
+  font-size: var(--font-micro);
+}
+@media (max-width: 900px) {
+  .ltm-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ltm-charts {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- 用量统计:时间筛选条 ---------- */
+.usage-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+.usage-filter-fld {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--font-caption);
+  color: var(--text-3);
+}
+.usage-filter-fld input,
+.usage-filter-fld select {
+  height: calc(34px * var(--ui-scale));
+  padding: 0 var(--space-2);
+  background: var(--bg-main);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  color: var(--text-1);
+  font-size: var(--font-caption);
+  outline: none;
+}
+.usage-filter-fld input:focus,
+.usage-filter-fld select:focus {
+  border-color: var(--brand);
+}
+.usage-filter-fld select:disabled {
+  color: var(--text-4);
+  cursor: not-allowed;
+}
+.usage-filter-chk {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: 8px;
+  font-size: var(--font-caption);
+  color: var(--text-2);
+  cursor: pointer;
+}

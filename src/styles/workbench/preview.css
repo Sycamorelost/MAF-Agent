@@ -3,9 +3,9 @@
 .preview-host {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: calc(8px * var(--ui-scale));
   min-width: 0;
-  color: var(--fg, inherit);
+  color: var(--text-1);
 }
 
 .pv-header {
@@ -15,6 +15,14 @@
   min-width: 0;
   padding-right: calc(8px * var(--ui-scale));
   font-size: var(--font-caption);
+}
+
+/* 头部 + 操作栏作为一个顶栏块:弹窗内固定在顶部,不随正文滚动 */
+.pv-topbar {
+  display: flex;
+  flex-direction: column;
+  gap: calc(8px * var(--ui-scale));
+  min-width: 0;
 }
 
 .pv-name {
@@ -28,7 +36,7 @@
 
 .pv-renderer-badge {
   flex: 0 0 auto;
-  padding: 0 6px;
+  padding: 0 calc(6px * var(--ui-scale));
   border-radius: 999px;
   background: var(--bg-hover);
   color: var(--text-3);
@@ -44,14 +52,14 @@
 /* 在独立文档窗打开(md/html/txt) */
 .pv-newwin {
   flex: 0 0 auto;
-  height: 22px;
-  padding: 0 8px;
+  height: calc(22px * var(--ui-scale));
+  padding: 0 calc(8px * var(--ui-scale));
   border: 1px solid var(--border);
   border-radius: var(--radius-s, 8px);
   background: var(--bg-surface);
   color: var(--text-2);
   font-size: var(--font-micro);
-  line-height: 20px;
+  line-height: calc(20px * var(--ui-scale));
   cursor: pointer;
 }
 
@@ -59,7 +67,7 @@
 
 /* HTML 预览懒加载占位(未进入视口时不挂 iframe) */
 .pv-html-idle {
-  padding: 16px;
+  padding: calc(16px * var(--ui-scale));
   border: 1px dashed var(--border);
   border-radius: var(--radius-s, 8px);
   color: var(--text-3);
@@ -70,15 +78,90 @@
   min-width: 0;
 }
 
+/* 图片:统一「舞台」——居中、等比、不裁切。
+   高度上限用 vh 而不是 100%:父级高度在停靠/分栏里并非定值,
+   用 100% 会退化成原始尺寸;vh 随窗口缩放同步收缩,各入口表现一致。 */
+.pv-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  max-height: calc(64vh * var(--ui-scale));
+}
+
+.pv-image img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(64vh * var(--ui-scale));
+  object-fit: contain;
+  border-radius: var(--radius-s, 8px);
+}
+
+/* 极小图(1px 级):按整数倍放大,避免用户以为预览是空白;像素锐利便于辨认 */
+.pv-image.is-tiny {
+  flex-direction: column;
+  gap: calc(6px * var(--ui-scale));
+}
+
+.pv-image.is-tiny img {
+  width: var(--pv-tiny-w);
+  height: var(--pv-tiny-h);
+  max-width: none;
+  max-height: none;
+  image-rendering: pixelated;
+}
+
+.pv-image-note {
+  color: var(--text-3);
+  font-size: var(--font-micro);
+}
+
+/* 图片解码失败(损坏文件/不支持的格式):给可读提示,避免只剩破图图标 */
+.pv-image-error {
+  padding: calc(24px * var(--ui-scale));
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg-hover);
+  color: var(--text-3);
+  font-size: var(--font-caption);
+  text-align: center;
+}
+
+/* 极小图(1px 级):放大显示并说明原始尺寸,避免用户以为预览空白 */
+
+/* 缩略层(消息内附件卡 / 产物行):仍是同一个 .pv-image,只收窄图片盒子,
+   与完整预览共用一套图片渲染,避免出现两套实现。 */
+.attach-thumb-host .pv-image img {
+  max-width: calc(200px * var(--ui-scale));
+  max-height: calc(140px * var(--ui-scale));
+  border-radius: var(--radius-m);
+}
+
+.out-thumb-host .pv-image img {
+  width: calc(30px * var(--ui-scale));
+  height: calc(30px * var(--ui-scale));
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  border-radius: var(--radius-s);
+}
+
+/* 极小图的放大与标注只属于完整预览:缩略层保持卡片既定尺寸,不显示说明文字 */
+.attach-thumb-host .pv-image-note,
+.out-thumb-host .pv-image-note {
+  display: none;
+}
+
 .pv-empty {
-  padding: 16px;
+  padding: calc(16px * var(--ui-scale));
   color: var(--text-3);
   font-size: var(--font-caption);
   text-align: center;
 }
 
 .pv-truncated {
-  margin-top: 8px;
+  margin-top: calc(8px * var(--ui-scale));
   color: var(--text-3);
   font-size: var(--font-micro);
 }
@@ -86,11 +169,11 @@
 .pv-warnings {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: calc(6px * var(--ui-scale));
 }
 
 .pv-warn-chip {
-  padding: 1px 6px;
+  padding: 1px calc(6px * var(--ui-scale));
   border-radius: 4px;
   background: var(--bg-hover);
   color: var(--text-3);
@@ -99,7 +182,7 @@
 
 /* docx */
 .pv-docx-p {
-  margin: 0 0 8px;
+  margin: 0 0 calc(8px * var(--ui-scale));
   line-height: 1.7;
   white-space: pre-wrap;
 }
@@ -113,7 +196,7 @@
 
 .pv-docx-table td,
 .pv-xlsx-table td {
-  padding: 4px 8px;
+  padding: calc(4px * var(--ui-scale)) calc(8px * var(--ui-scale));
   border: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
@@ -122,14 +205,14 @@
 /* xlsx */
 .pv-sheet-tabs {
   display: flex;
-  gap: 4px;
+  gap: calc(4px * var(--ui-scale));
   overflow-x: auto;
-  margin-bottom: 6px;
+  margin-bottom: calc(6px * var(--ui-scale));
 }
 
 .pv-sheet-tab {
   flex: none;
-  padding: 2px 10px;
+  padding: 2px calc(10px * var(--ui-scale));
   border: 1px solid var(--border);
   border-radius: 4px;
   background: transparent;
@@ -139,12 +222,12 @@
 }
 
 .pv-sheet-tab.is-active {
-  border-color: var(--accent, #3b82f6);
-  color: var(--accent, #3b82f6);
+  border-color: var(--brand);
+  color: var(--brand);
 }
 
 .pv-sheet-meta {
-  margin-bottom: 6px;
+  margin-bottom: calc(6px * var(--ui-scale));
   color: var(--text-3);
   font-size: var(--font-micro);
 }
@@ -158,13 +241,13 @@
 .pv-slide-nav {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: calc(8px * var(--ui-scale));
+  margin-bottom: calc(8px * var(--ui-scale));
   font-size: var(--font-caption);
 }
 
 .pv-slide-btn {
-  padding: 2px 10px;
+  padding: 2px calc(10px * var(--ui-scale));
   border: 1px solid var(--border);
   border-radius: 4px;
   background: transparent;
@@ -178,14 +261,14 @@
 }
 
 .pv-slide-text {
-  margin: 0 0 6px;
+  margin: 0 0 calc(6px * var(--ui-scale));
   line-height: 1.7;
   white-space: pre-wrap;
 }
 
 .pv-slide-notes {
-  margin-top: 12px;
-  padding-top: 8px;
+  margin-top: calc(12px * var(--ui-scale));
+  padding-top: calc(8px * var(--ui-scale));
   border-top: 1px dashed var(--border);
   color: var(--text-3);
   font-size: var(--font-caption);
@@ -193,7 +276,7 @@
 
 .pv-slide-notes-label {
   display: block;
-  margin-bottom: 4px;
+  margin-bottom: calc(4px * var(--ui-scale));
   font-weight: 600;
 }
 
@@ -201,7 +284,7 @@
 .pv-media {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: calc(8px * var(--ui-scale));
 }
 
 .pv-audio {
@@ -224,8 +307,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
+  gap: calc(6px * var(--ui-scale));
+  padding: calc(6px * var(--ui-scale)) calc(10px * var(--ui-scale));
   border-bottom: 1px solid var(--border);
   background: var(--bg-side);
 }
@@ -233,13 +316,13 @@
 .pv-actionbar-group {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: calc(4px * var(--ui-scale));
 }
 
 .pv-actionbar-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: calc(4px * var(--ui-scale));
   min-height: calc(22px * var(--ui-scale));
   padding: 0 var(--space-2);
   border: 1px solid var(--btn-border);
@@ -267,61 +350,4 @@
   font-size: var(--font-micro);
 }
 
-/* 气泡内预览的遮罩层:组件只挂类名,样式必须在这里提供,否则弹层会落回文档流 */
-.pv-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-4);
-  background: rgba(20, 20, 22, .45);
-}
-
-/* 附件卡 / 产物卡点开的 docked 预览层:独立关闭按钮,不占用头部行内空间 */
-.pv-bubble-modal {
-  position: relative;
-  width: min(560px, 92vw);
-  max-width: 100%;
-  max-height: 70vh;
-  overflow: auto;
-  padding: var(--space-3) var(--space-4);
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-l);
-  box-shadow: var(--shadow-frame);
-}
-
-/* 窄窗口:弹层贴满可用宽度,关闭按钮槽位保持 30px 不被挤压 */
-@media (max-width: 720px) {
-  .pv-modal-backdrop { padding: var(--space-2); }
-  .pv-bubble-modal { width: 100%; max-height: 82vh; }
-}
-
-/* 给关闭按钮留出右侧槽位,保证「文件大小」与 ✕ 之间至少 8px */
-.pv-bubble-modal .pv-header {
-  padding-right: calc(30px * var(--ui-scale));
-}
-
-.pv-bubble-x {
-  position: absolute;
-  top: calc(8px * var(--ui-scale));
-  right: calc(8px * var(--ui-scale));
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: calc(22px * var(--ui-scale));
-  height: calc(22px * var(--ui-scale));
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: transparent;
-  color: var(--text-3);
-  cursor: pointer;
-}
-
-.pv-bubble-x:hover {
-  background: var(--bg-hover);
-  color: var(--text-1);
-}
+/* 预览弹窗外壳(.pv-dialog-*)的样式见 preview-dialog.css */

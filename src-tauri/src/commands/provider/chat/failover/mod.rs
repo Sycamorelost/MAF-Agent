@@ -1,6 +1,7 @@
 //! 带多 Key 轮换与故障转移的流式对话主循环。
 
 mod budget;
+mod decisions;
 mod failure;
 mod followup;
 mod guards;
@@ -28,10 +29,12 @@ use super::super::failover::next_request_id;
 use super::super::keys::{ChatSpec, build_openai, rotation_group, slot_label};
 use super::super::stream::StreamCancelState;
 use super::run::RunSink;
+use decisions::{RunModeGuard, apply_explicit_hint};
 use guards::{remaining_budget, timeout_message};
 use stream::{StreamOutcome, consume_stream};
 pub(crate) use types::Attribution;
 use usage::record_success;
+
 /// 按候选 Key 逐个尝试；全部耗尽时只推一次 Error。
 #[allow(clippy::too_many_arguments)]
 pub(super) fn spawn_chat_with_failover(
@@ -47,10 +50,13 @@ pub(super) fn spawn_chat_with_failover(
     app: tauri::AppHandle,
     mcp_runtime: crate::mcp::McpRuntime,
     approval_store: crate::mcp::ApprovalStore,
+    decision_store: crate::decision::DecisionStore,
 ) {
     // panic 兜底用的 sink 副本(必须在使用 work 之前克隆)
     let panic_sink = sink.clone();
     let work = async move {
+        let _run_mode_guard = RunModeGuard::new(decision_store.clone(), sink.run_id().to_string());
+        apply_explicit_hint(&decision_store, sink.run_id(), &req.messages);
         let group = rotation_group(&spec.provider_id, &spec.base_url);
         let request_id = next_request_id();
         let started = Instant::now();
@@ -81,7 +87,6 @@ pub(super) fn spawn_chat_with_failover(
         // P0-B:工具执行共用同一个取消令牌与本轮总预算截止
         let cancel = sink.cancel_flag();
         let deadline = started + total_timeout;
-
         'rounds: loop {
             let mut cands = match prepare::round(
                 &app,
@@ -104,12 +109,10 @@ pub(super) fn spawn_chat_with_failover(
                     return;
                 }
             };
-
-            // 每候选至多一次 + 1 次 stream_options 回退重试 + 1 次 reasoning 回退重试
+            // 每候选至多一次 + 1 次 stream_options 回退 + 1 次 reasoning 回退;
+            // fallback_cand 记录 stream_options 被拒后要重试的候选。
             let max_attempts = cands.len() + 2;
-            // stream_options 被拒后,记住要重试的候选
             let mut fallback_cand: Option<KeyCandidate> = None;
-
             for _ in 0..max_attempts {
                 if cands.is_empty() {
                     break;
@@ -121,7 +124,6 @@ pub(super) fn spawn_chat_with_failover(
                         None => break,
                     },
                 };
-                // 编组内对端 Provider 的槽位元数据取自其自身配置
                 let own = cand.provider_id == spec.provider_id;
                 let cand_cfg = if own {
                     cfg.clone()
@@ -148,13 +150,11 @@ pub(super) fn spawn_chat_with_failover(
                 };
                 let masked = db_usage::mask_key(&key);
                 let provider = build_openai(&spec, &key, stream_options);
-
-                // P1-4:即将发起 HTTPS 连接(TLS 握手 + 排队等 2xx),知会前端推进占位文案
+                // P1-4/P2:建立连接前知会前端,连接与等 2xx 共用本轮剩余总预算。
                 let _ = sink.send(StreamChunk::Phase {
                     phase: "connecting".into(),
                 });
 
-                // P2:建立连接 + 等到 2xx 响应的剩余总预算(不再单独设首字超时)
                 let connect = tokio::time::timeout(
                     remaining_budget(&started, total_timeout),
                     provider.chat_stream(req.clone()),
@@ -294,6 +294,7 @@ pub(super) fn spawn_chat_with_failover(
                                 std::mem::take(&mut assistant_text),
                                 &mcp_runtime,
                                 &approval_store,
+                                Some(&decision_store),
                                 data_dir.clone(),
                                 &sink,
                                 &cancel,
@@ -380,8 +381,7 @@ pub(super) fn spawn_chat_with_failover(
                             break;
                         }
                     }
-                    // P2:连接阶段耗尽总预算 —— 换 Key 也救不了「网络/中转站不响应」,
-                    // 直接收口并提示用户,避免无限挂起。
+                    // P2:连接阶段耗尽总预算——换 Key 也救不了「网络/中转站不响应」,直接收口。
                     Err(_elapsed) => {
                         last_error = Some(timeout_message(total_minutes));
                         break;

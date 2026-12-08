@@ -113,6 +113,18 @@ const TEMPLATES: &[SlideTemplate] = &[
         plan: "封面 → 培训目标 → 操作步骤 → 检查点 → 常见问题 → 总结",
         required: &["目标", "步骤", "检查点"],
     },
+    SlideTemplate {
+        id: "reading-notes",
+        name: "读书笔记",
+        theme: "academic",
+        min_pages: 5,
+        need_chart: false,
+        need_table: false,
+        need_kpi: false,
+        plan: "封面(书名/作者) → 章节卡片 → 金句摘录(含页码或来源) → 我的思考 → 行动清单",
+        // 作者写进封面副标题;卡片承载章节要点;摘录必须带出处才能回溯原文
+        required: &["作者", "章节", "卡片", "摘录"],
+    },
 ];
 
 pub(super) fn lookup(raw: &str) -> Option<&'static SlideTemplate> {
@@ -126,13 +138,15 @@ pub(super) fn lookup(raw: &str) -> Option<&'static SlideTemplate> {
         "授课" | "课件" | "lecture" | "teaching" => "lecture",
         "路演" | "发布" | "pitch" | "launch" => "pitch",
         "培训" | "training" | "onboarding" => "training",
+        "读书" | "读书笔记" | "reading" | "book-notes" => "reading-notes",
         _ => key.as_str(),
     };
     TEMPLATES.iter().find(|t| t.id == canonical)
 }
 
 /// 场景必备字段是否满足;关键词只用于容错匹配,失败时给出字段名。
-fn satisfied(field: &str, slides: &[Slide]) -> bool {
+/// `subtitle` 是封面副标题(读书笔记用它承载作者/译者/出版社)。
+fn satisfied(field: &str, subtitle: Option<&str>, slides: &[Slide]) -> bool {
     let text = |s: &Slide| {
         let mut t = format!("{} {}", s.title, s.bullets.join(" "));
         if let Some(n) = &s.notes {
@@ -146,6 +160,18 @@ fn satisfied(field: &str, slides: &[Slide]) -> bool {
                 t.push(' ');
                 t.push_str(&r.join(" "));
             }
+        }
+        for c in &s.cards {
+            t.push(' ');
+            t.push_str(&c.title);
+            t.push(' ');
+            t.push_str(&c.text);
+        }
+        if let Some(q) = &s.quote {
+            t.push(' ');
+            t.push_str(&q.text);
+            t.push(' ');
+            t.push_str(&q.source);
         }
         t
     };
@@ -169,15 +195,26 @@ fn satisfied(field: &str, slides: &[Slide]) -> bool {
         "目标" => any_word(&["目标", "学习目标", "课程目标"]),
         "步骤" => any_word(&["步骤", "流程", "操作", "做法"]),
         "检查点" => any_word(&["检查点", "自测", "验收", "练习"]),
+        "作者" => {
+            subtitle.is_some_and(|s| !s.trim().is_empty())
+                || any_word(&["作者", "著", "译者", "出版社"])
+        }
+        "章节" => any_word(&["章", "节", "Chapter", "chapter"]),
+        "卡片" => slides.iter().any(|s| !s.cards.is_empty()),
+        "摘录" => slides.iter().any(|s| {
+            s.quote
+                .as_ref()
+                .is_some_and(|q| !q.source.trim().is_empty())
+        }),
         _ => true,
     }
 }
 
 impl SlideTemplate {
     /// 必备字段校验:缺字段是阻断错误,不是建议。
-    pub(super) fn validate(&self, slides: &[Slide]) -> Result<(), String> {
+    pub(super) fn validate(&self, subtitle: Option<&str>, slides: &[Slide]) -> Result<(), String> {
         for field in self.required {
-            if !satisfied(field, slides) {
+            if !satisfied(field, subtitle, slides) {
                 return Err(format!(
                     "{} 模板缺少必备字段「{}」:请在对应页补齐(推荐页序:{})",
                     self.name, field, self.plan
@@ -228,119 +265,5 @@ impl SlideTemplate {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::mcp::builtin::media::chart::ChartStyle;
-    use crate::mcp::builtin::media::slides::{Kpi, SlideChart};
-
-    fn slide(layout: Layout) -> Slide {
-        Slide {
-            title: "页".into(),
-            bullets: vec![],
-            image: None,
-            notes: None,
-            layout,
-            table: None,
-            kpis: vec![],
-            chart: None,
-            chart_style: ChartStyle::Native,
-            raster_chart: None,
-            diagram: None,
-            cards: Vec::new(),
-            quote: None,
-            formula_note: None,
-            body_pt: 18,
-        }
-    }
-
-    fn text_slide(title: &str, bullet: &str) -> Slide {
-        let mut s = slide(Layout::Bullets);
-        s.title = title.into();
-        s.bullets = vec![bullet.into()];
-        s
-    }
-
-    #[test]
-    fn lookup_supports_chinese_aliases() {
-        assert_eq!(lookup("组会").unwrap().id, "group-meeting");
-        assert_eq!(lookup("答辩").unwrap().theme, "academic");
-        assert_eq!(lookup("数据分析").unwrap().id, "data-analysis");
-        assert!(lookup("unknown").is_none());
-    }
-
-    #[test]
-    fn lookup_extended_scenarios() {
-        assert_eq!(lookup("授课").unwrap().id, "lecture");
-        assert_eq!(lookup("路演").unwrap().id, "pitch");
-        assert_eq!(lookup("培训").unwrap().id, "training");
-        assert_eq!(lookup("pitch").unwrap().theme, "vibrant");
-    }
-
-    #[test]
-    fn lecture_requires_practice_answer() {
-        let t = lookup("lecture").unwrap();
-        let slides = vec![text_slide("练习", "完成课后习题")];
-        let err = t.validate(&slides).unwrap_err();
-        assert!(err.contains("答案"), "错误信息:{err}");
-        assert!(err.contains("授课课件"), "错误信息:{err}");
-        let ok = vec![
-            text_slide("练习", "完成课后习题"),
-            text_slide("参考答案", "答案见第 3 页"),
-        ];
-        assert!(t.validate(&ok).is_ok());
-    }
-
-    #[test]
-    fn pitch_and_training_contracts() {
-        let pitch = lookup("pitch").unwrap();
-        assert!(
-            pitch
-                .validate(&[text_slide("问题", "用户痛点")])
-                .unwrap_err()
-                .contains("方案")
-        );
-        let training = lookup("training").unwrap();
-        assert!(
-            training
-                .validate(&[text_slide("目标", "学习目标")])
-                .unwrap_err()
-                .contains("步骤")
-        );
-    }
-
-    #[test]
-    fn warns_on_missing_chart_and_pages() {
-        let t = lookup("defense").unwrap();
-        let warns = t.warnings(&[slide(Layout::Bullets)]);
-        assert!(warns.iter().any(|w| w.contains("页数")));
-        assert!(warns.iter().any(|w| w.contains("图表")));
-        assert!(warns.iter().any(|w| w.contains("表格")));
-        // 老模板不阻断
-        assert!(t.validate(&[slide(Layout::Bullets)]).is_ok());
-    }
-
-    #[test]
-    fn no_warning_when_template_satisfied() {
-        let t = lookup("group-meeting").unwrap();
-        let mut s = slide(Layout::Chart);
-        s.chart = Some(SlideChart {
-            kind: "bar".into(),
-            title: String::new(),
-            categories: vec!["a".into()],
-            series: vec![("s".into(), vec![1.0])],
-            unit: String::new(),
-            source: String::new(),
-        });
-        s.kpis = vec![Kpi {
-            value: "1".into(),
-            label: "指标".into(),
-        }];
-        let mut closing = slide(Layout::Closing);
-        closing.title = "讨论".into();
-        let mut slides = vec![s, closing];
-        while slides.len() < t.min_pages {
-            slides.insert(slides.len() - 1, slide(Layout::Bullets));
-        }
-        assert!(t.warnings(&slides).is_empty());
-    }
-}
+#[path = "slides_templates_tests.rs"]
+mod tests;

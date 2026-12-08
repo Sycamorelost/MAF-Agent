@@ -90,7 +90,12 @@ fn file_count(dir: &Path) -> usize {
 #[test]
 fn v45_preserves_attachment_asset_and_reference_contract() {
     let f = fixture("schema");
-    assert_eq!(crate::db::schema::SCHEMA_VERSION, 46);
+    // 该契约从 V45 起生效;后续迁移(如 V47 决策表)只增不改,不应回退版本。
+    let version: i64 = f
+        .conn
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap();
+    assert!(version >= 45, "迁移后版本不应低于 V45,实际 {version}");
     for table in ["attachment_assets", "attachment_references"] {
         let n: i64 = f
             .conn

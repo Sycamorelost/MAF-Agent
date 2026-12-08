@@ -16,12 +16,15 @@ use rusqlite::Connection;
 
 pub mod branches;
 pub mod compaction;
+pub mod decisions;
 pub mod events;
 pub mod messages;
 pub mod project_archive;
 pub mod projects;
 pub mod schema;
 pub mod session_archive;
+pub mod session_cleanup;
+pub mod session_overrides;
 pub mod session_tools;
 pub mod sessions;
 pub mod todos;

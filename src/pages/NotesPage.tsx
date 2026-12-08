@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import rehypeHighlight from 'rehype-highlight';
+import { rehypeHighlightLite } from '../lib/highlight';
 import * as ipc from '../lib/ipc';
 import { fmtDateTime } from '../lib/time';
 import { uiConfirm } from '../components/confirmService';
@@ -280,7 +280,7 @@ export default function NotesPage() {
                 <div className="notes-preview">
                   <ReactMarkdown
                     remarkPlugins={[remarkGfm]}
-                    rehypePlugins={[rehypeHighlight]}
+                    rehypePlugins={[rehypeHighlightLite]}
                     components={{
                       table: ({ children }) => (
                         <div style={{ overflowX: 'auto', maxWidth: '100%' }}>

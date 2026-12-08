@@ -42,8 +42,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 15px;
-  height: 15px;
+  width: calc(15px * var(--ui-scale));
+  height: calc(15px * var(--ui-scale));
   margin-top: 3px;
   box-sizing: border-box;
   border: 1px solid currentColor;
@@ -60,7 +60,7 @@
 .subagent-ic.is-active {
   color: var(--brand);
   border-top-color: transparent;
-  animation: subagent-spin 0.8s linear infinite;
+  animation: subagent-spin var(--motion-spin) linear infinite;
 }
 
 @keyframes subagent-spin {
@@ -86,8 +86,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: calc(20px * var(--ui-scale));
+  height: calc(20px * var(--ui-scale));
   margin-top: 1px;
   padding: 0;
   border: none;
@@ -131,7 +131,7 @@
 
 .subagent-history {
   margin: var(--space-1) 0 0;
-  padding-left: 18px;
+  padding-left: calc(18px * var(--ui-scale));
   color: var(--text-3);
 }
 
@@ -147,6 +147,6 @@
     font-size: var(--font-micro);
   }
   .subagent-details {
-    margin-left: 19px;
+    margin-left: calc(19px * var(--ui-scale));
   }
 }

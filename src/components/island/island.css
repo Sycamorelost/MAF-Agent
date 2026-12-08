@@ -1,0 +1,354 @@
+/* 桌面状态岛:44px 胶囊横条 + 同宽独立卡片。
+ * 原生窗口比可见轮廓大 4px,四边各留 2px 透明余量;圆角描边不贴物理窗口边。
+ * 设置按钮开启右缘调宽,快捷操作卡片样式拆在 island-actions.css。 */
+@import './island-actions.css';
+
+html.island-window,
+html.island-window body,
+html.island-window #root {
+  margin: 0;
+  background: transparent;
+  /* 透明窗口只允许网页铺满可见胶囊;任何滚动条都会在圆角处露出白条 */
+  overflow: hidden !important;
+}
+
+html.island-window::-webkit-scrollbar,
+html.island-window ::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.island-root {
+  position: fixed;
+  inset: 0;
+  color: var(--text-1);
+  font: var(--font-caption) / 1.4 var(--font);
+  user-select: none;
+}
+
+/* ===== 横条 ===== */
+.island-bar {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 2px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  cursor: grab;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  /* 原生窗口只有 2px 透明余量;阴影会越界被裁,胶囊只保留描边。 */
+  box-shadow: none;
+  transition: background-color 0.15s ease;
+}
+
+.island-bar:active {
+  cursor: grabbing;
+}
+
+.island-bar::before,
+.island-bar::after {
+  flex: none;
+}
+
+.island-bar::before {
+  content: '';
+  order: -2;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+.island-bar::after {
+  content: '状态岛';
+  order: -1;
+  font-weight: 600;
+  margin-right: 2px;
+  white-space: nowrap;
+}
+
+.island-spacer {
+  flex: 1;
+}
+
+/* ===== 分类按钮 ===== */
+.island-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--bg-side);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--font-micro);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.island-cat:hover,
+.island-cat.is-on {
+  color: var(--brand);
+  border-color: var(--brand-line);
+  background: var(--brand-soft);
+}
+
+.island-cat b {
+  font-weight: 600;
+}
+
+.island-cat.is-due {
+  color: var(--brand);
+  border-color: var(--brand-line);
+}
+
+/* ===== 竖排(侧边栏)形态:贴左/右屏边时自动切换 ===== */
+.island-root.is-vertical .island-bar {
+  right: auto;
+  top: 2px;
+  left: 2px;
+  width: 44px;
+  height: 300px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 0;
+  border-radius: var(--radius-pill);
+}
+
+.island-root.is-vertical .island-bar::after {
+  display: none;
+}
+
+.island-root.is-vertical .island-cat {
+  width: 32px;
+  height: 34px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 0;
+  border-radius: var(--radius-s);
+}
+
+.island-root.is-vertical .island-cat b {
+  font-size: 9px;
+  line-height: 1;
+}
+
+/* ===== 浮窗:独立窗口,卡片铺满窗口(尺寸由后端设定) ===== */
+.island-popup {
+  position: fixed;
+  inset: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  overflow: hidden;
+  /* 抽屉式开合:整块卡片从横条下方滑出/滑回,只动 transform(合成层,不触发布局) */
+  contain: layout paint;
+  transform-origin: 50% 0;
+  will-change: transform;
+  transition: transform 210ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* 收起:整块缩回横条下方;多滑 4px 保证 2px 透明余量里不留边 */
+.island-popup.is-closing {
+  transform: translateY(calc(-100% - 4px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .island-popup {
+    transition: none;
+  }
+}
+
+/* ===== 浮层头部 ===== */
+.island-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.island-head-title {
+  font-size: var(--font-sub);
+  font-weight: 600;
+}
+
+.island-count {
+  min-width: 18px;
+  text-align: center;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--brand-soft);
+  border: 1px solid var(--brand-line);
+  color: var(--brand);
+  font-size: var(--font-mini);
+  line-height: 16px;
+}
+
+.island-ico-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.island-ico-btn:hover:not(:disabled) {
+  color: var(--brand);
+  border-color: var(--brand-line);
+}
+
+.island-ico-btn.is-danger:hover:not(:disabled) {
+  color: var(--danger, #d9534f);
+}
+
+.island-ico-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.island-settings {
+  border-radius: 50%;
+}
+
+.island-settings.is-on {
+  color: var(--brand);
+  border-color: var(--brand-line);
+  background: var(--brand-soft);
+}
+
+/* 调宽拖柄:只在设置模式出现,固定在胶囊右端内部,不越出圆角。
+ * 之前的实现忽略了按钮默认底色且定位到 right:-1px,会在圆角外露出一块白矩形。 */
+.island-resize-handle {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  right: 5px;
+  bottom: 8px;
+  width: 10px;
+  padding: 0;
+  border: 1px solid var(--brand-line);
+  border-radius: var(--radius-pill);
+  background: var(--brand-soft);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.island-resize-handle::after {
+  content: '';
+  position: absolute;
+  inset: 5px 3px;
+  border-left: 1px solid var(--brand);
+  border-right: 1px solid var(--brand);
+}
+
+.island-root.is-adjusting .island-bar {
+  padding-right: 22px;
+}
+
+/* ===== 图标网格 ===== */
+/* 高度跟随内容(不再 flex:1 拉满窗口),窗口才能按真实内容收缩;
+ * 内容超出可用高度时仍可滚动。 */
+.island-grid {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  grid-auto-rows: 74px;
+  gap: 6px;
+  align-content: start;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-m);
+  background: var(--bg-main);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.island-grid.is-empty-only,
+.island-grid.is-pins {
+  border-style: solid;
+  border-color: transparent;
+  background: transparent;
+}
+
+.island-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  color: var(--brand);
+  cursor: pointer;
+  touch-action: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.island-tile:hover {
+  background: var(--bg-hover);
+  border-color: var(--border);
+}
+
+.island-tile.is-dragging {
+  opacity: 0.45;
+  border-color: var(--brand-line);
+}
+
+.island-tile-name {
+  max-width: 100%;
+  font-size: var(--font-mini);
+  color: var(--text-1);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 空态:只留一个淡图标,不放说明文本 */
+.island-empty {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-4);
+  opacity: 0.55;
+}
+
+.island-grid.is-empty-only .island-empty {
+  height: 100%;
+}
+
+/* 拖出窗口后的即时反馈 */
+.island-eject-hint {
+  flex: none;
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--brand-line);
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: var(--font-mini);
+}

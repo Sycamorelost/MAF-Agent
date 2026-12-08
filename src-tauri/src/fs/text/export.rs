@@ -58,6 +58,20 @@ fn export_docx_req_in(
         req.base_dir = root.to_path_buf();
     }
     let bytes = docgen::render(&req)?;
+    // OPC 包校验进入导出链路:包结构不合法时宁可不落盘,也不产出打不开的 docx。
+    let violations = docgen::validation::validate_package(&bytes);
+    if !violations.is_empty() {
+        let detail = violations
+            .iter()
+            .take(5)
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("; ");
+        return Err(format!(
+            "导出中止:docx 包校验未通过({} 项):{detail}",
+            violations.len()
+        ));
+    }
     write_atomic(&path, &bytes)?;
     audit("fs_export_docx", rel, bytes.len());
     Ok(WriteResult {

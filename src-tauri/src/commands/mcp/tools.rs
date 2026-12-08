@@ -52,6 +52,14 @@ pub async fn mcp_collect_tools(
     let search_policy = crate::websearch::SearchPolicy::for_session(session_id.as_deref());
     // P1-1:每轮请求开始时恢复「补充检索」额度(联网开启时模型可最多补检 2 次)。
     crate::websearch::reset_search_budget(session_id.as_deref());
+    // V50:Chat 模式只下发对话类工具(联网 / 记忆 / 待办 / 决策 / 会话文档),
+    // 不加载 GUI、不加载任何 MCP server;与 dispatcher 的能力闸门同源。
+    if crate::db::sessions::resolve_mode(session_id.as_deref()) == "chat" {
+        let mut defs = crate::mcp::tool_spec::chat_tool_defs();
+        // 稳定顺序:工具定义位于请求前缀,排序稳定才能命中 prompt cache
+        defs.sort_by(|a, b| a.function.name.cmp(&b.function.name));
+        return Ok(defs);
+    }
     // 联网开启时不隐藏系统托管的搜索工具(有限补检入口);未开启则继续隐藏,
     // 由运行时门槛拒绝绕过工具下发的调用。
     let hide_managed_search = |server: &str, tool: &str| {
@@ -71,9 +79,25 @@ pub async fn mcp_collect_tools(
         ));
     }
 
-    // 2) 完全信任模式:GUI 自动化工具(ui_*)也下发
+    // 统一记忆工具:不受「工具总开关 / 内置工具」影响(否则内置统一记忆形同虚设),
+    // 仍受审批策略约束;按工具名去重,避免与上面的按需下发重复。
+    for def in crate::mcp::tool_spec::memory_tool_defs() {
+        if !out.iter().any(|t| t.function.name == def.function.name) {
+            out.push(def);
+        }
+    }
+
+    // 2) GUI 工具:只读(窗口枚举 / 元素查找 / 截图 / 等待 / 对比)不改变目标状态,
+    //    内置工具开启即下发,任何审批档都能用;动作类(点击 / 写值 / 输入 / 聚焦)仍只在完全信任下下发。
+    if builtin_enabled || full_trust {
+        for def in crate::gui::tools::readonly_tool_defs() {
+            if !out.iter().any(|t| t.function.name == def.function.name) {
+                out.push(def);
+            }
+        }
+    }
     if full_trust {
-        out.extend(crate::gui::tools::tool_defs());
+        out.extend(crate::gui::tools::action_tool_defs());
     }
 
     // 总开关关闭:不再下发 MCP server 工具
@@ -259,5 +283,8 @@ pub async fn mcp_collect_tools(
             catalog.join("、")
         ));
     }
+    // 稳定顺序:按工具名排序,避免 server 枚举/并发收集导致同轮或跨轮顺序漂移。
+    // tools 定义位于请求前缀,顺序稳定才能让 prompt cache 命中。
+    out.sort_by(|a, b| a.function.name.cmp(&b.function.name));
     Ok(out)
 }

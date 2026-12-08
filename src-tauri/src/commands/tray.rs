@@ -69,6 +69,17 @@ pub fn preload(app: &AppHandle) {
 pub fn hide_menu(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(MENU_LABEL) {
         let _ = w.hide();
+        #[cfg(windows)]
+        {
+            use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, ShowWindow};
+            // Tauri 的可见性记账可能与原生窗口状态脱节(例如焦点切换或外部 ShowWindow)。
+            // 此时 hide() 会被当成重复操作跳过，必须按 HWND 再隐藏一次真实窗口。
+            if let Ok(hwnd) = w.hwnd() {
+                unsafe {
+                    let _ = ShowWindow(hwnd, SW_HIDE);
+                }
+            }
+        }
     }
 }
 
@@ -237,6 +248,12 @@ pub fn tray_menu_action(app: AppHandle, action: String) -> Result<(), String> {
         "show" => crate::show_main_window(&app),
         // 切换小窗(与托盘双击同语义)
         "popout" => crate::commands::popout::toggle_popout_from_tray(&app),
+        // 切换桌面状态岛(顶部 920×44 长条)
+        "island" => {
+            crate::commands::island::toggle_island(app.clone())?;
+            // 显示状态岛后再收一次，覆盖菜单与目标窗口焦点切换的跨线程时序。
+            hide_menu(&app);
+        }
         // 仅收起菜单(Esc / 失焦)
         "close" => {}
         "quit" => app.exit(0),

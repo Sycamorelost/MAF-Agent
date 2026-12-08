@@ -20,8 +20,11 @@ mod attachment_guard;
 mod cancel;
 #[path = "mcp/builtin/media/chart.rs"]
 pub(crate) mod chart;
+mod checkpoints;
 mod commands;
+mod creative;
 mod db;
+mod decision;
 mod deliverables;
 mod diagnostics;
 mod doc;
@@ -31,6 +34,7 @@ mod fs;
 mod gui;
 mod mcp;
 mod memory;
+mod modeling;
 mod navguard;
 mod notes_presets;
 mod paths;
@@ -38,12 +42,15 @@ mod presets;
 mod project_rules;
 mod provider;
 mod pty;
+mod research;
 mod retrieval;
 mod settings;
+mod single_instance;
 mod skills;
 mod subagent;
 mod sys;
 mod tasks;
+mod ui;
 mod websearch;
 
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -107,6 +114,8 @@ fn setup_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 
 pub fn run() {
     tauri::Builder::default()
+        // N7:必须是第一个插件(文档要求),否则第二实例检测可能先触发其他插件初始化
+        .plugin(single_instance::init())
         .plugin(tauri_plugin_dialog::init())
         // M-15:顶级导航白名单(必须在静态 main 窗口创建前的 Builder 阶段注册)
         .plugin(navguard::init())
@@ -120,8 +129,11 @@ pub fn run() {
         )))
         .manage(mcp::McpRuntime::default())
         .manage(mcp::ApprovalStore::default())
+        .manage(decision::DecisionStore::default())
         .invoke_handler(commands::all_commands!())
         .setup(|app| {
+            // UI 闭环:内置工具(design_check / debug_run)需要一个全局 AppHandle 来创建隐藏预览窗口。
+            ui::set_app_handle(app.handle().clone());
             if cfg!(debug_assertions) {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()
@@ -208,6 +220,21 @@ pub fn run() {
                 log::warn!("预置知识库种子失败: {e}");
             }
 
+            // 统一记忆:把存量 memory.md 与旧 mcp-memory.jsonl 幂等导入条目表。
+            // 单会话解析失败只跳过该会话,不阻断启动。
+            if let Ok(conn) = db::conn().lock() {
+                if let Err(e) = memory::migrate::migrate_all(&conn) {
+                    log::warn!("记忆迁移失败(已跳过): {e}");
+                }
+                // 候选记忆自动过期:启动时清理超过 TTL 的待确认项(失败不阻断启动)。
+                match memory::entries::expire_candidates(&conn, memory::entries::CANDIDATE_TTL_DAYS)
+                {
+                    Ok(0) => {}
+                    Ok(n) => log::info!("[memory] 已过期 {n} 条候选记忆"),
+                    Err(e) => log::warn!("[memory] 候选过期清理失败: {e}"),
+                }
+            }
+
             // 系统托盘:最小化进托盘后从这里恢复主窗口
             if let Err(e) = setup_tray(app.handle()) {
                 log::error!("tray setup failed: {e}");
@@ -218,6 +245,20 @@ pub fn run() {
             if let Err(e) = crate::commands::popout::preload(app.handle()) {
                 log::warn!("小窗预建失败: {e}");
             }
+
+            // 桌面状态岛(S5):预建隐藏的 920×44 横条窗口(同 popout,setup 阶段建避免白屏)
+            if let Err(e) = crate::commands::island::preload(app.handle()) {
+                log::warn!("状态岛预建失败: {e}");
+            }
+
+            // 状态岛浮窗(中转 / 快捷 / 待办):同样预建,命令线程里现场建会死锁
+            if let Err(e) = crate::commands::island_popup::preload(app.handle()) {
+                log::warn!("状态岛浮窗预建失败: {e}");
+            }
+
+            // 中转站缓存兜底清理:拖出后记录会立即删,缓存副本要等异步传输读完,
+            // 所以启动时统一清掉上次运行残留的「无主」文件
+            std::thread::spawn(crate::commands::island_files::purge_orphans);
 
             // 关闭 Windows Aero Snap:主窗拖到屏幕边缘不再自动放大/分屏
             // (应用内最大化按钮改走 commands::snap_guard::toggle_main_maximize)
@@ -256,6 +297,14 @@ pub fn run() {
                     // 走 popout 的隐藏入口,保证「已打开」记账同步复位,否则会残留为
                     // 「已打开」而再也 show 不出来。
                     crate::commands::popout::hide_popout(window.app_handle());
+                }
+                return;
+            }
+            // 状态岛关闭 → 隐藏而非销毁(保留状态,记账同步复位)
+            if window.label() == "island" {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    crate::commands::island::hide_island(window.app_handle());
                 }
                 return;
             }

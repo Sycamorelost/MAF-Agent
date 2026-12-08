@@ -75,6 +75,20 @@ pub fn readonly_tool_defs() -> Vec<ToolDef> {
             json!({ "type": "object", "properties": {} }),
         ),
         tool(
+            "design_check",
+            "UI 验收聚合检查(只读):静态扫描 CSS/组件源码,报告设计令牌违规(颜色/字号/间距/圆角)、四态缺口;\
+             传 url(本机 dev server)时用隐藏 WebView 采集三档视口(1280/768/420)横向溢出、console 错误、关键元素数量与 axe 可访问性问题。\
+             返回可执行修复清单。UI 任务改完先跑它,再按结果修,最后用 ui_screenshot 对照。",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "要审计的目录(须在工作区内);省略为当前工作区" },
+                    "url": { "type": "string", "description": "可选,本机 dev server 地址(http://localhost:端口)" },
+                    "capture": { "type": "boolean", "description": "是否在采集后短暂显示预览窗口并截图,默认 false" }
+                }
+            }),
+        ),
+        tool(
             "delegate",
             "兼容入口:把独立子任务委派给专项智能体并等待结构化回执。按模板映射 Explorer/Worker/Reviewer 并开放对应白名单工具;子智能体不可再委派。复杂批量任务优先使用 spawn_agents。",
             json!({
@@ -172,6 +186,22 @@ pub fn readonly_tool_defs() -> Vec<ToolDef> {
                     "path": { "type": "string", "description": "检索目录或文件,可留空;支持绝对路径" }
                 },
                 "required": ["query"]
+            }),
+        ),
+        tool(
+            "impact_analyze",
+            "变更影响面分析(只读,Task 模式):解析 TS/JS import 与 Rust use/mod,一跳反向推导受影响文件与建议测试;\
+             返回 confidence(high/medium/low)。改完代码先跑它,优先运行返回的测试,失败再回退全量验证。",
+            json!({
+                "type": "object",
+                "properties": {
+                    "paths": {
+                        "type": "array",
+                        "description": "变更文件路径(工作区相对或绝对,最多 20 个)",
+                        "items": { "type": "string" }
+                    },
+                    "path": { "type": "string", "description": "单个变更文件路径(paths 的简写)" }
+                }
             }),
         ),
         tool(

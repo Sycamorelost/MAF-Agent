@@ -116,12 +116,13 @@ describe('assistant 时间线', () => {
     ]);
   });
 
-  it('共享渲染器把子代理放在两个普通工具之间而非工具组内', () => {
+  it('正文不再渲染普通工具卡片,只保留子代理卡片', () => {
     const content = block('fs_read_text') + block('delegate', '结果') + block('shell_exec');
     const html = renderToStaticMarkup(createElement(AssistantTimeline, { content }));
     expect(html).not.toContain('tool-group');
+    expect(html).not.toContain('tool-trace');
+    expect(html).not.toContain('fs_read_text');
+    expect(html).not.toContain('shell_exec');
     expect(html.match(/subagent-card/g)).toHaveLength(1);
-    expect(html.indexOf('fs_read_text')).toBeLessThan(html.indexOf('子代理'));
-    expect(html.indexOf('子代理')).toBeLessThan(html.indexOf('shell_exec'));
   });
 });

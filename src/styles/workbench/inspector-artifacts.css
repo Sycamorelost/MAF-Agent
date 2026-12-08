@@ -1,0 +1,153 @@
+/* 变更集 / Diff / 回滚 —— 检查器运行页的产物与归因卡片。 */
+
+.insp-change-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: none;
+  border-radius: var(--radius-m);
+  background: var(--bg-surface);
+  padding: var(--space-2) var(--space-3);
+}
+
+.insp-change-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  font-size: var(--font-micro);
+  font-weight: 600;
+  color: var(--text-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insp-change-name:hover {
+  color: var(--brand);
+}
+
+.insp-change-meta {
+  flex: none;
+  font-size: var(--font-mini);
+  color: var(--text-4);
+}
+
+.insp-diff {
+  border: none;
+  border-radius: var(--radius-m);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.insp-diff-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.insp-diff-head .sp {
+  flex: 1;
+}
+
+.insp-diff-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-micro);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.insp-diff-legend {
+  font-size: var(--font-mini);
+  color: var(--text-4);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.insp-diff-legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.insp-diff-legend i.del {
+  background: color-mix(in srgb,var(--err) 45%,transparent);
+}
+
+.insp-diff-legend i.add {
+  background: color-mix(in srgb,var(--ok) 55%,transparent);
+}
+
+.insp-diff-body {
+  max-height: calc(300px * var(--ui-scale));
+  overflow: auto;
+  font-family: var(--font-mono, monospace);
+  font-size: var(--font-mini);
+}
+
+.insp-diff-line {
+  padding: 0 var(--space-2);
+  white-space: pre-wrap;
+  word-break: break-all;
+  color: var(--text-3);
+  line-height: 1.6;
+}
+
+.insp-diff-line.del {
+  background: color-mix(in srgb,var(--err) 10%,transparent);
+  color: var(--err);
+}
+
+.insp-diff-line.add {
+  background: color-mix(in srgb,var(--ok) 12%,transparent);
+  color: var(--text-1);
+}
+
+.insp-rollback {
+  border: none;
+  border-radius: var(--radius-m);
+  background: var(--bg-surface);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-shadow: var(--shadow-card);
+}
+
+.insp-rollback-title {
+  font-size: var(--font-caption);
+  font-weight: 600;
+  color: var(--text-1);
+  word-break: keep-all;
+  overflow-wrap: normal;
+}
+
+.insp-rollback-desc {
+  font-size: var(--font-mini);
+  color: var(--text-3);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.insp-rollback-ops {
+  display: flex;
+  justify-content: center;
+}
+
+.insp-rollback-ops .btn-brand {
+  width: 100%;
+  justify-content: center;
+}
+
+.insp-rollback-ops .btn-ghost {
+  border-color: var(--border);
+}

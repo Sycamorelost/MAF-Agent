@@ -22,6 +22,7 @@ export function McpView() {
     startingAll,
     wsRoot,
     backupCount,
+    settings,
     onToggleMirror,
     onToggleTools,
     onToggleBuiltin,
@@ -39,6 +40,7 @@ export function McpView() {
     onResetWorkspace,
     onOpenWorkspace,
     onOpenBackups,
+    onSecretScan,
     onDiagnose,
   } = useMcpSettings();
 
@@ -60,8 +62,10 @@ export function McpView() {
       <ToolCapabilityCard
         cfg={cfg}
         mode={policy.mode}
+        secretScan={settings?.secret_scan ?? 'warn'}
         onToggleTools={onToggleTools}
         onToggleBuiltin={onToggleBuiltin}
+        onSecretScan={(v) => void onSecretScan(v)}
       />
 
       <WorkspaceSettingsCard

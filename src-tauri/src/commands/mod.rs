@@ -5,16 +5,29 @@ pub mod attachment;
 pub mod attachment_center;
 pub mod attachment_quota;
 pub mod attachment_rejects;
+pub mod checkpoints;
 pub mod datadir;
+pub mod decision;
 pub mod deliverable;
+pub mod design;
 pub mod devserver;
 pub mod devverify;
 pub mod devworkbench;
 pub mod diagnostics;
 pub mod doc;
+pub mod docfile;
 pub mod export;
 pub mod fs;
 pub mod gui;
+pub mod impact;
+pub mod island;
+pub mod island_actions;
+pub mod island_drag;
+pub mod island_files;
+pub mod island_popup;
+pub mod island_store;
+pub mod island_transfer;
+pub mod island_window;
 pub mod mcp;
 pub mod mcp_diagnosis;
 pub mod memory;
@@ -26,14 +39,16 @@ pub mod preview_source;
 pub mod preview_zip;
 pub mod projects;
 pub mod provider;
+pub mod review;
+pub mod rules;
 pub mod search;
 pub mod search_attachments;
 pub mod settings;
 pub mod snap_guard;
+pub mod task_board;
 pub mod tasks;
 pub mod terminal;
 pub mod tray;
-pub mod docfile;
 pub mod tutorial;
 pub mod websearch;
 /// 汇总所有 command handler,供 Builder.invoke_handler 注册。
@@ -47,6 +62,7 @@ macro_rules! all_commands {
             crate::commands::memory::crud::list_sessions,
             crate::commands::memory::crud::get_session,
             crate::commands::memory::crud::session_get_todos,
+            crate::commands::memory::todos::todo_append,
             crate::commands::memory::crud::rename_session,
             crate::commands::memory::crud::clone_session,
             crate::commands::memory::crud::session_export_file,
@@ -64,6 +80,7 @@ macro_rules! all_commands {
             crate::commands::memory::crud::set_session_web_search,
             crate::commands::memory::crud::set_session_workbench_mode,
             crate::commands::memory::crud::set_session_permission_mode,
+            crate::commands::memory::crud::set_session_mode,
             // message
             crate::commands::memory::crud::append_message,
             crate::commands::memory::crud::list_messages,
@@ -95,8 +112,41 @@ macro_rules! all_commands {
             crate::commands::memory::crud::set_session_memory_strategy,
             crate::commands::memory::diff::read_memory_version,
             crate::commands::memory::diff::memory_budget_status,
+            // 统一记忆中心(M0–M7):条目 CRUD / 候选 / 关系 / 版本 / 注入 / 导入导出 / 设置
+            crate::commands::memory::entries::memory_entries_list,
+            crate::commands::memory::entries::memory_entry_create,
+            crate::commands::memory::entries::memory_entry_upsert,
+            crate::commands::memory::entries::memory_entry_update,
+            crate::commands::memory::entries::memory_entry_delete,
+            crate::commands::memory::entries::memory_entry_set_status,
+            crate::commands::memory::entries::memory_entry_promote,
+            crate::commands::memory::entries::memory_entry_versions,
+            crate::commands::memory::entries::memory_entry_rollback,
+            crate::commands::memory::entries::memory_similar,
+            crate::commands::memory::entries::memory_relations_list,
+            crate::commands::memory::entries::memory_relation_upsert,
+            crate::commands::memory::entries::memory_relation_delete,
+            crate::commands::memory::entries::memory_compose,
+            crate::commands::memory::entries::memory_stats,
+            crate::commands::memory::entries::memory_scope_text,
+            crate::commands::memory::entries::memory_render_scope,
+            crate::commands::memory::entries::memory_clear_scope,
+            crate::commands::memory::entries::memory_audit_list,
+            crate::commands::memory::entries::memory_expire_candidates,
+            crate::commands::memory::entries::memory_export,
+            crate::commands::memory::entries::memory_import,
+            crate::commands::memory::entries::memory_settings_get,
+            crate::commands::memory::entries::memory_settings_save,
             crate::commands::settings::get_settings,
             crate::commands::settings::save_settings,
+            // 会话需求决策(M5):待处理 / 提交 / 自动决策 / 取消 / 偏好
+            crate::commands::decision::decision_pending,
+            crate::commands::decision::decision_recent,
+            crate::commands::decision::decision_submit,
+            crate::commands::decision::decision_auto,
+            crate::commands::decision::decision_cancel,
+            crate::commands::decision::decision_get_policy,
+            crate::commands::decision::decision_set_policy,
             // 数据目录(可自定义)
             crate::commands::datadir::get_data_dir,
             crate::commands::datadir::pick_data_dir,
@@ -195,6 +245,21 @@ macro_rules! all_commands {
             crate::commands::tasks::task_update,
             crate::commands::tasks::task_set_plan,
             crate::commands::tasks::task_delete,
+            // N5:项目规则来源(会话头徽标)
+            crate::commands::rules::rules_inspect,
+            // N1:跨会话任务总览
+            crate::commands::task_board::task_board_list,
+            // N2:会话文件检查点
+            crate::commands::checkpoints::checkpoint_create,
+            crate::commands::checkpoints::checkpoint_list,
+            crate::commands::checkpoints::checkpoint_restore,
+            crate::commands::checkpoints::checkpoint_restore_to_message,
+            crate::commands::checkpoints::checkpoint_delete,
+            // N4:评审与诊断
+            crate::commands::review::review_summary,
+            crate::commands::review::review_export,
+            // N3:影响面分析(检查器验证卡)
+            crate::commands::impact::impact_analyze,
             // 通用导出(另存为令牌 / 打印导出 PDF)
             crate::commands::export::pick_save_path,
             crate::commands::export::export_pdf,
@@ -206,6 +271,37 @@ macro_rules! all_commands {
             crate::commands::popout::toggle_popout,
             crate::commands::popout::popout_open_state,
             crate::commands::popout::set_popout_alpha,
+            // 桌面状态岛(S5):横条窗口 + 中转 / 快捷方式
+            crate::commands::island::toggle_island,
+            crate::commands::island::island_state,
+            crate::commands::island::island_stats,
+            crate::commands::island_window::island_dock,
+            crate::commands::island_window::island_capture,
+            crate::commands::island_popup::island_popup_show,
+            crate::commands::island_popup::island_popup_hide,
+            crate::commands::island_popup::island_popup_toggle,
+            crate::commands::island_popup::island_popup_hold,
+            crate::commands::island_popup::island_popup_fit,
+            crate::commands::island_files::island_pick_files,
+            crate::commands::island_files::island_drop_paths,
+            crate::commands::island_transfer::island_stash_clear,
+            crate::commands::island_transfer::island_stash_remove,
+            crate::commands::island_transfer::island_stash_open,
+            crate::commands::island_transfer::island_stash_reveal,
+            crate::commands::island_transfer::island_stash_reveal_source,
+            crate::commands::island_transfer::island_stash_export,
+            crate::commands::island_transfer::island_stash_eject,
+            crate::commands::island_transfer::island_stash_drag,
+            crate::commands::island_transfer::island_open_stash_dir,
+            crate::commands::island_actions::island_actions,
+            crate::commands::island_actions::island_open_session,
+            crate::commands::island_actions::island_open_settings,
+            crate::commands::island::island_stash_list,
+            crate::commands::island::island_pins_list,
+            crate::commands::island::island_pins_add,
+            crate::commands::island::island_pins_remove,
+            crate::commands::island::island_pins_reorder,
+            crate::commands::island_transfer::island_pin_open,
             // 文件阅读器:整份读取(不设字符上限)
             crate::commands::docfile::doc_read_text,
             // 窗口行为:最大化 / 还原(关闭 Aero Snap 后仍需保留按钮能力)
@@ -226,6 +322,9 @@ macro_rules! all_commands {
             crate::commands::devworkbench::dev_project_profile_clear_cache,
             // M5 本机 HTTP 健康探测(仅回环地址)
             crate::commands::devverify::dev_http_probe,
+            // UI 闭环:静态设计审计 + 隐藏 WebView 渲染采集
+            crate::commands::design::dev_design_audit,
+            crate::commands::design::dev_preview_probe,
             // M5 开发服务器进程监管器(启动/停止/状态/列表)
             crate::commands::devserver::dev_server_start,
             crate::commands::devserver::dev_server_stop,

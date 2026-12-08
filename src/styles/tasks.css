@@ -1,0 +1,309 @@
+/* 任务中心(/tasks):按对话归集的任务总览 —— 页面骨架、筛选与分组。
+   颜色全部走主题 token(亮/暗主题自动适配),尺寸全部走 --ui-scale(界面缩放)。
+   单卡样式见 tasks-card.css。 */
+
+.tasks-page {
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  color: var(--text-2);
+}
+
+/* ---------- 顶部:标题 + 指标 ---------- */
+.tc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.tc-title { min-width: 0; }
+.tc-title h1 {
+  margin: 0;
+  color: var(--text-1);
+  font-size: var(--font-h2);
+  letter-spacing: 0.01em;
+}
+.tc-title p {
+  margin: var(--space-1) 0 0;
+  color: var(--text-3);
+  font-size: var(--font-caption);
+}
+.tc-kpis {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.tc-kpi {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: calc(26px * var(--ui-scale));
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--text-3);
+  font-size: var(--font-micro);
+}
+.tc-kpi b { color: var(--text-1); font-size: var(--font-caption); }
+.tc-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: calc(28px * var(--ui-scale));
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg-surface);
+  color: var(--text-2);
+  font-size: var(--font-caption);
+  cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
+}
+.tc-refresh:hover { color: var(--brand); border-color: var(--brand-line); }
+
+/* ---------- 工具栏:筛选 + 搜索 ---------- */
+.tc-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.tc-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 2px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--bg-side);
+}
+.tc-tab {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(4px * var(--ui-scale));
+  height: calc(24px * var(--ui-scale));
+  padding: 0 calc(10px * var(--ui-scale));
+  border: 0;
+  border-radius: calc(var(--radius-m) - 2px);
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--font-caption);
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+.tc-tab:hover { color: var(--text-1); }
+.tc-tab.active {
+  background: var(--bg-surface);
+  color: var(--brand);
+  font-weight: 600;
+  box-shadow: var(--shadow-card);
+}
+.tc-tab em {
+  font-style: normal;
+  color: var(--text-4);
+  font-size: var(--font-micro);
+}
+.tc-tab.active em { color: var(--brand); }
+.tc-search {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 1 1 calc(220px * var(--ui-scale));
+  max-width: calc(340px * var(--ui-scale));
+  height: calc(30px * var(--ui-scale));
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--bg-surface);
+  color: var(--text-4);
+}
+.tc-search:focus-within {
+  border-color: var(--brand-line);
+  box-shadow: 0 0 0 2px var(--brand-soft);
+}
+.tc-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text-1);
+  font-size: var(--font-caption);
+}
+.tc-search input::placeholder { color: var(--text-4); }
+.tc-search-clear {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(18px * var(--ui-scale));
+  height: calc(18px * var(--ui-scale));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg-hover);
+  color: var(--text-3);
+  cursor: pointer;
+}
+.tc-search-clear:hover { color: var(--text-1); }
+
+/* ---------- 状态提示 ---------- */
+.tc-error {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--err) 45%, var(--border));
+  border-radius: var(--radius-s);
+  background: var(--err-soft);
+  color: var(--err);
+  font-size: var(--font-caption);
+}
+/* 任务数超过后端上限(300)时的截断提示:只做信息提示,不阻断操作 */
+.tc-trunc {
+  padding: var(--space-1) var(--space-3);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-s);
+  background: var(--bg-hover);
+  color: var(--text-3);
+  font-size: var(--font-caption);
+}
+.tc-empty {
+  padding: var(--space-6) var(--space-4);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-m);
+  color: var(--text-4);
+  font-size: var(--font-caption);
+  text-align: center;
+}
+.tc-empty p { margin: 0; }
+.tc-reset {
+  margin-top: var(--space-2);
+  height: calc(26px * var(--ui-scale));
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg-surface);
+  color: var(--text-2);
+  font-size: var(--font-caption);
+  cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
+}
+.tc-reset:hover { color: var(--brand); border-color: var(--brand-line); }
+
+/* ---------- 对话分组 ---------- */
+.tc-groups { display: flex; flex-direction: column; gap: var(--space-3); }
+.tc-group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.tc-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-side) 70%, var(--bg-surface));
+}
+.tc-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-1);
+  font-size: var(--font-sub);
+  font-weight: 600;
+  cursor: pointer;
+}
+.tc-group-title:hover .tc-group-name { color: var(--brand); }
+.tc-group-name {
+  max-width: calc(420px * var(--ui-scale));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tc-group-project {
+  flex: 0 1 auto;
+  max-width: calc(180px * var(--ui-scale));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 calc(6px * var(--ui-scale));
+  border: 1px solid var(--brand-line);
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+  font-size: var(--font-micro);
+  font-weight: 400;
+}
+.tc-group-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  font-size: var(--font-micro);
+}
+.tc-pill {
+  display: inline-flex;
+  align-items: center;
+  height: calc(20px * var(--ui-scale));
+  padding: 0 calc(6px * var(--ui-scale));
+  border-radius: 999px;
+  background: var(--bg-hover);
+  color: var(--text-3);
+}
+.tc-pill.warn { background: var(--warn-soft); color: var(--warn); }
+.tc-pill.done { background: var(--ok-soft); color: var(--ok); }
+.tc-group-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: calc(22px * var(--ui-scale));
+  padding: 0 calc(8px * var(--ui-scale));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg-surface);
+  color: var(--text-3);
+  font-size: var(--font-micro);
+  cursor: pointer;
+  transition: color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
+}
+.tc-group-open:hover { color: var(--brand); border-color: var(--brand-line); }
+.tc-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(300px * var(--ui-scale)), 1fr));
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+/* ---------- 缩放/窄窗适配 ---------- */
+@media (max-width: 1100px) {
+  .tc-cards { grid-template-columns: repeat(auto-fill, minmax(calc(260px * var(--ui-scale)), 1fr)); }
+}
+@media (max-width: 720px) {
+  .tasks-page { padding: var(--space-2); }
+  .tc-cards { grid-template-columns: minmax(0, 1fr); }
+  .tc-group-name { max-width: calc(200px * var(--ui-scale)); }
+  .tc-search { flex-basis: 100%; max-width: none; }
+  /* 窄窗下内容区很窄:筛选条换行,避免出现横向滚动或被裁掉 */
+  .tc-tabs { width: 100%; flex-wrap: wrap; overflow-x: visible; }
+  .tc-tab { flex: 0 1 auto; }
+}

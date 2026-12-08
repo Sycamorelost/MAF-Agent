@@ -1,13 +1,9 @@
-//! 内置工具按需接入。
-//!
-//! 目标:每轮只下发「核心工具 + 本会话已加载工具 + 当前消息相关分组」,
+//! 内置工具按需接入:每轮只下发「核心工具 + 已加载工具 + 相关分组」,
 //! 而不是把 30+ 个工具定义全量塞给模型(约占输入 token 的 80%)。
 //!
-//! 加载路径有三条:
-//! 1. 核心集:读写文件、shell、时间、任务清单、交付卡,几乎每轮都会用到;
-//! 2. 关键词预取:按最近一条用户消息与附件命中分组,省掉一次额外工具轮;
-//! 3. 显式加载:模型调用 `tool_load` 按组名/工具名加载,写入 `session_tools`
-//!    后本轮立即生效,并在本会话后续对话中保持。
+//! 三条加载路径:核心集(文件/shell/时间/清单/交付卡);关键词预取(按最近一条
+//! 用户消息与附件命中分组);显式加载(`tool_load` 按组名/工具名,写 `session_tools`
+//! 后本轮立即生效并在本会话保持)。
 
 use std::collections::HashSet;
 
@@ -20,6 +16,7 @@ const CORE: &[&str] = &[
     "get_now",
     "skill_load",
     "present",
+    "request_user_decision",
     "todo_write",
     "todo_read",
     "fs_list",
@@ -31,107 +28,10 @@ const CORE: &[&str] = &[
     "shell_exec",
 ];
 
-/// 按需分组:组名 → 工具名。`tool_load` 的参数可直接用组名。
-const GROUPS: &[(&str, &[&str])] = &[
-    (
-        "doc",
-        &["doc_search", "doc_read", "doc_list", "file_extract"],
-    ),
-    ("docx", &["doc_generate", "fs_export_docx"]),
-    ("sheet", &["fs_export_xlsx"]),
-    ("slides", &["slides_export"]),
-    ("code", &["code_map", "code_search"]),
-    (
-        "media",
-        &[
-            "image_generate",
-            "image_compose",
-            "diagram_export",
-            "chart_export",
-            "ocr_extract",
-        ],
-    ),
-    (
-        "batch",
-        &["fs_write_begin", "fs_write_chunk", "fs_write_finish"],
-    ),
-    (
-        "files",
-        &["fs_delete", "fs_restore", "zip_list", "zip_extract"],
-    ),
-    (
-        "sys",
-        &["sys_overview", "sys_processes", "sys_disks", "sys_networks"],
-    ),
-    ("web", &["web_fetch"]),
-    (
-        "agent",
-        &["delegate", "spawn_agents", "agent_status", "agent_worktree"],
-    ),
-    ("test", &["test_run", "task_output", "task_stop"]),
-];
-
-/// 关键词 → 分组。只做「预取」,漏判时模型仍可通过 `tool_load` 补齐。
-const TRIGGERS: &[(&str, &[&str])] = &[
-    (
-        "doc",
-        &["附件", "上传的文档", "pdf", "这个文件", "文档里", "资料"],
-    ),
-    (
-        "docx",
-        &[
-            "报告",
-            "论文",
-            "总结",
-            "方案",
-            "合同",
-            "说明书",
-            "白皮书",
-            "手册",
-            "纪要",
-            "简历",
-            "写作",
-            "word",
-            "docx",
-            "文档",
-        ],
-    ),
-    (
-        "sheet",
-        &["表格", "excel", "xlsx", "csv", "报表", "数据表", "统计表"],
-    ),
-    ("slides", &["ppt", "演示", "幻灯片", "汇报", "路演", "答辩"]),
-    (
-        "media",
-        &[
-            "图片",
-            "配图",
-            "海报",
-            "封面",
-            "流程图",
-            "架构图",
-            "思维导图",
-            "数据图表",
-            "柱状图",
-            "折线图",
-            "ocr",
-            "识别文字",
-            "截图",
-        ],
-    ),
-    (
-        "sys",
-        &["进程", "内存", "磁盘", "系统信息", "cpu", "网络接口"],
-    ),
-    ("files", &["压缩", "解压", "zip", "删除文件", "恢复文件"]),
-    ("web", &["网址", "链接", "网页", "http://", "https://"]),
-    (
-        "agent",
-        &["委派", "子智能体", "子代理", "并行调研", "独立审查"],
-    ),
-    ("test", &["运行测试", "构建验证", "后台任务"]),
-    ("batch", &["大文件", "几十万", "分批写"]),
-];
+/// 分组与关键词触发表单独存放,见同目录 on_demand_groups.rs。
+#[path = "on_demand_groups.rs"]
+mod groups;
+use groups::{GROUPS, TRIGGERS};
 
 /// 全部内置工具定义(含 `tool_load` 自身)。
 pub(crate) fn all_builtin_defs() -> Vec<ToolDef> {
@@ -140,17 +40,15 @@ pub(crate) fn all_builtin_defs() -> Vec<ToolDef> {
     defs
 }
 
-/// 某会话首轮应下发的内置工具。
-///
+/// 某会话首轮应下发的内置工具。///
 /// `allow_write = false`(写入/执行开关关闭)时退回只读工具全集,与旧行为一致;
 /// 否则核心集 + 已加载 + 历史用过 + 关键词预取按需下发。
 /// 智能体工具白名单存在时直接按白名单下发(白名单本身就是精选集,不再二次裁剪)。
 pub fn collect_session_defs(session_id: Option<&str>, allow_write: bool) -> Vec<ToolDef> {
     if !allow_write {
-        return crate::mcp::tool_spec::readonly_tool_defs()
-            .into_iter()
-            .filter(|d| d.function.name != "tool_load")
-            .collect();
+        let mut defs = crate::mcp::tool_spec::readonly_tool_defs();
+        defs.retain(|d| d.function.name != "tool_load");
+        return defs;
     }
     let all = all_builtin_defs();
     if let Some(policy) = session_id.and_then(agent_policy) {
@@ -256,6 +154,10 @@ pub fn exec_load(args: &Value, session_id: Option<&str>) -> (String, bool) {
     if let Some(policy) = agent_policy(sid) {
         wanted.retain(|n| policy.contains(n));
     }
+    // V50:chat 模式不允许把本机工具加载进来(执行闸门之外再收一层工具面)
+    if super::mode_gate::restrict_load(Some(sid), &mut wanted) {
+        return ("Chat 模式不加载本机工具,请切换到 Task 模式。".into(), false);
+    }
     if wanted.is_empty() {
         return (
             "没有可加载的工具:请用组名(如 docx/sheet/media/slides)或已存在的工具名。".into(),
@@ -292,13 +194,22 @@ fn heuristic_names(text: &str) -> HashSet<String> {
     let lower = text.to_lowercase();
     let mut names = HashSet::new();
     for (group, keywords) in TRIGGERS {
-        if keywords.iter().any(|k| lower.contains(k))
+        if keywords.iter().any(|k| keyword_hit(&lower, k))
             && let Some((_, tools)) = GROUPS.iter().find(|(g, _)| g == group)
         {
             names.extend(tools.iter().map(|s| s.to_string()));
         }
     }
     names
+}
+
+/// 短英文关键词(如 `ui`)按词边界匹配,避免命中 build / require;中文与长词仍用子串。
+fn keyword_hit(lower: &str, keyword: &str) -> bool {
+    if keyword.len() > 2 || !keyword.is_ascii() {
+        return lower.contains(keyword);
+    }
+    let mut words = lower.split(|c: char| !c.is_ascii_alphanumeric());
+    words.any(|w| w == keyword)
 }
 
 /// 最近一条用户消息(含附件标记),用于关键词预取。

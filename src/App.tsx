@@ -24,6 +24,9 @@ import './styles/chat.css';
 import './styles/phase.css';
 import './styles/tools.css';
 import './styles/memory.css';
+import './styles/memory-center.css';
+import './styles/memory-preview.css';
+import './styles/memory-graph.css';
 import './styles/settings.css';
 import './styles/workbench.css';
 import './styles/docwin.css';
@@ -40,8 +43,13 @@ const NotesPage = lazy(() => import('./pages/NotesPage'));
 const AttachmentsPage = lazy(() => import('./pages/AttachmentsPage'));
 const ArchivePage = lazy(() => import('./pages/ArchivePage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+// N1:跨会话任务总览(懒加载,进入前不增加首屏)
+const TasksPage = lazy(() => import('./pages/TasksPage'));
 // 工作区:主窗口内 1–6 分栏(会话 / 文件阅读器混排)
 const WorkspacePage = lazy(() => import('./pages/WorkspacePage'));
+// 桌面状态岛(S5):920×44 横条独立窗口,懒加载避免进入主包
+const IslandApp = lazy(() => import('./components/island/IslandApp'));
+const IslandPopup = lazy(() => import('./components/island/IslandPopup'));
 
 /** 首页门:工作台页已并入会话页,首页永远是 HomePage。 */
 function HomeGate() {
@@ -154,6 +162,7 @@ function MainApp() {
                 <Route path="/knowledge" element={<NotesPage />} />
                 <Route path="/notes" element={<NotesPage />} />
                 <Route path="/attachments" element={<AttachmentsPage />} />
+                <Route path="/tasks" element={<TasksPage />} />
                 <Route path="/archive" element={<ArchivePage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
@@ -214,8 +223,8 @@ export default function App() {
   const label = getCurrentWindow().label;
 
   useEffect(() => {
-    // 托盘菜单窗口只需要主题与样式,不做会话/Provider 初始化
-    if (label === 'tray-menu') return;
+    // 托盘菜单 / 状态岛窗口只需要自身样式,不做会话/Provider 初始化
+    if (label === 'tray-menu' || label === 'island') return;
     // 应用名称固定为 myAgent;显式同步原生标题栏,避免任务栏/Alt-Tab 显示 dev server 地址
     // 文档窗/多会话窗用各自的原生标题,不能被主窗名称覆盖
     if (label === 'main') {
@@ -229,6 +238,17 @@ export default function App() {
     // 启动即加载 Provider 模板与 Key 状态:漏掉这步会让全部模型选择器显示「未配置」
     void loadProviders();
 
+    // 外部工具(脚本/编辑器)直接改库后,切回窗口时补一次轻量刷新:
+    // WebView2 不响应 F5 重载,只靠挂载加载会让侧栏长期显示已不存在的会话
+    let lastSync = Date.now();
+    const onFocus = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastSync < 3000) return;
+      lastSync = Date.now();
+      void refreshSessions();
+    };
+    window.addEventListener('focus', onFocus);
+
     // H-1:保存/删除 Key、增删模板、拉取模型、改单模型配置后,
     // 后端广播 providers_changed,前端同步刷新全局 store。
     let unlisten: (() => void) | undefined;
@@ -239,6 +259,7 @@ export default function App() {
       unlisten = un;
     });
     return () => {
+      window.removeEventListener('focus', onFocus);
       unlisten?.();
     };
   }, [refreshSessions, loadProviders, label]);
@@ -248,6 +269,28 @@ export default function App() {
     return (
       <ErrorBoundary>
         <TrayMenu />
+      </ErrorBoundary>
+    );
+  }
+
+  // 桌面状态岛(S5):横条窗口只渲染横条,三个面板是独立的浮窗
+  if (label === 'island') {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={null}>
+          <IslandApp />
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+
+  // 状态岛浮窗(中转 / 快捷 / 待办):独立透明小窗,内容按事件切换
+  if (label === 'island-popup') {
+    return (
+      <ErrorBoundary>
+        <Suspense fallback={null}>
+          <IslandPopup />
+        </Suspense>
       </ErrorBoundary>
     );
   }

@@ -1,0 +1,279 @@
+/* 侧栏(与会话同层,参与 flex 布局,不悬浮):展开态 = 品牌 + 导航 + 会话列表 + 设置 */
+/* 抽屉容器常驻挂载,靠宽度收放实现「唤出 / 关闭」双向动画;
+   无边界/阴影/圆角,与主区同层 */
+.side-drawer{
+  flex:0 0 auto;height:100%;display:flex;overflow:hidden;
+  width:var(--sidebar-w);margin-right:calc(10px * var(--ui-scale));
+  transition:width var(--drawer-dur) var(--drawer-ease),
+             margin-right var(--drawer-dur) var(--drawer-ease),
+             opacity var(--drawer-dur) var(--drawer-ease);
+}
+/* 关闭态:宽度收拢到 0 并淡出;visibility 延迟到动画结束,避免收起过程中还能聚焦 */
+.side-drawer.closed{
+  width:0;margin-right:0;opacity:0;visibility:hidden;
+  transition:width var(--drawer-dur) var(--drawer-ease),
+             margin-right var(--drawer-dur) var(--drawer-ease),
+             opacity var(--drawer-dur) var(--drawer-ease),
+             visibility 0s linear var(--drawer-dur);
+}
+/* 拖拽调宽时关闭过渡,保证跟手 */
+.side-drawer.dragging{transition:none}
+
+.sidebar{
+  position:relative;
+  width:var(--sidebar-w);flex:0 0 var(--sidebar-w);height:100%;
+  /* 融入最底层:不用 --bg-side 独立铺色,透出身后 .window 的 --bg-main,
+     与主面板同一平面,不再呈现独立悬浮图层 */
+  background:transparent;
+  display:flex;flex-direction:column;
+  /* 三段式:side-top(固定顶) + side-scroll(中间滚) + side-bottom(固定底)
+     右侧不留额外 padding —— 让子元素直接贴右边界 */
+  padding:0 0 0 calc(var(--pad-x-narrow) * .5);
+  transition:transform var(--drawer-dur) var(--drawer-ease);
+}
+/* 顶部固定区:搜索 + 新对话,全宽胶囊 + 贴顶部 + 右侧与会话区同高 */
+.side-top{flex:none;padding:0 0 var(--space-2) 0;display:flex;gap:var(--space-1)}
+/* 搜索图标按钮(侧栏顶,打开弹出面板) */
+.side-search-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:calc(36px * var(--ui-scale));height:calc(36px * var(--ui-scale));flex:none;
+  border:1px solid var(--btn-border);border-radius:var(--btn-r);
+  background:var(--btn-bg);color:var(--text-3);
+  cursor:pointer;transition: background var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
+  box-sizing:border-box;
+}
+.side-search-btn:hover{background:var(--bg-hover);color:var(--brand)}
+.side-search-btn:active{transform:translateY(1px)}
+/* 底部固定区:设置按钮,全宽胶囊 + 贴底部 */
+.side-bottom{flex:none;padding:var(--space-2) 0 0 0}
+/* 关闭时整栏向左滑出,与容器收窄同步 → 真正的抽屉推出/拉回 */
+.side-drawer.closed .sidebar{transform:translateX(-100%)}
+/* 抽屉统一动效:主面板切换与侧栏同源(同一时长/缓动) */
+@keyframes drawer-in-right{
+  from{opacity:0;transform:translateX(10px)}
+  to{opacity:1;transform:none}
+}
+/* 展开态右缘拖拽把手(200–320px,双击复位) */
+.side-resize{
+  position:absolute;top:0;right:0;bottom:0;width:calc(5px * var(--ui-scale));z-index:var(--z-base);
+  cursor:col-resize;touch-action:none;background:transparent;transition: background var(--motion-base) var(--ease-out);
+}
+.side-resize:hover{background:var(--brand-line)}
+.side-head-actions{display:flex;align-items:center;gap:var(--space-1);flex:none}
+/* 「新对话」主按钮:全宽胶囊,贴顶 */
+.side-new{
+  display:flex;align-items:center;justify-content:center;gap:var(--space-1);
+  width:100%;height:calc(36px * var(--ui-scale));flex:none;
+  border:1px solid var(--btn-border);border-radius:var(--btn-r);
+  background:var(--btn-bg);color:var(--text-1);
+  font-family:var(--font);font-size:var(--font-sub);font-weight:600;
+  cursor:pointer;transition: background var(--motion-base) var(--ease-out), transform var(--motion-fast) var(--ease-out);
+  box-sizing:border-box;
+}
+.side-new:hover{background:var(--bg-hover)}
+.side-new:active{transform:translateY(1px)}
+.side-new svg{flex:none}
+/* 导航区:一级入口(设置固定底部) */
+.nav-rail{display:flex;flex-direction:column;gap:2px;width:100%;flex:none;margin-top:var(--space-2)}
+.nav-rail.foot{margin-top:0;padding-top:0}
+.nav-rail .nav-item{
+  width:100%;min-height:calc(34px * var(--ui-scale));
+  border-left:none;border-radius:var(--radius-s);
+  color:var(--text-1);font-weight:500;
+}
+.nav-rail .nav-item:hover{background:var(--bg-hover);color:var(--text-1)}
+.nav-rail .nav-item.active{
+  background:var(--brand-soft);color:var(--brand-deep);
+  border-left-color:transparent;font-weight:600;
+}
+.nav-rail .nav-item:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+/* 会话区:展开态下显示 */
+.side-sec{display:flex;flex-direction:column;padding-top:var(--space-2)}
+.side-sec-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-1);padding:0 var(--space-1) var(--space-2)}
+.side-sec-title{font-size:var(--font-sub);font-weight:800;color:var(--text-3);letter-spacing:.02em}
+/* 区块标题可点击折叠(项目/会话) */
+.side-sec-toggle{
+  display:flex;align-items:center;gap:var(--space-1);
+  flex:1;min-width:0;padding:0;border:none;background:transparent;
+  color:inherit;font:inherit;text-align:left;cursor:pointer;
+}
+.side-sec-toggle .chevron{flex:none;color:var(--text-4);transition: transform var(--motion-base) var(--ease-out)}
+.side-sec-toggle .chevron.down{transform:rotate(90deg)}
+.side-sec-count{
+  flex:none;min-width:calc(16px * var(--ui-scale));padding:0 calc(5px * var(--ui-scale));border-radius:999px;
+  background:var(--bg-hover);color:var(--text-4);
+  font-size:var(--font-mini);font-weight:600;line-height:calc(16px * var(--ui-scale));text-align:center;
+}
+/* 项目区块:与下方会话区共用一个滚动容器,不再单独限高/内部滚动 */
+.side-proj-sec{
+  display:flex;flex-direction:column;
+  padding-top:var(--space-2);border-top:1px solid var(--border);
+}
+/* 面板折叠:统一的收起/展开小按钮与折叠后的窄条入口 */
+.panel-toggle{
+  width:calc(22px * var(--ui-scale));height:calc(22px * var(--ui-scale));padding:0;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  border:none;background:transparent;color:var(--text-3);
+  border-radius:var(--radius-s);cursor:pointer;transition: var(--transition-ui);
+}
+.panel-toggle:hover{background:var(--bg-hover);color:var(--text-1)}
+.side-section{margin-top:var(--space-5)}
+.side-label{font-size:var(--font-micro);color:var(--text-3);font-weight:500;padding:0 0 var(--space-2);display:flex;align-items:center;gap:var(--space-1)}
+.side-item{
+  display:flex;align-items:center;gap:var(--space-2);
+  padding:var(--space-2) var(--pad-x-narrow);border-radius:var(--radius-s);
+  font-size:var(--font-sub);color:var(--text-1);
+  cursor:pointer;transition: var(--transition-ui);
+  white-space:nowrap;overflow:hidden;
+}
+.side-item:hover{background:var(--bg-hover);color:var(--text-1)}
+.side-item.on{background:var(--bg-active);color:var(--text-1)}
+.side-item .txt{overflow:hidden;text-overflow:ellipsis;flex:1}
+/* 侧栏内联重命名输入框(双击标题触发) */
+.side-item .side-rename{
+  flex:1;min-width:0;
+  font:inherit;color:var(--text-1);
+  background:var(--bg-main);
+  border:1px solid var(--brand);border-radius:var(--radius-s);
+  padding: calc(4px * var(--ui-scale)) calc(8px * var(--ui-scale));outline:none;
+}
+
+/* 顶部栏已移除:搜索/新建对话收进标题栏玻璃 pill(Topbar 组件已删除);
+   模型选择器已从会话头迁移到输入条右端(样式见 chat.css .composer-model) */
+
+/* 主区 stage */
+.stage{flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable;padding:var(--space-6) var(--pad-x) var(--space-4);display:flex;flex-direction:column;align-items:center}
+.stage::-webkit-scrollbar{width:calc(4px * var(--ui-scale))}
+.stage::-webkit-scrollbar-thumb{background:var(--border-strong);border-radius:2px}
+.stage::-webkit-scrollbar-thumb:hover{background:var(--text-3)}
+
+/* 欢迎语 */
+.hex-orb{
+  width:calc(44px * var(--ui-scale));height:calc(44px * var(--ui-scale));background:var(--brand);
+  clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
+  display:flex;align-items:center;justify-content:center;
+  color:#fff;font-size:calc(var(--font-h2) * 1.125);font-weight:700;
+  box-shadow:0 10px 26px rgba(27,108,168,.35);
+  animation: float var(--motion-float) ease-in-out infinite;
+}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.greeting{margin-top:var(--space-6);font-size:calc(var(--font-hero) * 1.2);font-weight:650;letter-spacing:-.3px;color:var(--text-1);text-align:center;animation: float 4.5s ease-in-out infinite}
+
+/* 空状态卡片组 */
+.cards{
+  margin-top:var(--space-8);display:flex;gap:var(--space-3);
+  max-width:calc(820px * var(--ui-scale));width:100%;align-items:stretch;
+}
+.card{
+  border:1px solid var(--btn-border);background:var(--btn-bg);
+  border-radius:var(--radius-xl);
+  padding:var(--space-4);cursor:pointer;
+  box-shadow:var(--shadow-card);
+  transition: transform var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out);
+}
+.card:hover{box-shadow:var(--shadow-card-h);transform:translateY(-2px);border-color:var(--border-strong)}
+.card-dark{background:var(--ink);color:#fff;border-color:var(--ink)}
+.card-dark:hover{background:var(--ink-hover)}
+
+/* 输入框（Composer）:宽度与阅读列同轴(720px),由 1px 线 + 双层阴影形成浮起感 */
+.composer{width:100%;max-width:var(--composer-max-w);margin-top:auto;margin-left:auto;margin-right:auto;padding-top:var(--space-6)}
+/* 输入卡:统一 1px 浅灰线 + 双层小阴影(会话页/首页/工作台同一 token) */
+.composer-box{
+  border:1px solid var(--composer-border);background:var(--bg-surface);
+  border-radius:var(--radius-xl);
+  box-shadow:var(--shadow-composer);
+  transition: border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out);
+}
+/* 聚焦只改线色,不再叠 2px ring + 1px border 的双重描边 */
+.composer-box:focus-within{border-color:var(--brand-line);box-shadow:var(--shadow-composer)}
+.composer-box textarea{
+  width:100%;border:none;outline:none;resize:none;background:transparent;
+  font-family:var(--font);font-size:var(--font-body);
+  color:var(--text-1);padding:var(--space-3) var(--pad-x) var(--space-2);line-height:1.55;max-height:calc(420px * var(--ui-scale));
+}
+.composer-box textarea::placeholder{color:var(--text-4)}
+/* 输入框高度拖拽把手:置于外框顶部,上下拖动调整 textarea 高度 */
+.composer-resize{
+  height:calc(8px * var(--ui-scale));flex-shrink:0;cursor:ns-resize;
+  display:flex;align-items:center;justify-content:center;
+  touch-action:none;
+}
+.composer-resize::after{
+  content:"";width:calc(40px * var(--ui-scale));height:calc(3px * var(--ui-scale));border-radius:2px;
+  background:var(--border-strong);opacity:.35;
+  transition: opacity var(--motion-base) var(--ease-out), background var(--motion-base) var(--ease-out);
+}
+.composer-resize:hover::after,.composer-resize.dragging::after{opacity:1;background:var(--brand)}
+.composer-bar{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-2) var(--space-3);flex-wrap:wrap;row-gap:var(--space-1)}
+
+/* 状态标签(设计稿 04 · 通用组件):会话头 / 分支 / 子任务共用 */
+.tag{
+  display:inline-flex;align-items:center;gap:var(--space-1);
+  padding:var(--space-1) var(--space-2);border-radius:var(--radius-s);
+  background:var(--bg-side);border:1px solid var(--border);
+  font-size:var(--font-micro);color:var(--text-2);white-space:nowrap;
+}
+.tag.brand{background:var(--brand-soft);border-color:var(--brand-line);color:var(--brand-deep)}
+.tag.ok{background:var(--ok-soft);border-color:transparent;color:var(--ok)}
+.tag.warn{background:var(--warn-soft);border-color:transparent;color:var(--warn)}
+.tag.err{background:var(--err-soft);border-color:transparent;color:var(--err)}
+
+/* 工具胶囊小按钮:高度/内边距统一走 chip 度量 */
+.tool-chip{
+  display:inline-flex;align-items:center;gap:var(--space-1);flex:0 0 auto;
+  height:var(--ctl-h);padding:0 var(--ctl-pad);
+  border:1px solid var(--btn-border);background:var(--btn-bg);
+  border-radius:var(--radius-s);
+  font-size:var(--font-caption);color:var(--text-2);line-height:1;white-space:nowrap;
+  cursor:pointer;font-family:var(--font);
+  transition: var(--transition-ui);
+}
+.tool-chip:hover{background:var(--bg-hover)}
+.tool-chip.on{border-color:var(--brand-line);background:var(--brand-soft);color:var(--brand-deep)}
+
+/* 教程卡 */
+.tutorial{
+  border:1px solid var(--brand-line);border-left:4px solid var(--brand);
+  background:var(--brand-soft);
+  border-radius:var(--radius-s);
+  margin-top:var(--space-3);
+}
+.tut-head{
+  display:flex;align-items:center;gap:var(--space-2);
+  padding:var(--space-2) var(--space-3);
+  cursor:pointer;user-select:none;
+  border-radius:var(--radius-s);
+}
+.tut-head .ti{
+  width:calc(18px * var(--ui-scale));height:calc(18px * var(--ui-scale));background:var(--brand);color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  font-size:var(--font-mini);font-weight:700;flex-shrink:0;
+  border-radius:var(--radius-s);
+}
+.tut-head .tt{font-size:var(--font-caption);font-weight:600;color:var(--brand-deep)}
+.tut-head .ts{font-size:var(--font-micro);color:var(--text-3);flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tut-head .arr{color:var(--text-3);transition: var(--transition-ui);font-size:var(--font-caption)}
+.tutorial.open .tut-head .arr{transform:rotate(180deg)}
+.tut-body{display:none;padding:0 var(--space-3) var(--space-3);border-top:1px dashed var(--brand-line)}
+.tutorial.open .tut-body{display:block}
+.tut-body .step{margin-top:var(--space-3)}
+.tut-body .st{font-size:var(--font-caption);color:var(--text-2);margin-bottom:var(--space-2)}
+.copyline{
+  display:flex;align-items:center;background:var(--bg-surface);
+  border:1px solid var(--border);border-radius:var(--radius-s);
+  font-family:var(--font-mono);font-size:var(--font-micro);color:var(--text-2);
+  margin-top:var(--space-2);
+}
+.copyline code{flex:1;padding:var(--space-2);overflow-x:auto;white-space:nowrap}
+.copyline button{
+  border:none;border-left:1px solid var(--border);
+  background:var(--bg-side);
+  font-size:var(--font-micro);color:var(--brand-deep);
+  padding:var(--space-2);cursor:pointer;flex-shrink:0;font-family:var(--font);
+  border-radius:0 var(--radius-s) var(--radius-s) 0;
+}
+.copyline button:hover{background:var(--brand-soft)}
+/* 教程卡列表(md 驱动,迭代 D7.2) */
+.tutorial-list{display:flex;flex-direction:column;gap:var(--space-2);margin-top:var(--space-3)}
+.tutorial-list .tutorial{margin-top:0}
+.tut-head .arr svg{display:block}

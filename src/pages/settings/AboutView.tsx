@@ -4,18 +4,41 @@ import { useEffect, useState } from 'react';
 
 import logoUrl from '../../assets/logo.png';
 import { getFailureCounts } from '../../lib/ipc/diagnostics';
-import { CN_NUM, TERMS } from './constants';
+import { CN_NUM } from './constants';
 
 export interface AboutViewProps {
   appVersion: string;
 }
 
+interface TermItem {
+  text: string;
+  bullets?: string[];
+}
+
+interface Term {
+  no: number;
+  name: string;
+  items: TermItem[];
+}
+
 export function AboutView({ appVersion }: AboutViewProps) {
   const [failures, setFailures] = useState(0);
+  // 条款是静态长文本,放 public/legal/terms.json 由运行时读取:不占首屏 JS 预算,改文案无需重新打包
+  const [terms, setTerms] = useState<Term[] | null>(null);
   useEffect(() => {
     getFailureCounts()
       .then((c) => setFailures(c.emit + c.event_log + c.audit))
       .catch(() => setFailures(0));
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    fetch('legal/terms.json')
+      .then((r) => (r.ok ? (r.json() as Promise<Term[]>) : Promise.reject(new Error(String(r.status)))))
+      .then((t) => alive && setTerms(t))
+      .catch(() => alive && setTerms([]));
+    return () => {
+      alive = false;
+    };
   }, []);
 
   return (
@@ -31,9 +54,7 @@ export function AboutView({ appVersion }: AboutViewProps) {
           <div className="set-product-tagline">
             本地优先的智能体框架,专为学习与调研打造。完全免费、无广告、无内购。
           </div>
-          <div className="set-product-ver">
-            MAF 旗下软件交流 QQ 群:1729082 · 开发者:梧桐吾桐及其团队
-          </div>
+          <div className="set-product-ver">MAF 旗下软件交流 QQ 群:1729082 · 开发者:梧桐吾桐及其团队</div>
           <div className="set-product-ver">
             凭据存储:API Key 与 MCP 请求头以 DPAPI(Windows)/ AES-GCM 加密保存,仅当前系统用户可读。
           </div>
@@ -50,20 +71,31 @@ export function AboutView({ appVersion }: AboutViewProps) {
         <div className="set-card-h">本次更新{appVersion ? ` · v${appVersion}` : ''}</div>
         <div className="set-card-b">
           <p>
-            <b>项目开发工作台：</b>
-            会话检查器扩展为工具 / 终端 / 运行 / 计划 / 性能五个页签,支持分屏对照与统一预览。
+            <b>文学创作项目 `novel_project`：</b>
+            在工作区维护 <code>.novel/project.json</code>（人物卡 / 关系 / 世界观 / 大纲 / 章节 / 伏笔 / 文风卡），
+            <code>audit</code> 输出五类冲突表（未登记人物、伏笔未回收、时间倒序、禁用词、未登记大纲），
+            <code>ngram</code> 做本地 Dice 相似度自查并导出 AI 生成声明。
           </p>
           <p>
-            <b>行为口径归一：</b>
-            体积与时间文案统一、状态订阅收敛、数据库写入降开销,高频操作更流畅。
+            <b>文献检索 `paper_search`：</b>
+            接 arXiv Atom / PubMed E-utilities / Semantic Scholar Graph 三个源，Crossref verify 返回
+            Verified / Unverified / Failed 三态；15 分钟 TTL 缓存 + 500ms 限速，不伪造元数据。
           </p>
           <p>
-            <b>质量清理：</b>
-            下线无人使用的 MCP 能力令牌,删除死代码与冗余依赖;修复引用区间号、导航失败被吞等问题。
+            <b>未核验引用硬阻断：</b>
+            证据条目新增 <code>verified</code> 字段，正文引用 <code>[n]</code>{' '}
+            时若该条目未通过 verify → 错误级阻断，禁止在未核验时把引用当事实断言。
           </p>
           <p>
-            <b>安全加固：</b>
-            附件导入改为会话级物理隔离,工具审计日志对密钥形态脱敏。
+            <b>一致性与校验：</b>
+            docChartAudit 校验 ```chart / ```echarts 围栏 JSON + 正文数字比对；公式引用双向校验；建模 / 写作 /
+            科研评测 13 题（modeling 6 + writing 4 + science 3）；统计字段强制 2 项必备（样本量 / 效应量 /
+            置信区间）。
+          </p>
+          <p>
+            <b>质量与取舍：</b>
+            拆分超限源文件统一体积预算；新增单实例（第二次启动唤起已有窗口后退出）；
+            明确不建 LaTeX/PDF 双排版避免与 docx/OMML 管线重复。
           </p>
         </div>
       </div>
@@ -92,7 +124,7 @@ export function AboutView({ appVersion }: AboutViewProps) {
             <h3 className="set-term-h">核心开源组件</h3>
             <div className="set-term-body">
               <p>
-                <b>桌面与应用框架：</b>Tauri、@tauri-apps/api(Apache-2.0 OR MIT);React、React DOM、React
+                <b>桌面与应用框架：</b>Tauri（Apache-2.0 OR MIT），含 tray-icon 与 single-instance；@tauri-apps/api(Apache-2.0 OR MIT);React、React DOM、React
                 Router、Zustand、Virtua、xterm.js(终端)、dnd-kit(拖拽分屏)(MIT);TypeScript(Apache-2.0)、Vite(MIT)。
               </p>
               <p>
@@ -175,8 +207,8 @@ export function AboutView({ appVersion }: AboutViewProps) {
           </section>
 
           <p className="set-term-foot">
-            OCR 调用 Windows 系统自带能力,不捆绑识别模型,可用语言取决于系统已安装的 OCR 语言包。
-            本应用以 Apache License 2.0 开源发布,源码见
+            OCR 调用 Windows 系统自带能力,不捆绑识别模型,可用语言取决于系统已安装的 OCR 语言包。 本应用以
+            Apache License 2.0 开源发布,源码见
             <span className="mono">https://github.com/Sycamorelost/MAF-Agent</span>,
             许可证与第三方声明见仓库根目录 LICENSE / NOTICE。以上声明仅用于致谢与合规披露,不构成担保。
           </p>
@@ -187,10 +219,12 @@ export function AboutView({ appVersion }: AboutViewProps) {
       <div className="set-card">
         <div className="set-card-h">
           myAgent 使用条款
-          <span className="st date">最近更新日期:2026 年 12 月 03 日</span>
+          <span className="st date">最近更新日期:2026 年 12 月 08 日</span>
         </div>
         <div className="set-card-b set-terms">
-          {TERMS.map((t) => (
+          {terms === null && <p className="set-term-body">正在加载条款…</p>}
+          {terms?.length === 0 && <p className="set-term-body">条款内容未能加载,请重新打开本页。</p>}
+          {terms?.map((t) => (
             <section key={t.no} className="set-term">
               <h3 className="set-term-h">
                 第{CN_NUM[t.no]}条 · {t.name}

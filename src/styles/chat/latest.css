@@ -1,0 +1,62 @@
+/* 非底端回到最新：固定在会话右侧留白，不占正文列中央。
+   U6:统一右缘安全区 —— 有纲要轨时让出 24px,窄容器逐步回收,避免与轨/浮层重叠。 */
+.chat-latest {
+  position: absolute;
+  right: calc(46px * var(--ui-scale));
+  top: 68%;
+  z-index: var(--z-base);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(36px * var(--ui-scale));
+  height: calc(36px * var(--ui-scale));
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--brand);
+  box-shadow: var(--shadow-soft);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: var(--transition-ui);
+}
+.chat-latest:hover {
+  background: var(--brand-soft);
+  border-color: var(--brand-line);
+}
+.chat-latest:active {
+  background: var(--bg-active);
+  transform: translateY(-50%) scale(0.96);
+}
+.chat-latest-dot {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  border: 1px solid var(--bg-surface);
+}
+@container (max-width: 1280px) {
+  .chat-latest {
+    right: calc(38px * var(--ui-scale));
+  }
+}
+@container (max-width: 1024px) {
+  .chat-latest {
+    right: var(--space-2);
+    top: 60%;
+  }
+}
+@container (max-width: 860px) {
+  .chat-latest {
+    right: var(--space-2);
+    top: auto;
+    bottom: calc(104px * var(--ui-scale));
+    transform: none;
+  }
+  .chat-latest:active {
+    transform: scale(0.96);
+  }
+}

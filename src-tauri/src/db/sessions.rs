@@ -7,6 +7,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::db;
 
+/// 空会话清理(时间判定 + 宽限期删除)已拆到 session_cleanup;
+/// 这里保持 `sessions::delete_if_empty / prune_empty` 的历史调用路径不变。
+pub use super::session_cleanup::{delete_if_empty, prune_empty};
+
 /// 会话行(与表结构对齐)。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SessionRow {
@@ -36,6 +40,8 @@ pub struct SessionRow {
     pub project_id: Option<String>,
     /// 是否已归档(V41):归档后从会话列表隐藏,但数据与会话属性完全保留
     pub archived: bool,
+    /// 会话运行模式(V50):'chat' / 'task' / ''(空 = 按工作区推断)
+    pub mode: String,
 }
 
 pub(crate) fn row_to_session(r: &rusqlite::Row) -> rusqlite::Result<SessionRow> {
@@ -56,10 +62,11 @@ pub(crate) fn row_to_session(r: &rusqlite::Row) -> rusqlite::Result<SessionRow> 
         permission_mode: r.get(13)?,
         project_id: r.get(14)?,
         archived: r.get::<_, i64>(15)? != 0,
+        mode: r.get(16)?,
     })
 }
 
-pub(crate) const SELECT_COLS: &str = "id, title, created, updated, model_id, memory_version, system_prompt, max_context_messages, web_search_enabled, memory_injection_strategy, agent_id, active_branch, workbench_mode, permission_mode, project_id, archived";
+pub(crate) const SELECT_COLS: &str = "id, title, created, updated, model_id, memory_version, system_prompt, max_context_messages, web_search_enabled, memory_injection_strategy, agent_id, active_branch, workbench_mode, permission_mode, project_id, archived, mode";
 
 pub fn get(id: &str) -> Result<Option<SessionRow>, String> {
     let conn = db::conn().lock().map_err(|e| e.to_string())?;
@@ -190,58 +197,11 @@ pub fn set_agent(id: &str, agent_id: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 
-/// 合法的工作台模式覆盖值(V24 / D16)。
-pub const WORKBENCH_MODES: [&str; 3] = ["inherit", "chat", "work"];
-
-/// 更新会话级工作台模式覆盖(V24 / D16):inherit / chat / work。非法值报错。
-pub fn set_workbench_mode(id: &str, mode: &str) -> Result<(), String> {
-    if !WORKBENCH_MODES.contains(&mode) {
-        return Err(format!(
-            "invalid workbench_mode: {mode}(可选:{})",
-            WORKBENCH_MODES.join("/")
-        ));
-    }
-    let conn = db::conn().lock().map_err(|e| e.to_string())?;
-    conn.execute(
-        "UPDATE sessions SET workbench_mode=?1 WHERE id=?2",
-        rusqlite::params![mode, id],
-    )
-    .map_err(|e| e.to_string())?;
-    Ok(())
-}
-
-/// 合法的权限档覆盖值(V25 / D11):inherit = 跟随全局 mcp-approval.json。
-pub const PERMISSION_MODES: [&str; 4] = ["inherit", "ask", "workspace", "full"];
-
-/// 更新会话级权限档覆盖(V25 / D11)。非法值报错。
-pub fn set_permission_mode(id: &str, mode: &str) -> Result<(), String> {
-    if !PERMISSION_MODES.contains(&mode) {
-        return Err(format!(
-            "invalid permission_mode: {mode}(可选:{})",
-            PERMISSION_MODES.join("/")
-        ));
-    }
-    let conn = db::conn().lock().map_err(|e| e.to_string())?;
-    conn.execute(
-        "UPDATE sessions SET permission_mode=?1 WHERE id=?2",
-        rusqlite::params![mode, id],
-    )
-    .map_err(|e| e.to_string())?;
-    Ok(())
-}
-
-/// 读取会话级权限档覆盖(供工具调度器逐调用查询);会话不存在或 inherit 都返回 None。
-pub fn permission_mode_override(id: &str) -> Option<String> {
-    let conn = db::conn().lock().ok()?;
-    let mode: String = conn
-        .query_row(
-            "SELECT permission_mode FROM sessions WHERE id=?1",
-            [id],
-            |r| r.get(0),
-        )
-        .ok()?;
-    (mode != "inherit").then_some(mode)
-}
+// 工作台 / 权限档 / 运行模式三类覆盖值读写已拆到 session_overrides;
+// 这里保持 `sessions::xxx` 的历史调用路径不变。
+pub use super::session_overrides::{
+    apply_mode, resolve_mode, set_mode, set_permission_mode, set_workbench_mode,
+};
 
 /// 把会话归入指定项目(V29 / P8.1)。None / 空串 = 移出项目(归入未分类)。
 /// 绑定成功后自动:有 project → 注入 guard prompt;无 project → 移除旧 guard。
@@ -327,59 +287,15 @@ pub fn delete(id: &str) -> Result<(), String> {
     let _ = conn.execute("DELETE FROM session_events WHERE session_id=?1", [id]);
     // M2:产物记录同样无外键,随会话清理
     let _ = conn.execute("DELETE FROM deliverables WHERE session_id=?1", [id]);
+    // M5:需求决策记录随会话删除(先取消未解决项,避免留下永久 pending)
+    let _ = crate::db::decisions::cancel_pending_for(&conn, id);
+    let _ = conn.execute("DELETE FROM decisions WHERE session_id=?1", [id]);
+    // M7 生命周期:会话级记忆条目/版本/关系随会话删除;项目/全局条目保留,
+    // source_session 作为孤儿来源继续可追溯。
+    let _ = crate::memory::entries::purge_scope(&conn, "session", id);
     conn.execute("DELETE FROM sessions WHERE id=?1", [id])
         .map_err(|e| e.to_string())?;
     Ok(())
-}
-
-/// 仅当会话没有任何消息且已过宽限期时删除,返回是否已删。空对话默认不保留。
-/// 宽限期避免误删「刚创建还没发第一条消息」的会话:
-/// React StrictMode 开发模式下 effect 会执行「挂载→清理→再挂载」,
-/// 离开页触发的 removeIfEmpty 若无宽限会把当前正在使用的新会话秒删。
-pub fn delete_if_empty(id: &str) -> Result<bool, String> {
-    const GRACE_SECS: i64 = 60;
-    let conn = db::conn().lock().map_err(|e| e.to_string())?;
-    let cutoff = (chrono::Local::now() - chrono::Duration::seconds(GRACE_SECS)).to_rfc3339();
-    let cnt: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM messages WHERE session_id=?1",
-            [id],
-            |r| r.get(0),
-        )
-        .map_err(|e| e.to_string())?;
-    if cnt > 0 {
-        return Ok(false);
-    }
-    let n = conn
-        .execute(
-            "DELETE FROM sessions WHERE id=?1 AND updated < ?2",
-            rusqlite::params![id, cutoff],
-        )
-        .map_err(|e| e.to_string())?;
-    Ok(n > 0)
-}
-
-/// 批量清理空会话(0 条消息且 updated 早于 grace_secs 秒前),返回被删会话 id 列表。
-/// grace 避免误删「刚创建还没发第一条消息」的会话(先建会话后发消息的链路)。
-pub fn prune_empty(grace_secs: i64) -> Result<Vec<String>, String> {
-    let conn = db::conn().lock().map_err(|e| e.to_string())?;
-    let cutoff = (chrono::Local::now() - chrono::Duration::seconds(grace_secs.max(0))).to_rfc3339();
-    let mut stmt = conn
-        .prepare(
-            "SELECT id FROM sessions WHERE updated < ?1 AND archived=0 \
-             AND NOT EXISTS (SELECT 1 FROM messages WHERE messages.session_id = sessions.id)",
-        )
-        .map_err(|e| e.to_string())?;
-    let ids: Vec<String> = stmt
-        .query_map([cutoff], |r| r.get(0))
-        .map_err(|e| e.to_string())?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| e.to_string())?;
-    for id in &ids {
-        conn.execute("DELETE FROM sessions WHERE id=?1", [id])
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(ids)
 }
 
 /// 仅供内部复用(测试或迁移),不暴露给前端。

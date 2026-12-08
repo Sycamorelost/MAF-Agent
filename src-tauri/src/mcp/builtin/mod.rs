@@ -16,15 +16,22 @@ use serde_json::Value;
 use crate::mcp::shell::ExecCtl;
 
 mod code_tools;
+mod debug_run;
 mod delegate;
+mod design;
 mod doc_generate;
 #[cfg(test)]
 mod doc_generate_tests;
 mod docs;
 mod fs_tools;
+mod math_check;
+mod math_run;
 #[cfg(test)]
 mod matrix_tests;
 mod media;
+mod memory_tools;
+mod novel_project;
+mod paper_search;
 #[cfg(test)]
 mod roundtrip_tests;
 mod shell;
@@ -40,7 +47,7 @@ pub(crate) fn is_builtin_tool(name: &str) -> bool {
 
 /// 内置工具是否需要人工审批。写入/执行类工具(来自 `WRITE_TOOL_NAMES`)一律审批;
 /// 只读工具默认免打扰,但 D3 起「指向工作区外本机文件」的只读工具也需审批
-/// (见 `reads_outside_workspace`)。GUI 工具不在此列(由「完全信任」总开关在执行期直接拒绝)。
+/// (见 `reads_outside_workspace`)。GUI 工具不在此列:只读免审批,动作类由执行期要求「完全信任」。
 pub(crate) fn builtin_needs_approval(name: &str) -> bool {
     crate::mcp::tool_spec::WRITE_TOOL_NAMES.contains(name)
 }
@@ -124,6 +131,11 @@ pub(crate) async fn execute_builtin_with(
     orchestration: Option<&crate::subagent::SubagentContext>,
     ctl: ExecCtl<'_>,
 ) -> (String, bool) {
+    // 统一记忆工具:同步 SQLite 读写,直接走条目表(豁免工具总开关,但仍受审批约束)。
+    if memory_tools::handles(name) {
+        return memory_tools::exec(name, args, session_id);
+    }
+
     // GUI 自动化:UIA / SendInput 都是阻塞调用,隔离到阻塞线程池,避免卡住 tokio worker
     if crate::gui::tools::is_gui_tool(name) {
         let tool = name.to_string();
@@ -189,6 +201,9 @@ pub(crate) async fn execute_builtin_with(
     if media::handles(name) {
         return media::exec(name, args, session_id).await;
     }
+    if design::handles(name) {
+        return design::exec(args, session_id).await;
+    }
 
     match name {
         "get_now" => {
@@ -206,12 +221,22 @@ pub(crate) async fn execute_builtin_with(
         "agent_status" => delegate::status(args, orchestration),
         "agent_worktree" => delegate::worktree(args, orchestration).await,
         "present" => crate::deliverables::present(session_id, args),
+        // M5:决策卡必须由会话运行时(dispatcher + DecisionStore)创建,这里只做兜底说明。
+        "request_user_decision" => (
+            "request_user_decision 需要在会话运行时中执行,当前调用缺少用户上下文。".into(),
+            false,
+        ),
         "skill_load" => crate::skills::exec_load(args, session_id),
         "tool_load" => crate::mcp::on_demand::exec_load(args, session_id),
         "shell_exec" => shell::exec(args, trust_shell, session_id, ctl).await,
         "task_output" => shell::output(args),
         "task_stop" => shell::stop(args).await,
         "test_run" => test_run::exec(args, session_id, ctl).await,
+        "math_run" => math_run::exec(args, session_id, ctl).await,
+        "math_check" => math_check::exec(args, session_id),
+        "novel_project" => novel_project::exec(args, session_id),
+        "paper_search" => paper_search::exec(args, session_id).await,
+        "debug_run" => debug_run::exec(args, session_id, ctl).await,
         _ => ("未知内置工具".into(), false),
     }
 }

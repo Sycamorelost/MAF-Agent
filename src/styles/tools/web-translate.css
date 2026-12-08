@@ -42,8 +42,8 @@
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 6px;
+  gap: calc(4px * var(--ui-scale));
+  padding: 2px calc(6px * var(--ui-scale));
   font-size: var(--font-micro);
   color: var(--text-4);
   border-radius: var(--radius-s);

@@ -1,18 +1,21 @@
 //! GUI 自动化能力(Tauri host 侧):窗口枚举 + UI Automation + 模拟输入。
 //!
 //! 安全模型(逐层):
-//! 1. 默认关闭(`data/gui-policy.json` 的 `enabled=false`),关闭时所有 ui_* 工具直接报错;
-//! 2. 仅允许白名单进程(进程名精确匹配,大小写不敏感);
-//! 3. 动作类工具(点击/写值/输入/聚焦)必须经过 HITL 审批;
+//! 1. 只读工具(窗口枚举 / 元素查找 / 截图 / 等待 / 对比)免审批,任何审批档可用;
+//! 2. 动作类工具(点击 / 写值 / 输入 / 聚焦)仅在「完全信任」审批档下可用;
+//! 3. 仅允许白名单进程(进程名精确匹配,大小写不敏感);截图按窗口句柄/标题,不读进程内容;
 //! 4. 元素句柄带 TTL 与数量上限,过期需重新查找,防止拿着陈旧句柄乱点。
 
 #[cfg(windows)]
 pub mod input;
 pub mod policy;
 pub mod registry;
+pub mod screenshot;
+pub mod tool_defs;
 pub mod tools;
 #[cfg(windows)]
 pub mod uia;
+pub mod wait;
 
 // 非 Windows:UIA / SendInput 不可用,提供同签名占位实现(调用直接报错),保证跨平台可编译
 #[cfg(not(windows))]

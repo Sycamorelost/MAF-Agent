@@ -19,6 +19,8 @@ export interface SidebarMenuContext {
   onRequestDeleteProject: (state: DeleteProjectState) => void;
   /** 归档项目(级联归档其会话) */
   onArchiveProject: (p: ProjectRow) => void;
+  /** 打开记忆中心「项目」视图(项目记忆 + 共享上下文) */
+  onOpenProjectMemory: (p: ProjectRow) => void;
   onStartRenameSession: (s: SessionRow) => void;
   onRequestDeleteSession: (s: SessionRow) => void;
   onSetSessionProject: (sessionId: string, projectId: string | null) => void;
@@ -39,6 +41,8 @@ export function buildProjectMenu(p: ProjectRow, ctx: SidebarMenuContext): MenuIt
     { key: 'change-folder', label: '更换工作文件夹…',
       onClick: () => ctx.onChangeProjectPath(p) },
     { divider: true, key: 's2' },
+    { key: 'project-memory', label: '项目记忆',
+      onClick: () => ctx.onOpenProjectMemory(p) },
     { key: 'rename', label: '重命名项目',
       onClick: () => ctx.onStartRenameProject(p) },
     { key: 'archive', label: '归档项目',

@@ -240,25 +240,31 @@ export function PreviewHost({
   // 分发 renderer
   return (
     <div className={`preview-host pv-level-${level} ${className}`}>
-      <div className="pv-header">
-        <span className="pv-name" title={descriptor.name}>{descriptor.name}</span>
-        <span className="pv-renderer-badge">{descriptor.renderer}</span>
-        <span className="pv-size">{formatBytes(descriptor.size)}</span>
-        {physicalPath && (descriptor.renderer === 'markdown' || descriptor.renderer === 'text') && (
-          <button
-            type="button"
-            className="pv-newwin"
-            onClick={() => {
-              // 与 Trae 编辑器组一致:文件作为工作区的一个分栏,与会话混排。
-              // 这里用 hash 跳转而非 useNavigate:预览组件在弹窗/小窗里也可能渲染,不依赖路由上下文。
-              openDocPane({ path: physicalPath, name: descriptor.name, sessionId });
-              if (typeof window !== 'undefined') window.location.hash = '#/workspace';
-            }}
-            title="在工作区分栏中阅读/编辑"
-          >分栏打开</button>
-        )}
-      </div>
-      <PreviewActionBar descriptor={descriptor} handlers={handlers} sourceMode={sourceMode} />
+      {/* 头部与操作栏作为固定顶栏:弹窗内只让正文滚动。
+          thumb 层是消息内缩略图,只保留渲染本体,不重复文件名/操作栏。 */}
+      {level !== 'thumb' && (
+        <div className="pv-topbar">
+          <div className="pv-header">
+            <span className="pv-name" title={descriptor.name}>{descriptor.name}</span>
+            <span className="pv-renderer-badge">{descriptor.renderer}</span>
+            <span className="pv-size">{formatBytes(descriptor.size)}</span>
+            {physicalPath && (descriptor.renderer === 'markdown' || descriptor.renderer === 'text') && (
+              <button
+                type="button"
+                className="pv-newwin"
+                onClick={() => {
+                  // 与 Trae 编辑器组一致:文件作为工作区的一个分栏,与会话混排。
+                  // 这里用 hash 跳转而非 useNavigate:预览组件在弹窗/小窗里也可能渲染,不依赖路由上下文。
+                  openDocPane({ path: physicalPath, name: descriptor.name, sessionId });
+                  if (typeof window !== 'undefined') window.location.hash = '#/workspace';
+                }}
+                title="在工作区分栏中阅读/编辑"
+              >分栏打开</button>
+            )}
+          </div>
+          <PreviewActionBar descriptor={descriptor} handlers={handlers} sourceMode={sourceMode} />
+        </div>
+      )}
       <div className="pv-body">
         {office
           ? renderOffice(office)
@@ -268,7 +274,7 @@ export function PreviewHost({
               : renderPreview(descriptor.renderer, content, descriptor, target, reason)
             : <div className="pv-empty">没有可显示的内容</div>}
       </div>
-      {descriptor.warnings.length > 0 && (
+      {level !== 'thumb' && descriptor.warnings.length > 0 && (
         <div className="pv-warnings">
           {descriptor.warnings.map((w, i) => <span key={i} className="pv-warn-chip">⚠ {w}</span>)}
         </div>

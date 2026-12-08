@@ -122,12 +122,38 @@ impl WatcherRegistry {
                             Ok(()) => continue,
                             // 静默窗口结束:广播一次最终状态
                             Err(RecvTimeoutError::Timeout) => {
+                                // D2:外部编辑未处于编辑态时自动采用 —— 把文件回读为条目。
+                                // 条目对齐失败只告警:文件是用户内容,优先保留。
+                                if let Ok(text) =
+                                    std::fs::read_to_string(memory_path(&debounce_sid))
+                                    && let Ok(conn) = crate::db::conn().lock()
+                                    && let Err(e) = super::migrate::apply_markdown(
+                                        &conn,
+                                        "session",
+                                        &debounce_sid,
+                                        &text,
+                                        "import",
+                                    )
+                                {
+                                    log::warn!(
+                                        "[memory] 外部编辑回读条目失败({}): {e}",
+                                        debounce_sid
+                                    );
+                                }
                                 crate::diagnostics::safe_emit(
                                     &debounce_app,
                                     "memory_changed",
                                     serde_json::json!({
-                                        "session_id": debounce_sid,
+                                        "session_id": debounce_sid.as_str(),
                                         "debounced": true,
+                                    }),
+                                );
+                                crate::diagnostics::safe_emit(
+                                    &debounce_app,
+                                    "memory_entries_changed",
+                                    serde_json::json!({
+                                        "scope": "session",
+                                        "owner_id": debounce_sid.as_str(),
                                     }),
                                 );
                                 // 反向同步:外部编辑器改了 frontmatter 的 conversation → 更新 sessions.title

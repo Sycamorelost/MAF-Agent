@@ -4,13 +4,17 @@ import type { ApprovalMode, McpConfig } from '../../lib/ipc/mcp';
 export function ToolCapabilityCard({
   cfg,
   mode,
+  secretScan,
   onToggleTools,
   onToggleBuiltin,
+  onSecretScan,
 }: {
   cfg: McpConfig;
   mode: ApprovalMode;
+  secretScan: 'off' | 'warn' | 'block';
   onToggleTools: (enabled: boolean) => void;
   onToggleBuiltin: (enabled: boolean) => void;
+  onSecretScan: (value: 'off' | 'warn' | 'block') => void;
 }) {
   const fullTrust = mode === 'full';
   const enabledServers = cfg.servers.filter((s) => s.enabled).length;
@@ -67,8 +71,10 @@ export function ToolCapabilityCard({
         </div>
         <div className="mcp-cap-row">
           <span className="mcp-cap-name">GUI 自动化</span>
-          <b className="mcp-cap-val">{fullTrust ? '已解锁' : '关闭'}</b>
-          <span className="mcp-cap-desc">窗口枚举 / 元素查找 / 点击输入,仅完全信任下可用</span>
+          <b className="mcp-cap-val">{fullTrust ? '只读 + 动作' : '只读'}</b>
+          <span className="mcp-cap-desc">
+            窗口枚举 / 元素查找 / 截图 / 等待免审批;点击 / 写值 / 输入 / 聚焦需「完全信任」
+          </span>
         </div>
         <div className="mcp-cap-row">
           <span className="mcp-cap-name">MCP Server</span>
@@ -92,6 +98,25 @@ export function ToolCapabilityCard({
 
       <div className="mcp-time-hint">
         工具总开关只控制是否随请求下发工具;审批档位(逐次审批 / 工作区 / 完全信任)独立控制执行前是否询问,两者互不影响。
+      </div>
+
+      {/* N6:写入前的密钥扫描(仅 Task 模式) */}
+      <label className="mcp-builtin-toggle">
+        <span>密钥扫描(写入工具前检查 OpenAI Key / GitHub Token / 私钥 / 连接串 / Bearer / JWT)</span>
+        <select
+          className="pg-field"
+          value={secretScan}
+          onChange={(e) => onSecretScan(e.target.value as 'off' | 'warn' | 'block')}
+          aria-label="密钥扫描策略"
+        >
+          <option value="warn">仅告警(默认)</option>
+          <option value="block">阻断写入</option>
+          <option value="off">关闭</option>
+        </select>
+      </label>
+      <div className="mcp-time-hint">
+        仅 Task 模式生效;告警会写入审计日志(命中类别与脱敏预览),阻断时模型会收到 `secret_blocked` 错误。
+        Chat 模式本就无法调用写类工具,不受此设置影响。
       </div>
     </div>
   );

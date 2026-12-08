@@ -38,8 +38,8 @@ and src-tauri/Cargo.toml / Cargo.lock.
 
 -------------------------------------------------------------------------------
 3. Bundled desktop and frontend components
-   - Tauri, @tauri-apps/api, tauri-plugin-log, tauri-plugin-dialog:
-     Apache-2.0 OR MIT
+   - Tauri, @tauri-apps/api, tauri-plugin-log, tauri-plugin-dialog,
+     tauri-plugin-single-instance: Apache-2.0 OR MIT
      https://github.com/tauri-apps/tauri
    - React, React DOM, React Router, Zustand, Virtua, dnd-kit, xterm.js
      (@xterm/xterm and addons): MIT
@@ -79,6 +79,21 @@ and src-tauri/Cargo.toml / Cargo.lock.
    The above lists the principal direct dependencies; all transitive
    dependencies retain their own licenses. License texts and copyright notices
    are available from the respective upstream projects and package metadata.
+
+-------------------------------------------------------------------------------
+5. Bundled accessibility engine
+   - axe-core (axe.min.js)
+     Copyright (c) Deque Systems, Inc.
+     https://github.com/dequelabs/axe-core
+     License: Mozilla Public License 2.0 (MPL-2.0)
+     (license text: https://www.mozilla.org/en-US/MPL/2.0/)
+
+   Scope: unmodified distribution of axe-core, bundled as a local asset and
+   injected only into the hidden preview WebView during `design_check` /
+   `dev_preview_probe` accessibility scans. It is not part of the frontend
+   bundle and is not loaded during normal chat use. The source of the bundled
+   file is available from the upstream release (axe-core 4.10.2) and the full
+   MPL-2.0 text is available at the URL above.
 
 -------------------------------------------------------------------------------
 Image text recognition (`ocr_extract`) uses the OCR capability provided by

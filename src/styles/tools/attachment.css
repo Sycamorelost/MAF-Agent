@@ -246,7 +246,7 @@
 .att-modal-body {
   flex: 1; overflow-y: auto; margin: 0;
   padding: var(--space-3) var(--pad-x);
-  font-size: var(--font-caption); line-height: 1.7; color: var(--text-1);
+  font-size: var(--font-caption); line-height: var(--lh-ui); color: var(--text-1);
   white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; min-height: 0; }
 
 /* 拒绝记录列表 */
@@ -284,7 +284,7 @@
 .att-modal-hint { font-size: var(--font-mini); color: var(--text-4); }
 .att-confirm-body {
   padding: var(--space-3) var(--pad-x);
-  font-size: var(--font-caption); line-height: 1.7; color: var(--text-1);
+  font-size: var(--font-caption); line-height: var(--lh-ui); color: var(--text-1);
 }
 .att-confirm-body p { margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
 

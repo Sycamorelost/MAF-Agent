@@ -41,7 +41,8 @@ describe('DevServerPanel', () => {
   it('渲染空状态与启动表单,不抛错', () => {
     const html = renderToStaticMarkup(<DevServerPanel cwd={null} />);
     expect(html).toContain('启动');
-    expect(html).toContain('暂无开发服务器');
+    /* 没有工作区时只留一行原因,不再重复「暂无开发服务器」 */
+    expect(html).toContain('尚未打开工作区');
     expect(html).toContain('devserver-panel');
   });
 

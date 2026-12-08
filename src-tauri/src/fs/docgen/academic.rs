@@ -30,14 +30,18 @@ pub fn apply_args(req: &mut super::DocRequest, args: &Value) -> Result<(), Strin
             normalized.as_str(),
             "article"
                 | "experiment-report"
+                | "modeling"
                 | "official"
                 | "business"
                 | "manual"
                 | "book"
+                | "novel"
+                | "drama"
+                | "essay"
                 | "general"
         ) {
             return Err(format!(
-                "doc_kind 不支持 `{kind}`，可选 article / experiment-report / official / business / manual / book / general"
+                "doc_kind 不支持 `{kind}`，可选 article / experiment-report / modeling / official / business / manual / book / novel / drama / essay / general"
             ));
         }
         req.doc_kind = Some(normalized);

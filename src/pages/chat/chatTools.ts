@@ -1,19 +1,14 @@
-import type { AgentTemplate, ReasoningCapability, ToolDef } from '../../lib/ipc';
+import type { AgentTemplate, ChatMode, ReasoningCapability, ToolDef } from '../../lib/ipc';
 import { mcpCollectTools } from '../../lib/ipc/mcp';
-import type { ThinkingSelection } from '../../stores/thinking';
-import { DEFAULT_THINKING_LEVEL } from '../../stores/thinking';
 
-/** 计算本次流式请求的思考档位(模型不支持 → null;用户关闭 → 'off';否则档位)。 */
+/** 按运行模式决定思考参数:Chat 固定标准(medium),Task 固定最大(ultra)。
+ *  模型不支持思考 → null(后端能力门控二次兜底)。 */
 export function resolveReasoningEffort(
   thinkCap: ReasoningCapability | null,
-  thinkingSel: ThinkingSelection | undefined,
+  mode: ChatMode,
 ): string | null {
-  // 思考参数:模型不支持 → null(后端能力门控二次兜底);用户关闭 → 'off';否则档位
-  return !thinkCap?.enabled
-    ? null
-    : thinkingSel && !thinkingSel.on
-      ? 'off'
-      : (thinkingSel?.level ?? DEFAULT_THINKING_LEVEL);
+  if (!thinkCap?.enabled) return null;
+  return mode === 'task' ? 'ultra' : 'medium';
 }
 
 /** 收集本次可用的 MCP 工具定义(后端按会话预设裁剪;再按智能体工具策略过滤;空则返回 undefined 表示不启用工具调用)。 */

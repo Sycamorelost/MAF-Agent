@@ -1,5 +1,6 @@
 @import './_tokens/variables.css';
 @import './_tokens/components.css';
+@import './_tokens/shell.css';
 @import './_tokens/markdown.css';
 @import './_tokens/themes.css';
 @import './_tokens/motion.css';

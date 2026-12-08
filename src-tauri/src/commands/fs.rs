@@ -4,6 +4,8 @@
 //!
 //! 路径支持绝对路径(无沙箱),相对路径按工作区解析;写/删前自动备份,可用 `fs_restore` 回滚。
 
+use tauri::AppHandle;
+
 use crate::fs::{backup, text};
 
 /// 工作区信息(根目录与备份目录)。
@@ -37,13 +39,19 @@ pub async fn fs_read_text(
 }
 
 /// 写入文本文件(自动创建父目录;覆盖前备份)。
+///
+/// I5:写盘成功后登记一条 kind=artifact 记忆条目并推送状态岛更新
+/// (失败只告警,不影响写盘结果)。
 #[tauri::command]
 pub async fn fs_write_text(
     path: String,
     content: String,
     session_id: Option<String>,
+    app: AppHandle,
 ) -> Result<text::WriteResult, String> {
-    text::write_text(&path, &content, session_id.as_deref())
+    let result = text::write_text(&path, &content, session_id.as_deref())?;
+    super::island::record_artifact(&app, &result.rel, result.bytes, session_id.as_deref());
+    Ok(result)
 }
 
 /// 删除文件(先备份)。

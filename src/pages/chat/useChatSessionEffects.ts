@@ -2,41 +2,33 @@ import { useEffect, useRef } from 'react';
 import { mcpClearSessionAllowed } from '../../lib/ipc/mcp';
 import { useSessionsStore } from '../../stores/sessions';
 import { isChatRunBusy } from '../../stores/chatRuns';
-import type { AgentTemplate, ProviderModelConfig, SessionRow } from '../../lib/ipc';
-import { agentThinking, type ThinkingLevel } from '../../stores/thinking';
+import type { ChatMode, SessionRow } from '../../lib/ipc';
+import { resolveMode } from '../../stores/mode';
 
 interface ChatSessionEffectsParams {
   sessionId: string | undefined;
   session: SessionRow | undefined;
-  current: { providerId: string; model: string } | null;
-  agent: AgentTemplate | null;
-  agentTemplates: AgentTemplate[];
-  modelConfig: ProviderModelConfig;
   activeBranch: string;
   load: (sessionId: string, force?: boolean) => Promise<void>;
   loadMemory: (sessionId: string) => Promise<void>;
   loadDeliverables: (sessionId: string, force?: boolean) => Promise<void>;
   loadAgents: () => Promise<void>;
   loadModelConfig: () => Promise<void>;
-  initThinking: (sessionId: string, defaultLevel?: ThinkingLevel, defaultOn?: boolean) => void;
+  initMode: (sessionId: string, mode: ChatMode) => void;
 }
 
 /** 会话页数据加载:进入会话拉消息/记忆/交付物、分支切换强制重载、
- *  智能体模板与单模型配置加载、思考档初始化。 */
+ *  智能体模板与单模型配置加载、运行模式初始化。 */
 export function useChatSessionEffects({
   sessionId,
   session,
-  current,
-  agent,
-  agentTemplates,
-  modelConfig,
   activeBranch,
   load,
   loadMemory,
   loadDeliverables,
   loadAgents,
   loadModelConfig,
-  initThinking,
+  initMode,
 }: ChatSessionEffectsParams) {
   // 首次进入某会话的标记:用于让分支 effect 跳过首帧,避免同一次进入重复拉取
   const enteredSession = useRef<string | undefined>(undefined);
@@ -82,16 +74,9 @@ export function useChatSessionEffects({
     loadModelConfig().catch(() => {});
   }, [loadModelConfig]);
 
-  // 会话思考选择初始化:智能体偏好 > 单模型默认档(default_reasoning)> 全局默认 medium;
-  // 同会话切模型不覆盖已选(store 内 init 幂等)
+  // 运行模式(V50)初始化:显式值 > 按是否绑定工作区推断;同会话内用户切换不被覆盖(init 幂等)
   useEffect(() => {
-    if (!sessionId || !current) return;
-    // 等智能体模板加载完再初始化,避免模型默认档抢先占位
-    if (session?.agent_id && agentTemplates.length === 0) return;
-    const def = modelConfig[current.providerId]?.[current.model]?.default_reasoning;
-    const lv = (['light', 'medium', 'high', 'ultra'] as const).find((x) => x === def);
-    const pref = agentThinking(agent?.thinking_level);
-    initThinking(sessionId, pref?.level ?? lv, pref?.on);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId, current?.providerId, current?.model, modelConfig, agent?.thinking_level, agentTemplates.length, session?.agent_id]);
+    if (!sessionId) return;
+    initMode(sessionId, resolveMode(session?.mode, !!session?.project_id));
+  }, [sessionId, session?.mode, session?.project_id, initMode]);
 }

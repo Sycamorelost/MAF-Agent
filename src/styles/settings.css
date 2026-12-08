@@ -3,4 +3,5 @@
 @import './settings/providers.css';
 @import './settings/mcp.css';
 @import './settings/tokens.css';
+@import './settings/panels.css';
 @import './settings/todos.css';

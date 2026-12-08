@@ -1,4 +1,4 @@
-//! MCP Server 配置加载/保存 —— 从 settings.json 的 `mcp_servers` 字段读写。
+﻿//! MCP Server 配置加载/保存 —— 从 settings.json 的 `mcp_servers` 字段读写。
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -102,7 +102,10 @@ fn default_true() -> bool {
 /// v5:「联网搜索」默认换为 **agent-search-mcp**(github.com/lennney/agent-search-mcp,112 GitHub stars,Apache2.0),
 ///     零 Key、9 引擎并行、原生中文适配;Tavily 官方 MCP 保留但降为「付费档可选预置」(需显式启用)。
 /// v6:旧配置缺少 `is_preset` 时,按仍与内置命令/参数一致的同名项恢复标记,启用 npx 缓存直启。
-pub const PRESETS_VERSION: u32 = 6;
+/// v7:长期记忆改为**内置统一记忆工具**(`memory_*`,读写 memory_entries);
+///     外部 `server-memory` 预置默认停用,设置页保留「导入旧数据 / 重新启用」入口。
+/// v8:新增「浏览器自动化·Playwright」预置,默认停用、按需 npx 下载(安装包不内置浏览器)。
+pub const PRESETS_VERSION: u32 = 8;
 
 /// 预置服务清单(官方 npm 包,stdio,无需 API Key)。
 /// 全部 `enabled: true` —— 开箱即用(v2);安全边界由审批弹窗、目录白名单与审计兜底。
@@ -126,7 +129,9 @@ pub fn preset_servers() -> Vec<McpServerConfig> {
         },
         McpServerConfig {
             name: "长期记忆".into(),
-            enabled: true,
+            // v7:外部 server-memory 默认停用,统一记忆改为内置 memory_* 工具;
+            // 旧数据由启动迁移导入 memory_entries(原 JSONL 保留)。
+            enabled: false,
             transport: Transport::Stdio,
             command: "npx".into(),
             args: vec!["-y".into(), "@modelcontextprotocol/server-memory".into()],
@@ -169,6 +174,21 @@ pub fn preset_servers() -> Vec<McpServerConfig> {
             env: HashMap::new(),
             is_preset: true,
             timeout_secs: 120,
+        },
+        // v8:浏览器自动化(按需)。默认停用:首次启用才由 npx 下载 @playwright/mcp,
+        // 安装包体积不变;未安装/下载失败时设置页会显示启动错误,不影响内置 ui_screenshot。
+        McpServerConfig {
+            name: "浏览器自动化·Playwright".into(),
+            enabled: false,
+            transport: Transport::Stdio,
+            command: "npx".into(),
+            args: vec!["-y".into(), "@playwright/mcp@latest".into()],
+            url: String::new(),
+            headers: HashMap::new(),
+            allowed_dirs: vec![],
+            env: HashMap::new(),
+            is_preset: true,
+            timeout_secs: 180,
         },
     ]
 }
@@ -263,30 +283,51 @@ fn disk_roots() -> Vec<PathBuf> {
     }
 }
 
-/// 国内镜像环境变量:npx 首次下载走 npmmirror,uvx/pip 走清华 PyPI。
-/// 按启动命令识别包管理器;只在 china_mirror 开启时由调用方注入。
+/// 国内镜像环境变量:包管理器安装/首次下载优先走国内镜像。
+/// 覆盖 npm 家族(npx/npm/pnpm/yarn/bunx/corepack)与 Python 家族(uvx/uv/pip)。
+/// 只在 china_mirror 开启时由调用方注入,不改变模型 API、联网搜索与用户自定义地址。
 pub fn mirror_env(command: &str) -> Vec<(String, String)> {
-    let cmd = command.to_lowercase();
+    let stem = command_stem(command);
+    let npm_family = [
+        "npx", "npm", "pnpm", "yarn", "yarnpkg", "bunx", "bun", "corepack",
+    ];
+    let uv_family = ["uvx", "uv"];
+    let pip_family = ["pip", "pip3"];
     let mut env = Vec::new();
-    if cmd.contains("npx") || cmd.contains("npm") {
+    if npm_family.contains(&stem.as_str()) {
         env.push((
             "NPM_CONFIG_REGISTRY".into(),
             "https://registry.npmmirror.com".into(),
         ));
     }
-    if cmd.contains("uvx") || cmd == "uv" {
+    if uv_family.contains(&stem.as_str()) {
         env.push((
             "UV_DEFAULT_INDEX".into(),
             "https://pypi.tuna.tsinghua.edu.cn/simple".into(),
         ));
     }
-    if cmd.contains("pip") {
+    if pip_family.contains(&stem.as_str()) {
         env.push((
             "PIP_INDEX_URL".into(),
             "https://pypi.tuna.tsinghua.edu.cn/simple".into(),
         ));
     }
     env
+}
+
+/// 取命令的可执行名:兼容 `C:\Program Files\nodejs\npx.cmd` 这类绝对路径。
+fn command_stem(command: &str) -> String {
+    let base = command
+        .rsplit(['\\', '/'])
+        .next()
+        .unwrap_or(command)
+        .to_lowercase();
+    for suffix in [".exe", ".cmd", ".bat"] {
+        if let Some(stripped) = base.strip_suffix(suffix) {
+            return stripped.to_string();
+        }
+    }
+    base
 }
 
 /// 内置默认 Server 集合(首次启动或用户点"重置 MCP"时写入)。
@@ -301,87 +342,4 @@ pub fn default_servers() -> McpConfig {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn fs_server(dirs: Vec<PathBuf>) -> McpServerConfig {
-        McpServerConfig {
-            name: "项目文件".into(),
-            enabled: true,
-            transport: Transport::Stdio,
-            command: "npx".into(),
-            args: vec![
-                "-y".into(),
-                "@modelcontextprotocol/server-filesystem".into(),
-            ],
-            url: String::new(),
-            headers: HashMap::new(),
-            allowed_dirs: dirs,
-            env: HashMap::new(),
-            is_preset: true,
-            timeout_secs: 120,
-        }
-    }
-
-    #[test]
-    fn filesystem_default_launch_covers_all_drives() {
-        let dirs = launch_dirs(&fs_server(vec![]));
-        assert!(!dirs.is_empty(), "无沙箱:未配置时必须给出磁盘根");
-        #[cfg(windows)]
-        assert!(
-            dirs.iter().any(|d| d.to_string_lossy().starts_with("C:/")),
-            "实际:{dirs:?}"
-        );
-        // 盘符根不得以 `\` 结尾(arg 经 cmd.exe 转义会把后续引号吃掉)
-        assert!(
-            dirs.iter().all(|d| !d.to_string_lossy().ends_with('\\')),
-            "实际:{dirs:?}"
-        );
-    }
-
-    #[test]
-    fn filesystem_user_dirs_take_precedence() {
-        let mine = vec![
-            PathBuf::from("D:\\work"),
-            PathBuf::from("C:\\Users\\me\\docs"),
-        ];
-        assert_eq!(effective_allowed_dirs(&fs_server(mine.clone())), mine);
-        assert_eq!(launch_dirs(&fs_server(mine.clone())), mine);
-    }
-
-    #[test]
-    fn filesystem_without_dirs_has_no_precheck_scope() {
-        assert!(
-            effective_allowed_dirs(&fs_server(vec![])).is_empty(),
-            "未配置目录时预检不应限制位置"
-        );
-    }
-
-    #[test]
-    fn non_filesystem_server_never_gets_dirs() {
-        let mut mem = fs_server(vec![]);
-        mem.args = vec!["-y".into(), "@modelcontextprotocol/server-memory".into()];
-        assert!(launch_dirs(&mem).is_empty());
-        assert!(effective_allowed_dirs(&mem).is_empty());
-    }
-
-    #[test]
-    fn mirror_env_routes_package_managers_to_china_mirrors() {
-        assert!(
-            mirror_env("npx")
-                .iter()
-                .any(|(k, v)| k == "NPM_CONFIG_REGISTRY" && v.contains("npmmirror"))
-        );
-        assert!(
-            mirror_env("uvx")
-                .iter()
-                .any(|(k, v)| k == "UV_DEFAULT_INDEX" && v.contains("tsinghua"))
-        );
-        assert!(
-            mirror_env("pip")
-                .iter()
-                .any(|(k, v)| k == "PIP_INDEX_URL" && v.contains("tsinghua"))
-        );
-        assert!(mirror_env("node").is_empty());
-    }
-}
+mod tests;

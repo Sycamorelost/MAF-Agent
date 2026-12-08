@@ -12,7 +12,7 @@ import { registerAtRef } from '../../lib/atRefs';
 import AtMenu, { findAtTrigger, type AtItem } from './AtMenu';
 import AttachTray from './AttachTray';
 import QuoteTray from './QuoteTray';
-import ToolBar, { type ThinkingControl } from './ToolBar';
+import ToolBar, { type ModeControl } from './ToolBar';
 import { useComposerHeight } from './useComposerHeight';
 import type { QuoteRef } from '../../lib/quote';
 
@@ -44,9 +44,10 @@ interface Props {
   /** 联网搜索开关(会话级持久化在 sessions.web_search_enabled) */
   webSearch?: boolean;
   onToggleWebSearch?: () => void;
-  /** 思考控制(v1.9.0 工作块 I):null / enabled=false 时不渲染。
-   *  levels=false 仅开关(四档不可用);can_disable=false 锁定为开。 */
-  thinking?: ThinkingControl | null;
+  /** 运行模式控件(V50):Chat 不接触本机,Task 放开全量能力;null 不渲染。 */
+  mode?: ModeControl | null;
+  /** Task 模式的工作区路径徽标;null 不渲染 */
+  workspace?: string | null;
   /** 本会话模型选择器(工具条右端,发送按钮前);full = `provider/model` */
   model?: { name: string; full: string; ready: boolean; onOpen: () => void } | null;
   /** 工具条芯片只保留图标(小窗紧凑模式) */
@@ -73,7 +74,8 @@ export default function Composer({
   onRecall,
   webSearch,
   onToggleWebSearch,
-  thinking,
+  mode,
+  workspace,
   model,
   iconOnlyTools,
   children,
@@ -319,7 +321,8 @@ export default function Composer({
           onPickFiles={(files) => void submitPicked(files)}
           webSearch={webSearch}
           onToggleWebSearch={onToggleWebSearch}
-          thinking={thinking}
+          mode={mode}
+          workspace={workspace}
           sending={sending}
           onStop={onStop}
           canSend={!disabled && (!!value.trim() || hasAttachments)}

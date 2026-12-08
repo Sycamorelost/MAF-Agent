@@ -9,6 +9,9 @@ use std::io::{Cursor, Read};
 use roxmltree::{Document, Node};
 use zip::ZipArchive;
 
+#[path = "slides_validate_content.rs"]
+mod content;
+
 const NS_P: &str = "http://schemas.openxmlformats.org/presentationml/2006/main";
 const NS_A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const NS_R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -54,6 +57,7 @@ pub(super) fn validate_pptx(bytes: &[u8]) -> Result<PptxValidation, Vec<String>>
 
     let slide_files: Vec<&String> = names.iter().filter(|n| is_slide_part(n)).collect();
     let size = check_presentation(&docs, &slide_files, &mut errors);
+    content::check(&docs, &names, &mut errors);
     check_relationships(&docs, &names, &mut errors);
     check_slides(&docs, &slide_files, size, &mut errors);
     for (name, xml) in docs

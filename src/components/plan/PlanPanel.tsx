@@ -13,6 +13,10 @@ import { topoSortTasks } from '../../lib/devworkbench/types';
 import { ProjectProfileCard } from './ProjectProfileCard';
 import { ChangesCard } from './ChangesCard';
 import { DesignContractCard } from './DesignContractCard';
+import { PlanContractCard } from './PlanContractCard';
+import { DesignTokenCard } from './DesignTokenCard';
+import { ApiContractCard } from './ApiContractCard';
+import { ScaffoldCard } from './ScaffoldCard';
 import type { WorkbenchData } from '../inspector/useWorkbenchData';
 
 const PHASE_LABEL: Record<string, string> = {
@@ -26,11 +30,14 @@ const PHASE_LABEL: Record<string, string> = {
 export function PlanPanel({
   root = null,
   data = null,
+  sessionId = null,
 }: {
   /** 当前工作区路径(项目画像的扫描根) */
   root?: string | null;
   /** 检查器聚合数据(备份列表、会话 id);为空时变更卡只显示空态 */
   data?: WorkbenchData | null;
+  /** C2/C3/C6 需要按会话解析相对路径;为空时不渲染这三张卡 */
+  sessionId?: string | null;
 }) {
   const {
     plan,
@@ -41,6 +48,7 @@ export function PlanPanel({
     lastRollback,
     error,
     designContract,
+    contract,
     approve,
     finalize,
     rollback,
@@ -58,6 +66,14 @@ export function PlanPanel({
     <div className="plan-panel">
       <ProjectProfileCard root={root} />
       <DesignContractCard contract={designContract} />
+      <PlanContractCard contract={contract} />
+      {sessionId ? (
+        <>
+          <DesignTokenCard sessionId={sessionId} />
+          <ApiContractCard sessionId={sessionId} />
+          <ScaffoldCard sessionId={sessionId} />
+        </>
+      ) : null}
       <ChangesCard data={data} />
 
       {!plan ? (

@@ -1,8 +1,7 @@
 import { useCallback } from 'react';
-import type { AgentTemplate, ReasoningCapability, SourceItem } from '../../lib/ipc';
+import type { AgentTemplate, ChatMode, ReasoningCapability, SourceItem } from '../../lib/ipc';
 import { useMessagesStore } from '../../stores/messages';
 import { useChatRunsStore } from '../../stores/chatRuns';
-import type { ThinkingSelection } from '../../stores/thinking';
 import { runChatStream } from './chatRuntime';
 
 /** 一次流式发送的入参:历史 + 可选来源 + 可选仅本次生效的模型覆盖。 */
@@ -17,12 +16,12 @@ interface ChatStreamParams {
   current: { providerId: string; model: string } | null;
   agent: AgentTemplate | null;
   thinkCap: ReasoningCapability | null;
-  thinkingSel: ThinkingSelection | undefined;
+  mode: ChatMode;
 }
 
 /** 薄适配层:模型兜底后交给模块级 runtime,生成不再绑定组件生命周期。 */
 export function useChatStream({
-  sessionId, current, agent, thinkCap, thinkingSel,
+  sessionId, current, agent, thinkCap, mode,
 }: ChatStreamParams): RunChatStream {
   return useCallback(
     async (history, sources, modelOverride) => {
@@ -36,9 +35,9 @@ export function useChatStream({
       }
       await runChatStream({
         sessionId, providerId: eff.providerId, model: eff.model,
-        history, sources, agent, thinkCap, thinkingSel,
+        history, sources, agent, thinkCap, mode,
       });
     },
-    [sessionId, current, agent, thinkCap, thinkingSel],
+    [sessionId, current, agent, thinkCap, mode],
   );
 }

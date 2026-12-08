@@ -17,9 +17,17 @@ const SUMMARIZE_SYSTEM: &str = r#"你是 myAgent 的记忆提炼器。根据「�
 3. 现有正文中的用户自定义章节必须原样保留,不得删除或改写。
 4. 「会话摘要」3-6 句滚动更新;「关键事实与结论」用列表;「待办 / 未决问题」用 - [ ] 复选框。
 5. 只记录长期有价值的信息(事实、结论、偏好、约束、待办);寒暄、闲聊、一次性细节不记录。
-6. 总长度控制在 2000 tokens 以内;逼近上限时优先压缩低价值细节,保留事实与待办。
+6. 总长度控制在 1500 tokens 以内;逼近上限时优先压缩低价值细节,保留事实与待办。
 7. 「文档摘要」节只依据输入中给出的文档骨架与对话结论来写:每份文档 1-2 行(讲什么、关键结论、后续去哪查)。没有正文依据时不要编造数字、页码或原文。
-8. 合并语义重复的条目;后续对话推翻旧结论时必须删除或改写旧条目,不得让矛盾结论并存。已完成待办应移除,需要保留记录时标记为 - [x] 并注明完成结论。"#;
+8. 合并语义重复的条目;后续对话推翻旧结论时必须删除或改写旧条目,不得让矛盾结论并存。已完成待办应移除,需要保留记录时标记为 - [x] 并注明完成结论。
+
+9. 正文之后**必须**追加一个条目块(严格 JSON,不要注释、不要代码块围栏):
+<entries>
+[{"scope":"session|project|global","kind":"summary|fact|preference|decision|term|todo|doc|material|custom","title":"短标题","content":"条目正文"}]
+</entries>
+   - 最多 5 条,只收「可复用」的结论;与正文重复的内容不必重复列出。
+   - 技术栈 / 命令 / 目录约定 / 架构结论 → scope=project;长期偏好(「以后都…」)→ scope=global;其余 → scope=session。
+   - title ≤ 20 字,content 一行说清;没有可复用条目时输出空数组 []。"#;
 
 #[derive(Debug, Deserialize)]
 pub struct SummarizeMemoryInput {
@@ -33,7 +41,10 @@ pub struct SummarizeMemoryInput {
 /// 调 LLM 提炼记忆:读现有 memory.md + 水位线之后的新增消息 → 返回更新后的完整 memory.md(含 frontmatter)。
 /// 注意:本命令只生成内容,不落盘;由前端拿到结果后再调 write_memory(note="auto_summarize")。
 #[tauri::command]
-pub async fn summarize_memory(input: SummarizeMemoryInput) -> Result<String, String> {
+pub async fn summarize_memory(
+    input: SummarizeMemoryInput,
+    app: tauri::AppHandle,
+) -> Result<String, String> {
     use futures::StreamExt;
 
     // 1. 读现有 memory.md(frontmatter 用于回写水位线)
@@ -107,8 +118,9 @@ pub async fn summarize_memory(input: SummarizeMemoryInput) -> Result<String, Str
         }
     }
 
-    // 5. 清洗输出:去代码块包裹 / 误带的 frontmatter
-    let new_body = clean_summarized_body(&out);
+    // 5. 清洗输出:去代码块包裹 / 误带的 frontmatter;拆出条目块
+    let (raw_body, drafts) = split_entries(&out);
+    let new_body = clean_summarized_body(&raw_body);
     if new_body.trim().is_empty() {
         return Err("提炼结果为空".into());
     }
@@ -118,8 +130,24 @@ pub async fn summarize_memory(input: SummarizeMemoryInput) -> Result<String, Str
         fm.summarized_msg_id = fm.summarized_msg_id.max(*last_id);
     }
     fm.updated = chrono::Local::now().to_rfc3339();
-    memory::frontmatter::render(&fm, &new_body)
+    let content = memory::frontmatter::render(&fm, &new_body)?;
+    // 7. 落盘:正文写 memory.md 并回读为条目;条目块按作用域路由(候选/直接)
+    memory::write_memory(&input.session_id, &content, "auto_summarize")?;
+    apply_drafts(&input.session_id, drafts);
+    crate::diagnostics::safe_emit(
+        &app,
+        "memory_entries_changed",
+        serde_json::json!({ "scope": "session", "owner_id": input.session_id.as_str() }),
+    );
+    crate::diagnostics::safe_emit(
+        &app,
+        "memory_changed",
+        serde_json::json!({ "session_id": input.session_id.as_str(), "debounced": false }),
+    );
+    Ok(content)
 }
+
+use super::summarize_entries::{apply_drafts, split_entries};
 
 /// 单条消息入提炼输入时的正文上限(字符)。
 const PER_MSG_CHARS: usize = 1_000;

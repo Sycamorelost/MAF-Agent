@@ -24,7 +24,8 @@ const MAX_KPI_VALUE_CHARS: usize = 16;
 const MAX_KPI_LABEL_CHARS: usize = 28;
 const MAX_QUOTE_CHARS: usize = 160;
 const MAX_QUOTE_SOURCE_CHARS: usize = 60;
-const MAX_CARDS: usize = 4;
+/// 单页最多 4 张;超出部分由预检自动续页,因此允许一次给到 2 页的量。
+const MAX_CARDS: usize = 8;
 
 pub(super) fn parse_args(args: &Value, session_id: Option<&str>) -> Result<Deck, String> {
     let title = text_of(args.get("title"));
@@ -277,7 +278,7 @@ pub(super) fn parse_args(args: &Value, session_id: Option<&str>) -> Result<Deck,
         p
     };
     if let Some(t) = template {
-        t.validate(&slides)?;
+        t.validate(args_opt(args, "subtitle").as_deref(), &slides)?;
     }
     let warnings = template.map(|t| t.warnings(&slides)).unwrap_or_default();
     Ok(Deck {

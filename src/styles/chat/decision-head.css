@@ -1,0 +1,124 @@
+/* 决策卡触发头:作为整张卡片的内嵌标题行,描边、圆角、阴影与底色
+   全部交给外层 .chat-decision(与 Composer 输入卡同款),这里只负责排版。
+   头部与题面之间用细线分隔,收起时细线隐藏,卡片仍是一整块。 */
+
+.dec-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: var(--ctl-h);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--font);
+  font-size: var(--font-caption);
+  color: var(--text-1);
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: var(--transition-ui);
+  flex: none;
+}
+/* 收起时没有下一块内容,分隔线会变成多余的双边,直接透明 */
+.dec-head:last-child {
+  border-bottom-color: transparent;
+}
+.dec-head:hover {
+  background: var(--bg-hover);
+}
+.dec-head:active {
+  background: var(--bg-active);
+}
+/* 焦点环向内收,避免被卡片圆角裁切 */
+.dec-head:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: -2px;
+}
+.dec-head svg {
+  flex: none;
+  color: var(--text-3);
+}
+
+/* 完成计数:等宽数字,与任务条的比例读数同款 */
+.dec-count {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+  font-weight: 400;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 填写进度条:几何与填充色与任务条一致 */
+.dec-progress {
+  flex: none;
+  width: calc(56px * var(--ui-scale));
+  height: calc(4px * var(--ui-scale));
+  border-radius: var(--radius-pill);
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+.dec-progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand);
+  transition: width var(--motion-slow) var(--ease-out);
+}
+
+/* 摘要区:状态图标 + 状态文字 + 主题,长主题只省略不换行 */
+.dec-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: var(--font-caption);
+}
+.dec-summary-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  font-size: var(--font-micro);
+  color: var(--text-3);
+}
+.dec-summary-brief {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 阶段 / 来源:与任务条的耗时同位同级(等宽小字,右侧贴边) */
+.dec-meta {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--font-micro);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 窄栏(分屏 / 小窗):先舍弃装饰性的进度条与阶段来源,
+   保留标题、计数、状态与主题,头部不会被挤到换行 */
+@container (max-width: 560px) {
+  .dec-progress,
+  .dec-meta {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dec-head {
+    transition: none;
+  }
+  .dec-progress i {
+    transition: none;
+  }
+}

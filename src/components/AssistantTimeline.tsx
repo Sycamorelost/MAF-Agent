@@ -2,10 +2,12 @@
 
 import { useMemo } from 'react';
 import { buildAssistantTimeline, cutTimelineSegments } from '../lib/assistantTimeline';
+import { designCheckUrl } from '../lib/designCheck';
+import { parseTrace, type Trace } from '../lib/toolTrace';
 import { useSubagentsStore } from '../stores/subagents';
 import { MemoMarkdown } from './MemoMarkdown';
 import { SubagentCard } from './SubagentCard';
-import { ToolTrace, ToolTraceGroup } from './ToolTrace';
+import { DesignCheckCard } from './bubble/DesignCheckCard';
 
 interface Props {
   content: string;
@@ -46,10 +48,19 @@ export function AssistantTimeline({ content, sessionId, live = false, streaming 
       const key = segment.task ? `s${segment.task.task_id}` : `s${index}`;
       return <SubagentCard key={key} trace={segment.trace} task={segment.task} />;
     }
-    return segment.raws.length === 1 ? (
-      <ToolTrace key={`t${index}`} raw={segment.raws[0]} />
-    ) : (
-      <ToolTraceGroup key={`t${index}`} raws={segment.raws} />
-    );
+    // 设计检查结果单独成卡(与子代理卡同级);其余普通工具调用仍不进入正文。
+    const checks = segment.raws
+      .map(parseTrace)
+      .filter((trace): trace is Trace => !!trace && trace.tool === 'design_check');
+    if (checks.length === 0) return null;
+    return checks.map((trace, i) => (
+      <DesignCheckCard
+        key={`d${index}-${i}`}
+        text={trace.content}
+        sessionId={sessionId}
+        ok={trace.ok}
+        url={designCheckUrl(trace.args)}
+      />
+    ));
   });
 }

@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 
-import type { SessionRow, AgentTemplate, MemoryStrategy, WorkbenchMode, PermissionMode } from './types';
+import type { SessionRow, AgentTemplate, MemoryStrategy, WorkbenchMode, PermissionMode, ChatMode } from './types';
 
 // ============ session ============
 
@@ -44,6 +44,20 @@ export interface TodoItem {
 /** 初始拉取会话任务清单;后续变更由 `session-todos-{id}` 事件推送。 */
 export const sessionGetTodos = (sessionId: string) =>
   invoke<TodoItem[]>('session_get_todos', { sessionId });
+
+/** 追加待办的入参;内容为空会被后端跳过,重复内容按幂等处理。 */
+export interface AppendTodoIn {
+  content: string;
+  priority?: string;
+  task_id?: string | null;
+}
+
+/**
+ * 从界面追加待办(C4 验证失败回灌、R1 场景模板)。
+ * 后端合并现有清单后整表替换,并推送 `session-todos-{id}` 事件。
+ */
+export const todoAppend = (sessionId: string, items: AppendTodoIn[]) =>
+  invoke<TodoItem[]>('todo_append', { sessionId, items });
 
 /** todo 变更事件名(后端 dispatcher 在 todo_write 成功后推送)。 */
 export const todosEvent = (sessionId: string) => `session-todos-${sessionId}`;
@@ -95,6 +109,10 @@ export const setSessionWorkbenchMode = (id: string, mode: WorkbenchMode) =>
 /** 更新会话级权限档覆盖(D11):inherit / ask / workspace / full。 */
 export const setSessionPermissionMode = (id: string, mode: PermissionMode) =>
   invoke<void>('set_session_permission_mode', { id, mode });
+
+/** 更新会话运行模式(V50):chat = 不接触本机;task = 全量能力。 */
+export const setSessionMode = (id: string, mode: ChatMode) =>
+  invoke<void>('set_session_mode', { id, mode });
 
 // ============ Agent 模板(B2) ============
 

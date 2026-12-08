@@ -1,7 +1,16 @@
 /* ============ 全局布局 ============ */
 
-* { box-sizing: border-box; }
-html, body, #root { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
 body {
   font-family: var(--font);
   font-size: var(--font-body);
@@ -18,7 +27,8 @@ button {
   color: inherit;
 }
 
-input, textarea {
+input,
+textarea {
   font-family: inherit;
   border: none;
   outline: none;
@@ -26,8 +36,25 @@ input, textarea {
   color: inherit;
 }
 
-a { color: var(--brand); text-decoration: none; }
-a:hover { text-decoration: underline; }
+/* 所有文本类输入默认带可见边界;需要无边框的组件用自身类覆盖(border: none)。
+   :where 让这条基线保持元素级优先级,组件类始终可以覆盖。 */
+input:where(
+  :not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not(
+      [type="hidden"]
+    ):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="image"])
+),
+textarea,
+select {
+  border: 1px solid var(--border-strong);
+}
+
+a {
+  color: var(--brand);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
 
 /* ============ Window 框架 ============ */
 
@@ -49,12 +76,12 @@ a:hover { text-decoration: underline; }
 .body {
   flex: 1;
   display: flex;
-  gap: 0;                    /* 栏间距由 .side-drawer 的 margin 承担,折叠时才能真正收拢 */
+  gap: 0; /* 栏间距由 .side-drawer 的 margin 承担,折叠时才能真正收拢 */
   min-height: 0;
   margin-top: 0;
-  margin-left: 10px;
-  margin-right: 10px;
-  margin-bottom: 10px;
+  margin-left: calc(10px * var(--ui-scale));
+  margin-right: calc(10px * var(--ui-scale));
+  margin-bottom: calc(10px * var(--ui-scale));
 }
 
 /* 侧栏与会话同层:展开时作为 flex 列推挤主区,折叠时不渲染节点;
@@ -95,7 +122,9 @@ a:hover { text-decoration: underline; }
 }
 /* 窄窗:搜索卡片收窄 */
 @media (max-width: 620px) {
-  .tb-search-pop { width: min(calc(340px * var(--ui-scale)), calc(100vw - var(--space-6))); }
+  .tb-search-pop {
+    width: min(calc(340px * var(--ui-scale)), calc(100vw - var(--space-6)));
+  }
 }
 
 /* Sidebar(会话历史抽屉):三段式布局 —— side-top(固定) + side-scroll(中间滚) + side-bottom(固定)
@@ -109,12 +138,19 @@ a:hover { text-decoration: underline; }
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding-right: calc(var(--pad-x-narrow) * .25);
+  padding-right: calc(var(--pad-x-narrow) * 0.25);
   padding-bottom: var(--space-2);
 }
-.side-scroll::-webkit-scrollbar { width: 4px; }
-.side-scroll::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
-.side-scroll::-webkit-scrollbar-thumb:hover { background: var(--text-3); }
+.side-scroll::-webkit-scrollbar {
+  width: calc(4px * var(--ui-scale));
+}
+.side-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 2px;
+}
+.side-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--text-3);
+}
 .side-list {
   display: flex;
   flex-direction: column;

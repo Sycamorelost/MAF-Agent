@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { AttachmentMeta } from '../../lib/ipc';
+import { PreviewDialog } from '../preview/PreviewDialog';
 import { PreviewHost } from '../preview/PreviewHost';
 import type { PreviewTarget } from '../../lib/preview/types';
-import { IconDoc, IconInfo, IconX } from '../icons';
+import { IconDoc, IconInfo } from '../icons';
 
 /**
  * 附件卡列表(渲染在气泡上方)。
@@ -89,22 +90,11 @@ export function AttachmentCards({
           );
         })}
       </div>
-      {/* 统一 docked 预览层 —— 弹窗式,点外部关闭 */}
+      {/* 统一 docked 预览层 —— Portal 到 body,相对窗口居中 */}
       {openTarget && (
-        <div className="pv-modal-backdrop" onClick={() => setOpenTarget(null)}>
-          <div className="pv-bubble-modal" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              className="pv-bubble-x"
-              aria-label="关闭预览"
-              title="关闭预览"
-              onClick={() => setOpenTarget(null)}
-            >
-              <IconX size={14} />
-            </button>
-            <PreviewHost target={openTarget} level="docked" />
-          </div>
-        </div>
+        <PreviewDialog label={openTarget.display_name} onClose={() => setOpenTarget(null)}>
+          <PreviewHost target={openTarget} level="docked" />
+        </PreviewDialog>
       )}
     </>
   );

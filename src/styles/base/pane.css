@@ -1,0 +1,195 @@
+/* 右主区 */
+.pg-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg-frame);
+}
+.pg-main-head {
+  flex-shrink: 0;
+  padding: var(--space-3) var(--pad-x);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  background: var(--bg-surface);
+}
+.pg-main-head .topic {
+  font-size: var(--font-h3);
+  font-weight: 650;
+  color: var(--text-1);
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 弹性占位:全应用 .sp 均为 flex 占位 */
+.sp {
+  flex: 1;
+  min-width: 0;
+}
+/* 数字输入:不定死全宽 */
+.pg-field.num {
+  width: calc(96px * var(--ui-scale));
+  flex: none;
+}
+.pg-main-head .sp {
+  flex: 1;
+}
+.pg-main-head .cost {
+  font-size: var(--font-micro);
+  color: var(--text-3);
+  flex-shrink: 0;
+}
+.pg-main-head .cost b {
+  color: var(--brand-deep);
+  font-family: var(--font-mono);
+}
+.pg-main-head button:not(.icon-btn) {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  border-radius: var(--radius-s);
+  font-size: var(--font-caption);
+  height: calc(32px * var(--ui-scale));
+  padding: 0 calc(12px * var(--ui-scale));
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  color: var(--text-2);
+  font-family: var(--font);
+  transition: var(--transition-ui);
+}
+.pg-main-head button:not(.icon-btn) svg {
+  width: calc(14px * var(--ui-scale));
+  height: calc(14px * var(--ui-scale));
+}
+.pg-main-head button:not(.icon-btn):hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--brand-line);
+  color: var(--brand-deep);
+}
+.pg-main-head button:not(.icon-btn):disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.pg-main-head .icon-btn {
+  flex-shrink: 0;
+}
+.pg-main-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* 面板(pane):圆角卡片 + 40px 头 + 32px 脚 */
+.pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border: 1px solid var(--composer-border);
+  border-radius: var(--radius-l);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+.pane-head {
+  height: calc(40px * var(--ui-scale));
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--pad-x);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-side);
+  font-size: var(--font-caption);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.pane-head > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pane-head .badge {
+  padding: 0 calc(8px * var(--ui-scale));
+  height: calc(20px * var(--ui-scale));
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  border-radius: var(--radius-s);
+  font-size: var(--font-micro);
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.pane-head .badge.on {
+  background: var(--brand);
+  color: #fff;
+}
+.pane-head .tools {
+  margin-left: auto;
+  display: flex;
+  gap: var(--space-1);
+}
+.pane-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--pad-x);
+  font-size: var(--font-body);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+  white-space: pre-wrap;
+  font-family: var(--font);
+  min-height: 0;
+}
+.pane-body.source {
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+}
+.pane-body.source::placeholder {
+  color: var(--text-4);
+}
+.pane-body.empty {
+  color: var(--text-4);
+}
+.pane-foot {
+  height: calc(32px * var(--ui-scale));
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--pad-x);
+  border-top: 1px solid var(--border);
+  background: var(--bg-side);
+  font-size: var(--font-micro);
+  color: var(--text-3);
+}
+.pane-foot b {
+  color: var(--text-1);
+  font-family: var(--font-mono);
+}
+.pane-body .cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  vertical-align: text-bottom;
+  background: var(--brand);
+  animation: pblink var(--motion-blink) infinite;
+  margin-left: var(--space-1);
+}
+@keyframes pblink {
+  50% {
+    opacity: 0;
+  }
+}

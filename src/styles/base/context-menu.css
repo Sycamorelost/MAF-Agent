@@ -77,7 +77,7 @@
 .boot-spinner{
   width:calc(12px * var(--ui-scale));height:calc(12px * var(--ui-scale));flex:none;
   border:2px solid var(--border);border-top-color:var(--brand);border-radius:50%;
-  animation: boot-spin 0.8s linear infinite;
+  animation: boot-spin var(--motion-spin) linear infinite;
 }
 @keyframes boot-spin{to{transform:rotate(360deg)}}
 

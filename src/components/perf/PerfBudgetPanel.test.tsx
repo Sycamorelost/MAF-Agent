@@ -21,7 +21,7 @@ describe('PerfBudgetPanel', () => {
 
   it('无样本的观测指标也可见,但不算预算通过', () => {
     const html = renderToStaticMarkup(<PerfBudgetPanel />);
-    expect(html).toContain('观测指标(无预算)');
+    expect(html).toContain('观测指标（无预算）');
     expect(html).toContain('未缓存首预览');
     expect(html).toContain('无样本');
   });

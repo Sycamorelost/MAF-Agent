@@ -105,7 +105,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  padding: 6px 12px;
+  padding: calc(6px * var(--ui-scale)) calc(12px * var(--ui-scale));
   font-size: var(--font-sub);
   color: var(--text-2);
   font-variant-numeric: tabular-nums;

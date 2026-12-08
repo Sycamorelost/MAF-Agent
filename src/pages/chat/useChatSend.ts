@@ -4,7 +4,7 @@ import type { BubbleMessage } from '../../components/MessageBubble';
 import { useMessagesStore } from '../../stores/messages';
 import { useMemoryStore } from '../../stores/memory';
 import { useSessionsStore } from '../../stores/sessions';
-import { useThinkingStore } from '../../stores/thinking';
+import { resolveMode, useModeStore } from '../../stores/mode';
 import { useChatRunsStore } from '../../stores/chatRuns';
 import { cancelChatRun } from './chatRuntime';
 import type { AttachmentMeta, AgentTemplate, MessageRow, MemoryStrategy, SessionRow } from '../../lib/ipc';
@@ -59,7 +59,8 @@ export function useChatSend({
   const setStreamPhase = useMessagesStore((s) => s.setStreamPhase);
   const loadMemory = useMemoryStore((s) => s.load);
   const setWebSearch = useSessionsStore((s) => s.setWebSearch);
-  const thinkingSel = useThinkingStore((s) => (sessionId ? s.bySession[sessionId] : undefined));
+  const modeSel = useModeStore((s) => (sessionId ? s.bySession[sessionId] : undefined));
+  const mode = modeSel ?? resolveMode(session?.mode, !!session?.project_id);
   /** 发送/错误状态收敛到全局 run store:页面卸载后重挂仍能看到「正在生成」与错误 */
   const runInfo = useChatRunsStore((s) => (sessionId ? s.bySession[sessionId] : undefined));
   const sending = !!runInfo && (runInfo.preparing || runInfo.runId !== null);
@@ -113,10 +114,12 @@ export function useChatSend({
         session?.system_prompt?.trim() ||
         agent?.system_prompt ||
         DEFAULT_SYSTEM_PROMPT;
-      // Base 分层:人格来自会话/智能体提示,系统层追加身份锚 + 物理契约
-      const sys = composeSystemPrompt(withBase(core), memBody, strategy);
-      // 文档清单常驻:不放进滑窗消息,避免被 context.max_messages 裁掉
-      return docManifest ? `${sys}\n\n${docManifest}` : sys;
+      // Base 分层:人格来自会话/智能体提示,系统层追加身份锚 + 物理契约。
+      // 顺序按「稳定 → 易变」:文档清单在前、记忆注入在后,
+      // 记忆更新时只失效尾部,保留更长的可缓存前缀。
+      const sys = withBase(core);
+      const stable = docManifest ? `${sys}\n\n${docManifest}` : sys;
+      return composeSystemPrompt(stable, memBody, strategy);
     },
     [session?.system_prompt, agent, docManifest],
   );
@@ -126,7 +129,7 @@ export function useChatSend({
   );
   // 流式发送子流程(组装请求 / 写流式缓冲 / 落库助手消息 / 自动提炼)
   const runStream = useChatStream({
-    sessionId, current, agent, thinkCap, thinkingSel,
+    sessionId, current, agent, thinkCap, mode,
   });
   /** 用新分支的最新历史组装 system + 附件注入(F4 重新生成 / F5 换模型重试共用)。
    *  P0:完整历史交给后端,条数窗口与跨轮压缩由后端按会话设置/预算统一处理。 */
@@ -158,11 +161,15 @@ export function useChatSend({
     const notice = await compressMemoryIfOverBudget(sessionId, current, loadMemory);
     if (notice) setCompressNotice(notice);
   };
-  /** 构建带附件注入的历史。P0:不在前端按条数滑窗,窗口由后端按会话设置/预算治理。 */
-  const buildHistory = (extraUser: { content: string; images?: string[] } | null) =>
+  /** 构建带附件注入的历史。P0:不在前端按条数滑窗,窗口由后端按会话设置/预算治理。
+   *  M2:记忆注入以 `memory_compose` 结果为准(三层 + 预算);失败时回退 memory.md 正文。 */
+  const buildHistory = (
+    extraUser: { content: string; images?: string[] } | null,
+    memText: string = memoryBody,
+  ) =>
     buildSendHistory(
       messages,
-      buildSystem(),
+      buildSystemWith(memText, session?.memory_injection_strategy ?? 'hybrid'),
       extraUser,
       { resident: agent?.doc_pipeline === 'resident' },
     );
@@ -270,8 +277,23 @@ export function useChatSend({
         }
       }
       if (prepCancelRef.current) throw new PrepCancelled();
-      // 3. 构建历史(system + 滑窗 + 附件注入)并流式
-      await runStream(buildHistory({ content: llmContent, images }), sources);
+      // 3. 记忆注入以后端 memory_compose 为准(项目/会话/全局三层 + 预算裁剪);
+      //    失败时回退到本地 memory.md 正文,保证发送不被记忆服务阻断。
+      let memText = memoryBody;
+      try {
+        const composed = await ipc.memoryCompose(
+          sessionId,
+          session?.memory_injection_strategy ?? 'hybrid',
+        );
+        memText = composed.text;
+      } catch {
+        // 保持回退
+      }
+      await runStream(buildHistory({ content: llmContent, images }, memText), sources);
+      // N2:本轮写过文件就自动落一个检查点(后端无写入直接返回 null,零开销)
+      void ipc
+        .checkpointCreate(sessionId, session?.active_branch, null, '自动快照')
+        .catch(() => {});
     } catch (e) {
       setSearching(false);
       // P0-1:失败/取消时移除幽灵行 —— 拿到真实 id 时从 DB 回滚,否则只清乐观行

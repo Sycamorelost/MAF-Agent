@@ -66,7 +66,7 @@ const params = (sessionId: string) => ({
   sources: null,
   agent: null,
   thinkCap: null,
-  thinkingSel: undefined,
+  mode: 'chat' as const,
 });
 
 const assistantCalls = () => h.appendCalls.filter((c) => c.role === 'assistant');

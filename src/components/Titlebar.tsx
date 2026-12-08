@@ -8,7 +8,7 @@ import { useSessionsStore } from '../stores/sessions';
 import { useUiStore } from '../stores/ui';
 import { useWorkspaceStore } from '../stores/workspace';
 import { sessionPath } from '../lib/workbench';
-import AgentPickerDialog from './AgentPickerDialog';
+import AgentPickerDialog from './agent/AgentPickerDialog';
 import { IconColumns, IconSearch } from './icons';
 
 /**

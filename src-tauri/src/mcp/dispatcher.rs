@@ -1,42 +1,20 @@
 //! 工具调度：审批、执行、只读并发与原序消息回填。
 
-use std::path::{Path, PathBuf};
-
-use serde_json::{Value, json};
-
 use crate::commands::provider::chat::run::RunSink;
 use crate::provider::{ChatMessage, StreamChunk, ToolCall};
+use serde_json::{Value, json};
+use std::path::PathBuf;
 
 use super::approval::ApprovalStore;
+use super::dispatch_ctx::DispatchCtx;
+pub use super::dispatch_ctx::ToolDispatchOutcome;
 pub use super::dispatch_support::ToolExecution;
 use super::dispatch_support::{
     ToolCallOutcome, args_summary, ask_approval, block_search, can_parallel_readonly,
     run_readonly_batch,
 };
 use super::runtime::McpRuntime;
-#[derive(Debug)]
-pub struct ToolDispatchOutcome {
-    pub new_messages: Vec<ChatMessage>,
-    pub all_ok: bool,
-    pub denied: bool,
-    pub write_calls: usize,
-    pub cancelled: bool,
-    /// 各工具实际执行参数与结果，按 tool_calls 原序排列；仅供内部验证逻辑消费。
-    pub executions: Vec<ToolExecution>,
-}
-struct DispatchCtx<'a> {
-    app: &'a tauri::AppHandle,
-    runtime: &'a McpRuntime,
-    approval: &'a ApprovalStore,
-    data_dir: &'a Path,
-    sink: &'a RunSink,
-    cancel: &'a crate::cancel::CancelFlag,
-    deadline: std::time::Instant,
-    session_id: Option<&'a str>,
-    sub_llm: Option<&'a crate::provider::SubLlm>,
-}
 /// 执行一轮 tool_calls:审批 → 反查 server → 调用 → 重组消息。
-// 参数为审批链各独立依赖(app/令牌/审批/运行时/数据目录/通道),均为必需上下文
 #[allow(clippy::too_many_arguments)]
 pub async fn dispatch_tool_calls(
     app: &tauri::AppHandle,
@@ -44,6 +22,7 @@ pub async fn dispatch_tool_calls(
     assistant_content: String,
     runtime: &McpRuntime,
     approval: &ApprovalStore,
+    decisions: Option<&crate::decision::DecisionStore>,
     data_dir: PathBuf,
     sink: &RunSink,
     cancel: &crate::cancel::CancelFlag,
@@ -51,7 +30,6 @@ pub async fn dispatch_tool_calls(
     session_id: Option<&str>,
     sub_llm: Option<&crate::provider::SubLlm>,
 ) -> ToolDispatchOutcome {
-    // assistant 消息(带 tool_calls)必须留在历史里,否则模型下一轮无法关联 tool 结果
     let assistant_msg = ChatMessage {
         role: "assistant".into(),
         content: assistant_content,
@@ -62,6 +40,7 @@ pub async fn dispatch_tool_calls(
         app,
         runtime,
         approval,
+        decisions,
         data_dir: &data_dir,
         sink,
         cancel,
@@ -120,8 +99,7 @@ pub async fn dispatch_tool_calls(
     if cancelled {
         sink.finish(crate::commands::provider::chat::run::RunStatus::Cancelled);
     }
-    let mut new_messages = vec![assistant_msg];
-    new_messages.extend(tool_messages);
+    let new_messages = super::visual_attach::merge(assistant_msg, tool_messages, session_id);
     ToolDispatchOutcome {
         new_messages,
         all_ok,
@@ -165,9 +143,35 @@ async fn dispatch_one(ctx: &DispatchCtx<'_>, tc: &ToolCall) -> ToolCallOutcome {
             return ToolCallOutcome::new(&tc.id, msg).record(&tool_name, json!({}), false);
         }
     };
+    super::touch::record(ctx.session_id, &tool_name, &args); // N5/N2:最近目录 + 已写文件
+    // Chat / Task 模式硬闸门(V50) + N6 写类工具密钥扫描(Task 且 block 时拒绝)
+    if let Some(out) = super::mode_gate::gate(ctx.session_id, tc, ctx.sink) {
+        return out;
+    }
+    if let Some(out) = super::secret_gate::gate(ctx.session_id, tc, &args, raw_args, ctx.sink) {
+        return out;
+    }
 
     // 内置工具:时间 / 文件 / 白名单 shell 等不走 MCP,但写入与执行仍需审批。
     if is_builtin_tool(&tool_name) {
+        // 需求决策:暂停当前工具轮次等待用户提交,结果作为结构化工具结果回填。
+        // 它不属于权限审批,也不写文件,故不进入 ask_approval。
+        if tool_name == "request_user_decision" {
+            return super::decision_tool::execute(
+                super::decision_tool::DecisionBranch {
+                    app: ctx.app,
+                    store: ctx.decisions,
+                    session_id: ctx.session_id,
+                    sink: ctx.sink,
+                    cancel: ctx.cancel,
+                    deadline: ctx.deadline,
+                },
+                tc,
+                &tool_name,
+                args,
+            )
+            .await;
+        }
         let write_like = builtin_needs_approval(&tool_name);
         let forced = !write_like && reads_outside_workspace(&tool_name, &args, ctx.session_id);
         let exec_args = if write_like || forced {
@@ -393,7 +397,4 @@ async fn dispatch_one(ctx: &DispatchCtx<'_>, tc: &ToolCall) -> ToolCallOutcome {
 
 // 内置工具路由(白名单 / 执行)已拆到 builtin.rs,此处仅做转发
 #[allow(unused_imports)]
-pub(crate) use super::builtin::{
-    builtin_needs_approval, dangerous_shell_pattern, execute_builtin, execute_builtin_with,
-    is_builtin_tool, reads_outside_workspace,
-};
+pub(crate) use super::builtin::{builtin_needs_approval, is_builtin_tool, reads_outside_workspace};

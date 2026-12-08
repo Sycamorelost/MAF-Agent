@@ -9,12 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { devHttpProbe } from '../../lib/ipc/devverify';
-import {
-  devServerList,
-  devServerStart,
-  devServerStop,
-  type DevServerStatus,
-} from '../../lib/ipc/devserver';
+import { devServerList, devServerStart, devServerStop, type DevServerStatus } from '../../lib/ipc/devserver';
 import { buildProbeUrl, resolveAppCwd, waitForDevServerReady } from '../../lib/devworkbench/devRunner';
 import {
   aggregateStatus,
@@ -43,7 +38,7 @@ export function DevServerPanel({ cwd }: { cwd: string | null }) {
   const [freePorts, setFreePorts] = useState<number[]>([]);
   const [appDir, setAppDir] = useState('.');
 
-  const profile = useProjectProfileStore((s) => (cwd ? s.byRoot[cwd]?.profile ?? null : null));
+  const profile = useProjectProfileStore((s) => (cwd ? (s.byRoot[cwd]?.profile ?? null) : null));
   const loadProfile = useProjectProfileStore((s) => s.load);
 
   const refresh = useCallback(async () => {
@@ -115,9 +110,7 @@ export function DevServerPanel({ cwd }: { cwd: string | null }) {
       [id]: {
         checking: false,
         ok: res.ok,
-        message: res.ok
-          ? `就绪(${res.attempts} 次探测,${res.elapsedMs}ms)`
-          : res.reason ?? '未就绪',
+        message: res.ok ? `就绪(${res.attempts} 次探测,${res.elapsedMs}ms)` : (res.reason ?? '未就绪'),
       },
     }));
   }, []);
@@ -203,7 +196,19 @@ export function DevServerPanel({ cwd }: { cwd: string | null }) {
   const overall = aggregateStatus(servers, probes);
 
   return (
-    <div className="devserver-panel">
+    <div className="dwb-card devserver-panel">
+      <div className="dwb-card-head">
+        <span className="dwb-card-title">开发服务器</span>
+        <span className={`dwb-chip ${overall === 'ok' ? 'ok' : overall === 'partial' ? 'warn' : ''}`}>
+          {OVERALL_TEXT[overall]}
+        </span>
+        <span className="sp" />
+        <span className="dwb-card-sub">
+          {totalRunning}/{servers.length} 运行中
+        </span>
+      </div>
+      <p className="dwb-muted">启动后自动做 HTTP 健康检查，探测通过才算就绪；端口被占用会直接标出。</p>
+
       <div className="devserver-form">
         {profile && profile.apps.length > 1 ? (
           <select
@@ -223,99 +228,122 @@ export function DevServerPanel({ cwd }: { cwd: string | null }) {
         <input
           className="devserver-input"
           placeholder="启动命令,例如 pnpm dev"
+          aria-label="启动命令"
           value={command}
           onChange={(e) => setCommand(e.target.value)}
         />
         <input
           className="devserver-port"
           placeholder="端口"
+          aria-label="端口"
           inputMode="numeric"
           value={port}
           onChange={(e) => setPort(e.target.value.replace(/[^0-9]/g, ''))}
         />
-        <button type="button" className="btn primary" onClick={() => void start()}>
+        {/* 与输入框同高(--ctl-h),不用 .btn xs:同排控件必须等高;没有工作区时不可点,避免点完只弹一句错误 */}
+        <button type="button" className="btn primary" disabled={!cwd} onClick={() => void start()}>
           启动
         </button>
       </div>
-      {cwd ? (
-        <div className="devserver-meta">
-          启动目录:{appCwd ?? '应用目录非法,已阻止启动'}
+      <div className="dwb-card-sub" title={appCwd ?? undefined}>
+        {cwd ? `目录 ${appCwd ?? '非法,已阻止启动'}` : '尚未打开工作区'}
+      </div>
+      {error ? (
+        <div className="dwb-err" role="alert">
+          {error}
         </div>
       ) : null}
-      {error ? <div className="devserver-error" role="alert">{error}</div> : null}
 
-      <div className="devserver-summary">
-        <span className={`dwb-chip ${overall === 'ok' ? 'ok' : overall === 'partial' ? 'warn' : ''}`}>
-          {OVERALL_TEXT[overall]}
-        </span>
-        共 {servers.length} 个,运行中 {totalRunning} 个
-      </div>
-
-      <ul className="devserver-list">
-        {servers.map((s) => {
-          const probe = probes[s.id];
-          const conflict = detectPortConflict(s.tail);
-          const candidates = conflict.conflict ? suggestPorts(conflict.port, freePorts) : [];
-          return (
-            <li key={s.id} className={`devserver-item${s.running ? ' running' : ''}`}>
-              <div className="devserver-item-head">
-                <span className="devserver-cmd" title={s.command}>{s.command}</span>
-                <span className={`devserver-state${s.running ? ' on' : ' off'}`}>
-                  {s.running ? '运行中' : `已退出(${s.exit_code ?? '?'})`}
-                </span>
-                <span className="devserver-actions">
-                  <button type="button" className="btn xs" onClick={() => void probeFor(s.id)}>
-                    探测
-                  </button>
-                  <button type="button" className="btn xs danger" onClick={() => void stop(s.id)}>
-                    停止
-                  </button>
-                </span>
-              </div>
-              <div className="devserver-meta">
-                pid {s.pid ?? '-'}
-                {s.expected_port ? ` · 端口 ${s.expected_port}` : ''}
-                {probe ? (
-                  <span className={`devserver-probe ${probe.checking ? 'checking' : probe.ok ? 'ok' : 'fail'}`}>
-                    {probe.message}
+      {servers.length === 0 ? (
+        /* 没有工作区时上一行已说明原因,这里不再重复「暂无开发服务器」 */
+        cwd ? <div className="devserver-empty">暂无开发服务器</div> : null
+      ) : (
+        <ul className="devserver-list">
+          {servers.map((s) => {
+            const probe = probes[s.id];
+            const conflict = detectPortConflict(s.tail);
+            const candidates = conflict.conflict ? suggestPorts(conflict.port, freePorts) : [];
+            const addr = s.expected_port ? buildProbeUrl(s.expected_port) : null;
+            return (
+              <li key={s.id} className={`devserver-item${s.running ? ' running' : ''}`}>
+                <div className="devserver-item-head">
+                  <span className={`devserver-state${s.running ? ' on' : ' off'}`}>
+                    {s.running ? '运行中' : '已退出'}
                   </span>
-                ) : null}
-              </div>
-
-              {conflict.conflict ? (
-                <div className="devserver-conflict">
-                  端口{conflict.port ? ` ${conflict.port} ` : ''}被占用,该服务未就绪。
-                  {candidates.length > 0 ? ` 可试端口:${candidates.join(' / ')}` : ''}
+                  <code className="devserver-cmd" title={s.command}>
+                    {s.command}
+                  </code>
                   <span className="sp" />
-                  <button
-                    type="button"
-                    className="btn xs"
-                    onClick={() => void scanFreePorts(conflict.port)}
-                  >
-                    探测空闲端口
-                  </button>
-                </div>
-              ) : null}
-              {conflict.conflict && freePorts.length > 0 ? (
-                <div className="devserver-meta">
-                  实测空闲:
-                  {freePorts.map((p) => (
-                    <button key={p} type="button" className="btn xs" onClick={() => setPort(String(p))}>
-                      {p}
+                  <span className="devserver-actions">
+                    <button type="button" className="btn xs" onClick={() => void probeFor(s.id)}>
+                      健康检查
                     </button>
-                  ))}
-                  <span>(选定端口后改命令重试,不要沿用旧地址)</span>
+                    <button type="button" className="btn xs danger" onClick={() => void stop(s.id)}>
+                      停止
+                    </button>
+                  </span>
                 </div>
-              ) : null}
 
-              {s.tail.length > 0 ? (
-                <pre className="devserver-tail">{s.tail.slice(-30).join('\n')}</pre>
-              ) : null}
-            </li>
-          );
-        })}
-        {servers.length === 0 ? <li className="devserver-empty">暂无开发服务器</li> : null}
-      </ul>
+                <dl className="devserver-kv">
+                  <dt>进程</dt>
+                  <dd>{s.pid ?? '—'}</dd>
+                  <dt>端口</dt>
+                  <dd>{s.expected_port ?? '未指定'}</dd>
+                  <dt>地址</dt>
+                  <dd className="devserver-kv-wide" title={addr ?? undefined}>
+                    {addr ?? '—'}
+                  </dd>
+                  <dt>就绪</dt>
+                  <dd
+                    className={`devserver-kv-wide${
+                      probe ? (probe.checking ? ' warn' : probe.ok ? ' ok' : ' bad') : ''
+                    }`}
+                  >
+                    {s.running
+                      ? probe
+                        ? probe.message
+                        : '未检查'
+                      : `进程已退出(退出码 ${s.exit_code ?? '未知'})`}
+                  </dd>
+                </dl>
+
+                {conflict.conflict ? (
+                  <div className="devserver-conflict">
+                    端口{conflict.port ? ` ${conflict.port} ` : ''}被占用,该服务未就绪。
+                    {candidates.length > 0 ? ` 可试端口:${candidates.join(' / ')}` : ''}
+                    <span className="sp" />
+                    <button
+                      type="button"
+                      className="btn xs"
+                      onClick={() => void scanFreePorts(conflict.port)}
+                    >
+                      探测空闲端口
+                    </button>
+                  </div>
+                ) : null}
+                {conflict.conflict && freePorts.length > 0 ? (
+                  <div className="devserver-meta">
+                    实测空闲:
+                    {freePorts.map((p) => (
+                      <button key={p} type="button" className="btn xs" onClick={() => setPort(String(p))}>
+                        {p}
+                      </button>
+                    ))}
+                    <span>(选定端口后改命令重试,不要沿用旧地址)</span>
+                  </div>
+                ) : null}
+
+                {s.tail.length > 0 ? (
+                  <details className="devserver-log">
+                    <summary>运行输出(最近 {Math.min(30, s.tail.length)} 行)</summary>
+                    <pre className="devserver-tail">{s.tail.slice(-30).join('\n')}</pre>
+                  </details>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

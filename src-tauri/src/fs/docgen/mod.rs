@@ -21,7 +21,6 @@ pub mod refs;
 pub mod style;
 pub mod svg_docx;
 pub mod templates;
-#[cfg(test)]
 pub mod validation;
 pub mod writer;
 
@@ -62,6 +61,8 @@ pub struct DocMeta {
     pub org: String,
     pub course: String,
     pub date: String,
+    /// 赛题号(数学建模摘要页必填)
+    pub problem_id: String,
     /// 文档版本(显示在封面并进入页眉)
     pub version: String,
     /// 产品名(白皮书/手册)
@@ -105,6 +106,7 @@ impl DocMeta {
     pub fn rows(&self) -> Vec<(&'static str, &str)> {
         let mut out = Vec::new();
         for (label, value) in [
+            ("赛题号", self.problem_id.as_str()),
             ("课程", self.course.as_str()),
             ("产品", self.product.as_str()),
             ("版本", self.version.as_str()),
@@ -325,6 +327,8 @@ pub(crate) fn prepare_blocks(
 
 /// 渲染 docx 字节(纯函数,不写磁盘)。
 pub fn render(req: &DocRequest) -> Result<Vec<u8>, String> {
+    // 建模论文的摘要页字段缺失时直接阻断,避免生成不可提交的稿子。
+    templates::validate_summary(req)?;
     let (style, warnings) = resolve_style(req)?;
     for warning in warnings {
         log::warn!("docgen 导出提示: {warning}");

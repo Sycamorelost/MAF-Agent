@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import StreamingBubble from '../../components/StreamingBubble';
 import OutlinePanel from '../../components/OutlinePanel';
@@ -10,31 +10,34 @@ import { useProvidersStore } from '../../stores/providers';
 import { useMemoryStore } from '../../stores/memory';
 import { useDeliverablesStore } from '../../stores/deliverables';
 import { useAgentsStore } from '../../stores/agents';
-import { useThinkingStore } from '../../stores/thinking';
-import type { AttachmentMeta, MessageRow } from '../../lib/ipc';
+import { useModeStore } from '../../stores/mode';
+import type { MessageRow } from '../../lib/ipc';
 import * as ipc from '../../lib/ipc';
-import { buildQuote, type QuoteRef } from '../../lib/quote';
 import { MessageList } from './MessageList';
 import { ChatHeader } from './ChatHeader';
 import { useModelHandoff } from './useModelHandoff';
-import { ChatTodos } from './ChatTodos';
+import { ChatDock } from './ChatDock';
 import { useChatSend } from './useChatSend';
 import { resumeChatRun } from './chatRuntime';
 import { useDraftHandoff } from './useDraftHandoff';
-import { useComposerDraftSync } from './useComposerDraftSync';
+import { useComposerDraftState, appendDraftText } from './useComposerDraftState';
+import { useChatQuotes } from './useChatQuotes';
 import { useInspectorChrome } from './useInspectorChrome';
 import { ChatBanners } from './ChatBanners';
 import { ChatEmptyState } from './ChatEmptyState';
 import { ChatComposerArea } from './ChatComposerArea';
 import { ChatDialogs } from './ChatDialogs';
 import { useChatPageScroll } from './useChatPageScroll';
-import { useChatSelectionToolbar, type ChatSelectionTool } from './useChatSelectionToolbar';
+import { useChatSelectionToolbar } from './useChatSelectionToolbar';
 import { useDevPlanBridge } from './useDevPlanBridge';
 import { ChatSelectionToolbar } from './ChatSelectionToolbar';
 import { useChatSessionEffects } from './useChatSessionEffects';
+import { useChatMode } from './useChatMode';
+import { useCheckpointRestore } from './useCheckpointRestore';
 import { useEffectiveModel } from './useEffectiveModel';
-import { readComposerDraft, writeComposerDraft } from '../../stores/composerDrafts';
-import { loadAttachmentImages } from './attachments';
+import { ChatLatestButton } from '../../components/ChatLatestButton';
+import { DecisionAutoNote, DecisionSummaryRow } from './DecisionNotices';
+import { useDecisionState } from './useDecisionState';
 
 /** 稳定空数组:避免 `?? []` 每次渲染生成新引用导致 MessageList memo 失效。 */
 const EMPTY_MESSAGES: MessageRow[] = [];
@@ -65,64 +68,23 @@ export default function ChatPage({
   const hasStreaming = useMessagesStore((s) => (sessionId ? s.streaming[sessionId] !== undefined : false));
   const sessions = useSessionsStore((s) => s.sessions);
   const current = useProvidersStore((s) => s.current);
-  // 单模型配置(迭代 D8):思考默认档与交接预选策略
-  const modelConfig = useProvidersStore((s) => s.modelConfig);
   const loadModelConfig = useProvidersStore((s) => s.loadModelConfig);
   const memoryDto = useMemoryStore((s) => (sessionId ? s.bySession[sessionId] : undefined));
   const loadMemory = useMemoryStore((s) => s.load);
   const loadDeliverables = useDeliverablesStore((s) => s.load);
   const agentTemplates = useAgentsStore((s) => s.templates);
   const loadAgents = useAgentsStore((s) => s.load);
-  const initThinking = useThinkingStore((s) => s.init);
-  const setThinking = useThinkingStore((s) => s.set);
-  const thinkingSel = useThinkingStore((s) => (sessionId ? s.bySession[sessionId] : undefined));
+  const initMode = useModeStore((s) => s.init);
 
-  const draftAtMount = readComposerDraft(sessionId);
-  const [composerText, setComposerText] = useState(draftAtMount.text);
-  const [pendingAttachments, setPendingAttachments] = useState<AttachmentMeta[]>(draftAtMount.attachments);
-  const [pendingImages, setPendingImages] = useState<Record<string, string>>({});
-  /** 引用条:完整原文留在 state,输入框只显示摘要;发送时作为独立上下文注入 */
-  const [quotes, setQuotes] = useState<QuoteRef[]>([]);
   // ---------- 输入框草稿:路由切换/换会话后仍保留 ----------
-  // 图片 data URL 可能很大,不放进草稿;恢复附件后按需重读。
-  const draftSidRef = useRef<string | undefined>(sessionId);
-  useEffect(() => {
-    writeComposerDraft(draftSidRef.current, { text: composerText, attachments: pendingAttachments });
-  }, [composerText, pendingAttachments]);
-  useEffect(() => {
-    if (draftSidRef.current === sessionId) return;
-    draftSidRef.current = sessionId;
-    const d = readComposerDraft(sessionId);
-    setComposerText(d.text);
-    setPendingAttachments(d.attachments);
-    setPendingImages({});
-    if (!d.attachments.some((m) => m.kind === 'image')) return;
-    let alive = true;
-    void loadAttachmentImages(d.attachments)
-      .then((imgs) => {
-        if (alive) setPendingImages(imgs);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [sessionId]);
-  useComposerDraftSync(
-    sessionId,
+  const {
+    composerText,
     setComposerText,
+    pendingAttachments,
     setPendingAttachments,
+    pendingImages,
     setPendingImages,
-    loadAttachmentImages,
-  );
-  /** 引用消息(选区优先):最多保留 3 条,超出替换最早一条 */
-  const handleQuote = useCallback(
-    (content: string, meta?: { role?: string; createdAt?: string }) => {
-      const selected = typeof window !== 'undefined' ? window.getSelection()?.toString().trim() : '';
-      const text = selected && selected.length > 0 ? selected : content;
-      setQuotes((prev) => [...prev, buildQuote(text, meta?.role ?? 'assistant', meta?.createdAt)].slice(-3));
-    },
-    [],
-  );
+  } = useComposerDraftState(sessionId);
   const [modelSwitchOpen, setModelSwitchOpen] = useState(false);
 
   // 已归档会话同样可打开查看/继续对话,查找时需覆盖归档列表
@@ -136,20 +98,46 @@ export default function ChatPage({
   // ---------- 检查器:统一为工作区分屏面板 ----------
   const chromeValue = useInspectorChrome(sessionId, inspectorOpen, onToggleInspector);
 
-  // ---------- 滚动/定位与划词工具栏 ----------
+  // ---------- M5:需求决策 + 滚动/定位与划词工具栏 ----------
+  /** 决策随分支隔离:卡片/摘要只属于当前激活分支,策略仍按会话继承。 */
+  const activeBranch = session?.active_branch ?? 'main';
+  const decision = useDecisionState(sessionId, activeBranch);
   const [searchParams, setSearchParams] = useSearchParams();
   const {
-    scrollRef, listRef, listWrapRef, listMargin,
-    onLoadOlder, onScrollFollow, onOutlineJump, resumeFollow,
-  } = useChatPageScroll({ sessionId, messages, hasMore, loadOlder, searchParams, setSearchParams });
+    scrollRef,
+    listRef,
+    listWrapRef,
+    listMargin,
+    showLatest,
+    hasLatestActivity,
+    onLoadOlder,
+    onScrollFollow,
+    onOutlineJump,
+    resumeFollow,
+  } = useChatPageScroll({
+    sessionId,
+    messages,
+    hasMore,
+    loadOlder,
+    searchParams,
+    setSearchParams,
+    activityPending: hasStreaming || decision.pending.length > 0,
+  });
   const { selTool, setSelTool } = useChatSelectionToolbar(listWrapRef);
+
+  // ---------- P15:引用条 + 划词工具栏(引用最多 3 条,可写入会话记忆) ----------
+  const { quotes, setQuotes, onQuote, onSelectionQuote, rememberSelection } = useChatQuotes({
+    sessionId,
+    messages,
+    setSelTool,
+  });
 
   // ---------- M4:DevPlan 接入当前 ChatRun(计划摄取 / 批准后归因) ----------
   useDevPlanBridge(sessionId ?? '');
 
   // ---------- B2:当前会话绑定的 Agent ----------
   const agent = useMemo(
-    () => (session?.agent_id ? agentTemplates.find((t) => t.agent_id === session.agent_id) ?? null : null),
+    () => (session?.agent_id ? (agentTemplates.find((t) => t.agent_id === session.agent_id) ?? null) : null),
     [session?.agent_id, agentTemplates],
   );
 
@@ -187,7 +175,15 @@ export default function ChatPage({
     setQuotes,
     forkAndReload,
   });
-  const activeBranch = session?.active_branch ?? 'main';
+
+  // 运行模式(V50):显式选择 > 会话已存值 > 按是否绑定工作区推断
+  const { mode, changeMode } = useChatMode(sessionId, session);
+  // N2:消息菜单「从这里重来」→ 恢复到该消息之前最近的检查点
+  const onRestoreCheckpoint = useCheckpointRestore(
+    sessionId,
+    session?.active_branch,
+    chat.showToast,
+  );
 
   // 刷新/重进页面时恢复仍在进行的生成(sessionStorage 记录 → chat_run_state 重放)
   useEffect(() => {
@@ -196,8 +192,15 @@ export default function ChatPage({
 
   // 会话数据加载、分支重载、智能体模板/模型配置加载与思考档初始化
   useChatSessionEffects({
-    sessionId, session, current: effectiveModel, agent, agentTemplates, modelConfig, activeBranch,
-    load, loadMemory, loadDeliverables, loadAgents, loadModelConfig, initThinking,
+    sessionId,
+    session,
+    activeBranch,
+    load,
+    loadMemory,
+    loadDeliverables,
+    loadAgents,
+    loadModelConfig,
+    initMode,
   });
 
   // F7 附件插入队列 / 预填文本 / 首页草稿接续 / 附件增删
@@ -214,8 +217,17 @@ export default function ChatPage({
   });
 
   // ---------- D3.1/D3.2:模型切换交接 ----------
-  const { handoff, switchBanner, setSwitchBanner, showInjected, setShowInjected,
-    handoffDefaultStrategy, onPickModel, onCancelHandoff, onHandoffConfirm } = useModelHandoff({
+  const {
+    handoff,
+    switchBanner,
+    setSwitchBanner,
+    showInjected,
+    setShowInjected,
+    handoffDefaultStrategy,
+    onPickModel,
+    onCancelHandoff,
+    onHandoffConfirm,
+  } = useModelHandoff({
     sessionId,
     session,
     current,
@@ -228,21 +240,15 @@ export default function ChatPage({
     [messages],
   );
 
-  /** 划词「追问」只引用实际选区;来源消息仅提供角色与时间元数据。 */
-  const handleSelectionQuote = useCallback(
-    (selection: ChatSelectionTool) => {
-      const srcMsg = selection.msgId != null
-        ? messages.find((m) => m.id === selection.msgId)
-        : undefined;
-      const quoteRole = srcMsg?.role ?? 'assistant';
-      setQuotes((prev) => [
-        ...prev,
-        buildQuote(selection.text, quoteRole, srcMsg?.created),
-      ].slice(-3));
-      setSelTool(null);
-    },
-    [messages, setSelTool],
-  );
+  /** 决策续跑只发回决策所属会话;用户已切走时写入原会话草稿,绝不发进当前会话。 */
+  const handleDecisionResume = (text: string, ownerSessionId: string) => {
+    if (ownerSessionId === sessionId) {
+      void chat.onSend(text);
+      return;
+    }
+    appendDraftText(ownerSessionId, text);
+    chat.showToast('决策已提交;续跑文本已放回原会话输入框', 5200);
+  };
   if (!sessionId) return null;
   return (
     <WorkbenchChromeContext.Provider value={chromeValue}>
@@ -297,11 +303,12 @@ export default function ChatPage({
                   listRef={listRef}
                   startMargin={listMargin}
                   lastAssistantId={lastAssistantId}
-                  onQuote={handleQuote}
+                  onQuote={onQuote}
                   onEditResend={chat.onEditResend}
                   onDelete={chat.onDelete}
                   onRegenerate={chat.onRegenerate}
                   onRetryModel={chat.setRetryTarget}
+                  onRestoreCheckpoint={onRestoreCheckpoint}
                   onSaveSources={chat.onSaveSources}
                   onPin={chat.onPin}
                 />
@@ -309,24 +316,23 @@ export default function ChatPage({
               {hasStreaming && sessionId && (
                 <StreamingBubble sessionId={sessionId} modelId={effectiveModel?.model ?? null} />
               )}
+              {/* 已决策摘要下沉到消息流末尾,不再占据底部固定区 */}
+              <DecisionSummaryRow state={decision} />
               {chat.error && (
-                <div
-                  style={{
-                    padding: 'var(--space-3)',
-                    background: 'rgba(201,59,59,.08)',
-                    border: '1px solid rgba(201,59,59,.3)',
-                    borderRadius: 'var(--radius-m)',
-                    color: 'var(--err)',
-                    fontSize: 'var(--font-sub)',
-                  }}
-                >
-                  {chat.error}
+                <div className="chat-notice is-error" role="alert">
+                  <span className="chat-notice-text">{chat.error}</span>
                 </div>
               )}
             </div>
           </div>
-          {/* 任务清单:固定在输入框(Composer)正上方,与输入框同高,实时更新 */}
-          <ChatTodos sessionId={sessionId} onNotice={chat.setCompressNotice} />
+          {showLatest && <ChatLatestButton hasActivity={hasLatestActivity} onClick={resumeFollow} />}
+          {/* 会话状态坞:同一时刻最多一张主卡(待决策 > 待办 > 一行状态) */}
+          <ChatDock
+            sessionId={sessionId}
+            decision={decision}
+            onResume={handleDecisionResume}
+            onNotice={chat.setCompressNotice}
+          />
           <ChatComposerArea
             sessionId={sessionId}
             session={session}
@@ -341,8 +347,7 @@ export default function ChatPage({
             setQuotes={setQuotes}
             onPickFiles={handlePickFiles}
             onRemoveAttachment={handleRemoveAttachment}
-            thinkingSel={thinkingSel}
-            thinkCap={chat.thinkCap}
+            mode={mode}
             sending={chat.sending}
             searching={chat.searching}
             onSend={chat.onSend}
@@ -352,8 +357,10 @@ export default function ChatPage({
             setError={chat.setError}
             onResumeFollow={resumeFollow}
             onOpenModelSwitch={() => setModelSwitchOpen(true)}
-            onSelectThinking={(sel) => setThinking(sessionId, sel)}
+            onChangeMode={(m) => void changeMode(m)}
           />
+          {/* 自动决策提示:Composer 下方一行 inline note,附会话级恢复入口 */}
+          <DecisionAutoNote state={decision} />
           {/* 会话纲要:右缘贴边短横线(每条 = 一次回答),hover 展开完整浮层;两种模式都保留(P1) */}
           <OutlinePanel messages={messages} onJump={onOutlineJump} />
         </div>
@@ -383,7 +390,8 @@ export default function ChatPage({
         <ChatSelectionToolbar
           selection={selTool}
           onClose={() => setSelTool(null)}
-          onQuote={handleSelectionQuote}
+          onQuote={onSelectionQuote}
+          onRemember={(sel) => rememberSelection(sel, chat.showToast)}
         />
       )}
     </WorkbenchChromeContext.Provider>

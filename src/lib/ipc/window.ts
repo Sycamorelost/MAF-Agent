@@ -42,7 +42,7 @@ export const pickDocFile = () => invoke<DocFilePick | null>('pick_doc_file');
 
 // ============ 托盘菜单 ============
 
-export type TrayMenuAction = 'show' | 'popout' | 'close' | 'quit';
+export type TrayMenuAction = 'show' | 'popout' | 'island' | 'close' | 'quit';
 
 /** 托盘菜单按钮动作(后端执行后收起菜单)。 */
 export const trayMenuAction = (action: TrayMenuAction) =>

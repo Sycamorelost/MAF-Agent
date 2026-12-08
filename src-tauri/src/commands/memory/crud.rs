@@ -111,6 +111,9 @@ pub async fn clone_session(id: String) -> Result<String, String> {
     if !orig.permission_mode.is_empty() {
         sessions::set_permission_mode(&new_id, &orig.permission_mode)?;
     }
+    if !orig.mode.is_empty() {
+        sessions::set_mode(&new_id, &orig.mode)?;
+    }
     // 复制全部消息(保留 role / content / branch_id=active / 清空 tool_call_id 避免冲突)
     let conn = crate::db::conn()
         .lock()
@@ -373,30 +376,7 @@ pub async fn update_message(id: i64, content: String) -> Result<(), String> {
     messages::update_content(id, &content)
 }
 
-/// 更新会话级设置(系统提示词 / 上下文滑窗)。system_prompt 空字符串 = 清除。
-#[tauri::command]
-pub async fn update_session_settings(
-    id: String,
-    system_prompt: Option<String>,
-    max_context_messages: i64,
-) -> Result<(), String> {
-    sessions::update_settings(&id, system_prompt.as_deref(), max_context_messages)
-}
+#[path = "crud_settings.rs"]
+mod crud_settings;
 
-/// 更新会话的对话内联网开关(V5)。
-#[tauri::command]
-pub async fn set_session_web_search(id: String, enabled: bool) -> Result<(), String> {
-    sessions::set_web_search(&id, enabled)
-}
-
-/// 更新切换模型时的记忆注入策略(V6,迭代 D3.1):full / summary / hybrid / none。
-#[tauri::command]
-pub async fn set_session_memory_strategy(id: String, strategy: String) -> Result<(), String> {
-    sessions::set_memory_strategy(&id, &strategy)
-}
-
-/// 更新会话级工作台模式覆盖(V24 / D16):inherit / chat / work。
-#[tauri::command]
-pub async fn set_session_workbench_mode(id: String, mode: String) -> Result<(), String> {
-    sessions::set_workbench_mode(&id, &mode)
-}
+pub use crud_settings::*;

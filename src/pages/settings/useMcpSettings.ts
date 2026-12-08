@@ -79,7 +79,7 @@ export function useMcpSettings() {
     try {
       await mcpSaveConfig(newCfg);
       setCfg(newCfg);
-      setMsg(next ? "已开启国内镜像(npx→npmmirror,uvx/pip→清华 PyPI)" : "已关闭国内镜像");
+      setMsg(next ? "已开启国内镜像(npx/npm/pnpm/yarn/bunx→npmmirror,uvx/uv/pip→清华 PyPI)" : "已关闭国内镜像");
     } catch (e: any) {
       setMsg(`失败: 保存镜像设置失败: ${e}`);
     }
@@ -221,6 +221,25 @@ export function useMcpSettings() {
 
   const onOpenBackups = () => fsOpenBackups().catch((e) => setMsg(`失败: 打开备份目录失败: ${e}`));
 
+  /** N6 密钥扫描策略:off / warn(默认) / block,仅 Task 模式生效。 */
+  const onSecretScan = async (value: 'off' | 'warn' | 'block') => {
+    if (!settings) return;
+    const next = { ...settings, secret_scan: value };
+    try {
+      await ipc.saveSettings(next);
+      setSettings(next);
+      setMsg(
+        value === 'block'
+          ? '已改为阻断:写入疑似密钥的文件会被拒绝'
+          : value === 'warn'
+            ? '已改为仅告警(默认):命中只记审计,不打断写入'
+            : '已关闭密钥扫描',
+      );
+    } catch (e) {
+      setMsg(`保存失败: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+
   return {
     cfg,
     status,
@@ -244,6 +263,7 @@ export function useMcpSettings() {
     onResetWorkspace,
     onOpenWorkspace,
     onOpenBackups,
+    onSecretScan,
     onDiagnose,
     ...serverActions,
   };

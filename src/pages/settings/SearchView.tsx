@@ -76,7 +76,7 @@ export function SearchView({
           {isMcp ? (
             <>
               {/* 小白区:零 Key 直接用 */}
-              <div className="set-hint" style={{ marginTop: 'var(--space-1)', color: 'var(--text-dim)' }}>
+              <div className="set-hint" style={{ marginTop: 'var(--space-1)', color: 'var(--text-3)' }}>
                 默认走 9 个免费引擎并行(DuckDuckGo / 搜狗 / 百度 / Bing 等),无需 Key;
                 如需更快结果或更高配额可在下方展开付费档。
               </div>
@@ -101,7 +101,7 @@ export function SearchView({
 
               {/* 高级区:自定义 MCP 服务(折叠,用 presetOnly 控制展开) */}
               <details className="set-details" style={{ marginTop: 'var(--space-2)' }}>
-                <summary style={{ cursor: 'pointer', color: 'var(--text-dim)', fontSize: 'var(--font-caption)' }}>
+                <summary style={{ cursor: 'pointer', color: 'var(--text-3)', fontSize: 'var(--font-caption)' }}>
                   高级:自定义 MCP 搜索服务
                 </summary>
                 <div className="set-stack" style={{ marginTop: 'var(--space-2)' }}>
@@ -139,7 +139,7 @@ export function SearchView({
                   </div>
                   {/* 已启动 server 的工具列表预览 */}
                   {searchCfg && searchCfg.mcp_tool_names.length > 0 && (
-                    <div className="set-hint" style={{ color: 'var(--text-dim)', fontSize: 'var(--font-caption)' }}>
+                    <div className="set-hint" style={{ color: 'var(--text-3)', fontSize: 'var(--font-caption)' }}>
                       已启动,工具:{searchCfg.mcp_tool_names.join('、')}
                     </div>
                   )}
@@ -207,7 +207,7 @@ export function SearchView({
             </div>
           )}
           {!searchTestStatus && !searchTesting && (
-            <div className="set-hint" style={{ marginTop: 'var(--space-1)', color: 'var(--text-dim)', fontSize: 'var(--font-caption)' }}>
+            <div className="set-hint" style={{ marginTop: 'var(--space-1)', color: 'var(--text-3)', fontSize: 'var(--font-caption)' }}>
               「测试搜索」按当前选择立即执行(无需先保存),以便确认切换是否真的生效。
             </div>
           )}

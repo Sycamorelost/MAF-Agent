@@ -1,67 +1,170 @@
-/**
- * 侧栏多选与归档(V41)。
- * 批量操作卡片直接复用弹窗(.dialog)的皮肤令牌,按钮复用 .btn 体系,
- * 保证浅色/深色主题与其它弹窗完全一致。
- */
-
-/* 卡片:与 .dialog 同一套表面/描边/圆角/阴影 */
+/* 侧栏多选卡片:摘要、范围控制与操作分区,全部复用设计令牌。 */
 .side-batch {
   margin: var(--space-2) var(--space-2) 0;
-  padding: var(--space-2) var(--space-2) var(--space-1);
+  padding: var(--space-3);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   background: var(--bg-surface);
-  border: 1px solid var(--composer-border);
+  border: 1px solid var(--brand-line);
   border-radius: var(--radius-l);
-  box-shadow: var(--shadow-frame);
+  box-shadow: var(--shadow-card);
 }
 .side-batch-head {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
-  font-size: var(--font-micro);
-  color: var(--text-3);
 }
-.side-batch-count { flex: 1; color: var(--text-1); font-weight: 600; }
-.side-batch-link {
-  border: 0; padding: 0; background: transparent;
-  font-size: var(--font-micro); color: var(--brand);
-  cursor: pointer;
-}
-.side-batch-link:hover { text-decoration: underline; }
-
-/* 操作按钮:与弹窗底部按钮同高、同字体,平均分配宽度 */
-.side-batch-actions {
+.side-batch-heading {
+  min-width: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: calc(4px * var(--ui-scale));
+  flex-direction: column;
+  gap: calc(2px * var(--ui-scale));
 }
-.side-batch-actions .btn {
-  flex: 1 1 auto;
-  justify-content: center;
-  height: var(--ctl-h);
+.side-batch-eyebrow {
+  color: var(--text-3);
+  font-size: var(--font-micro);
+  line-height: 1.2;
+}
+.side-batch-count {
+  color: var(--text-1);
+  font-size: var(--font-sub);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.side-batch-close {
+  margin: calc(-2px * var(--ui-scale));
+  align-self: flex-start;
+}
+.side-batch-select-row {
+  min-height: max(24px, calc(24px * var(--ui-scale)));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.side-batch-select-all {
+  min-height: max(24px, calc(24px * var(--ui-scale)));
   padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg-hover);
+  color: var(--text-2);
+  font-size: var(--font-micro);
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--transition-ui);
+}
+.side-batch-select-all:hover:not(:disabled) {
+  border-color: var(--brand-line);
+  color: var(--brand-deep);
+}
+.side-batch-select-all.on {
+  border-color: var(--brand-line);
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+}
+.side-batch-select-all:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.side-batch-total {
+  color: var(--text-3);
   font-size: var(--font-micro);
   white-space: nowrap;
 }
-.side-batch-actions .btn.danger { color: var(--err); }
-.side-batch-actions .btn.danger:hover:not(:disabled) { background: var(--err-soft); }
+.side-batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+.side-batch-actions .side-batch-action {
+  flex: 1 1 calc(82px * var(--ui-scale));
+  min-width: 0;
+  min-height: max(24px, var(--ctl-h));
+  justify-content: flex-start;
+  padding: 0 var(--space-2);
+  border-color: var(--border);
+  background: var(--bg-main);
+  color: var(--text-2);
+  font-size: var(--font-caption);
+}
+.side-batch-action > svg {
+  flex: none;
+  color: var(--text-3);
+}
+.side-batch-action-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.side-batch-action-count {
+  margin-left: auto;
+  min-width: calc(18px * var(--ui-scale));
+  padding: calc(2px * var(--ui-scale)) var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+  font-size: var(--font-micro);
+  line-height: 1;
+  text-align: center;
+}
+.side-batch-action-chevron {
+  margin-left: auto;
+}
+.side-batch-actions .side-batch-action:hover:not(:disabled) {
+  border-color: var(--brand-line);
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+}
+.side-batch-actions .side-batch-action:hover:not(:disabled) > svg {
+  color: var(--brand-deep);
+}
+.side-batch-actions .side-batch-action.danger {
+  border-color: var(--err-soft);
+  background: transparent;
+  color: var(--err);
+}
+.side-batch-actions .side-batch-action.danger > svg {
+  color: var(--err);
+}
+.side-batch-actions .side-batch-action.danger:hover:not(:disabled) {
+  border-color: var(--err);
+  background: var(--err-soft);
+  color: var(--err);
+}
 
-/* 勾选框:占位与文字缩进对齐,选中用品牌色填充 */
+/* 勾选框:占位与文字缩进对齐,选中用品牌色填充。 */
 .side-check {
   flex: 0 0 auto;
-  display: inline-flex; align-items: center; justify-content: center;
-  width: calc(14px * var(--ui-scale)); height: calc(14px * var(--ui-scale));
-  border: 1px solid var(--composer-border); border-radius: calc(3px * var(--ui-scale));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(14px * var(--ui-scale));
+  height: calc(14px * var(--ui-scale));
+  border: 1px solid var(--composer-border);
+  border-radius: calc(3px * var(--ui-scale));
   margin-right: calc(6px * var(--ui-scale));
   font-size: calc(10px * var(--ui-scale));
   line-height: 1;
   color: #fff;
 }
-.side-check.on { background: var(--brand); border-color: var(--brand); }
-.side-item.picked { background: var(--bg-hover); color: var(--text-1); }
+.side-check.on {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+.side-item.picked {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
 
-/* 已归档:弱化显示,悬停恢复正常对比度 */
-.side-item.archived { opacity: .62; }
-.side-item.archived:hover { opacity: 1; }
+/* 已归档:弱化显示,悬停恢复正常对比度。 */
+.side-item.archived {
+  opacity: 0.62;
+}
+.side-item.archived:hover {
+  opacity: 1;
+}

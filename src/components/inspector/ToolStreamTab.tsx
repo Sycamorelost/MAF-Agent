@@ -109,7 +109,7 @@ export function ToolStreamTab({ data }: { data: WorkbenchData }) {
           className="insp-more"
           onClick={() => setLimit((n) => n + RENDER_STEP)}
         >
-          显示更早的 {Math.min(hiddenCount, RENDER_STEP)} 条(共 {hiddenCount} 条未显示)
+          显示更早的 {Math.min(hiddenCount, RENDER_STEP)} 条（共 {hiddenCount} 条未显示）
         </button>
       )}
       {shown.map(({ s, k }) => {
@@ -166,12 +166,10 @@ export function ToolStreamTab({ data }: { data: WorkbenchData }) {
 
       <div className="insp-note">
         <IconInfo size={12} />
-        参数与输出已脱敏;点击任一调用可跳转来源消息。流水随会话保存,不写入 memory.md。
+        参数与输出已脱敏；点击任一调用可跳转来源消息。流水随会话保存，不写入 memory.md。
       </div>
       <div className="insp-statusbar">
         调用 {all.length} · 失败 {errCount}
-        <span className="sp" />
-        自动压缩 40 条
       </div>
     </div>
   );

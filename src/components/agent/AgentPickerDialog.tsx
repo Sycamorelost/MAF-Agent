@@ -26,10 +26,19 @@ interface Props {
  *  bare-assistant(默认助手)置顶,作为「空预制」后的第二选择。 */
 const USAGE_ORDER = [
   'bare-assistant',
-  'ai-flavor-detector', 'ai-flavor-rewriter', 'academic-voice', 'style-anchor',
-  'product-assistant', 'chinese-assistant', 'translator', 'doc-analyst', 'report-writer',
-  'paper-reader', 'lab-report-writer', 'exp-designer', 'data-analyst',
-  'email-drafter', 'weekly-report', 'coder', 'code-reviewer', 'bug-hunter', 'meeting-minutes',
+  'product-assistant',
+  'report-writer',
+  'coder',
+  'code-reviewer',
+  'bug-hunter',
+  'deep-researcher',
+  'compliance-check',
+  'feynman-coach',
+  'paper-reader',
+  'email-drafter',
+  'exp-designer',
+  'data-analyst',
+  'math-modeler',
 ];
 const USAGE_RANK = new Map(USAGE_ORDER.map((id, i) => [id, i]));
 const usageRank = (t: ipc.AgentTemplate) => USAGE_RANK.get(t.agent_id) ?? USAGE_ORDER.length;

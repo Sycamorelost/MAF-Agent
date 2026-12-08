@@ -1,0 +1,125 @@
+/* 状态岛浮层:待你处理(决策 / 审批 / 任务)卡片。
+ * 列表在固定高度浮层内滚动,卡片高度随内容,不反过来影响窗口尺寸。 */
+
+.island-actions {
+  /* 与网格同理:高度贴住卡片内容,不把窗口撑满 */
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.island-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--bg-main);
+  color: var(--text-1);
+  font: inherit;
+  text-align: left;
+}
+
+.island-card.is-clickable {
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.island-card.is-clickable:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.island-card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.island-card-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-micro);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.island-tag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-mini);
+  line-height: 16px;
+  border: 1px solid var(--border);
+  color: var(--text-3);
+  background: var(--bg-side);
+}
+
+.island-tag.is-decision {
+  color: var(--brand);
+  background: var(--brand-soft);
+  border-color: var(--brand-line);
+}
+
+.island-tag.is-approval {
+  color: var(--warn, #b7791f);
+  background: var(--bg-side);
+  border-color: var(--border-strong);
+}
+
+.island-tag.is-approval.is-high {
+  color: var(--danger, #d9534f);
+}
+
+.island-tag.is-task {
+  color: var(--text-2);
+}
+
+.island-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.island-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--font-mini);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.island-chip:hover {
+  color: var(--brand);
+  border-color: var(--brand-line);
+  background: var(--brand-soft);
+}
+
+.island-chip.is-ok {
+  color: var(--ok, #2f855a);
+  border-color: var(--border-strong);
+}
+
+.island-chip.is-deny {
+  color: var(--danger, #d9534f);
+  border-color: var(--border-strong);
+}
+
+.island-chip.is-muted {
+  color: var(--text-3);
+}

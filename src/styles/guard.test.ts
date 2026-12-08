@@ -134,6 +134,16 @@ describe('样式守卫 · 动效', () => {
     }
     expect(bad).toEqual([]);
   });
+
+  it('animation 简写不得硬编码时长(统一走 --motion-* token)', () => {
+    const bad: string[] = [];
+    for (const f of files) {
+      const r = rel(f);
+      if (r === 'base.css' || r.startsWith('_tokens/')) continue;
+      if (/animation\s*:[^;{}]*\b\d+(\.\d+)?m?s\b/.test(read(f))) bad.push(r);
+    }
+    expect(bad).toEqual([]);
+  });
 });
 
 describe('样式守卫 · 颜色', () => {

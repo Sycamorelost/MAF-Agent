@@ -1,8 +1,13 @@
 @import './workbench/home.css';
 @import './workbench/inspector.css';
+@import './workbench/inspector-artifacts.css';
+@import './workbench/inspector-context.css';
 @import './workbench/toolbar.css';
 @import './workbench/terminal.css';
+@import './workbench/devserver.css';
 @import './workbench/perf.css';
 @import './workbench/plan.css';
 @import './workbench/devworkbench.css';
+@import './workbench/scenario.css';
 @import './workbench/preview.css';
+@import './workbench/preview-dialog.css';

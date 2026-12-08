@@ -28,7 +28,12 @@ mod slides_validate;
 pub(crate) fn handles(name: &str) -> bool {
     matches!(
         name,
-        "image_generate" | "image_compose" | "slides_export" | "diagram_export" | "chart_export" | "ocr_extract"
+        "image_generate"
+            | "image_compose"
+            | "slides_export"
+            | "diagram_export"
+            | "chart_export"
+            | "ocr_extract"
     )
 }
 

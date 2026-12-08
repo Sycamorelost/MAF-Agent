@@ -61,6 +61,8 @@
   display: block; max-width: 100%; max-height: calc(180px * var(--ui-scale));
   object-fit: contain;
 }
+/* 统一预览(PreviewHost)的图片:预览栏很窄,单独限高,避免撑高整个选择器 */
+.att-prev-host-wrap .pv-image img { max-height: calc(240px * var(--ui-scale)); }
 .att-prev-thumb-fail { padding: var(--space-2); font-size: var(--font-micro); color: var(--text-4); }
 .att-prev-section { margin-top: var(--space-3); }
 .att-prev-label { font-size: var(--font-micro); color: var(--text-4); margin-bottom: calc(4px * var(--ui-scale)); }
@@ -74,7 +76,7 @@
   color: var(--text-2);
   font-family: var(--font-mono);
   font-size: var(--font-micro);
-  line-height: 1.65;
+  line-height: var(--lh-ui);
   white-space: pre-wrap;
   word-break: break-word;
   user-select: text;
@@ -83,7 +85,7 @@
 .att-prev-summary {
   margin: 0;
   font-size: var(--font-caption);
-  line-height: 1.65;
+  line-height: var(--lh-ui);
   color: var(--text-2);
   overflow-wrap: anywhere;
 }

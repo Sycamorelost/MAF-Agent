@@ -1,17 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { ReasoningCapability } from '../../lib/ipc';
-import { THINKING_LEVEL_LABEL, effortHint } from '../../lib/thinkingHint';
-import type { ThinkingLevel, ThinkingSelection } from '../../stores/thinking';
+import type { ChatMode } from '../../lib/ipc';
 import { usePinMenu } from './usePinMenu';
 import {
   IconAttach,
-  IconBrain,
+  IconChat,
   IconChevronDown,
+  IconFolder,
   IconGlobe,
   IconPlus,
   IconSend,
   IconStop,
+  IconTerminal,
   IconUpload,
 } from '../icons';
 
@@ -19,12 +19,10 @@ import {
 // 权威拦截在后端 attachment_guard(黑名单 + 可执行魔数)。
 // 按扩展名写死 accept 曾把 pptx/zip/7z/音频挡在选择框外,导致预览能力不可达。
 
-export interface ThinkingControl {
-  capability: ReasoningCapability;
-  providerId: string;
-  model: string;
-  selection: ThinkingSelection;
-  onSelect: (sel: ThinkingSelection) => void;
+/** 运行模式控件(V50):Chat 不接触本机,Task 放开全量能力。 */
+export interface ModeControl {
+  value: ChatMode;
+  onChange: (mode: ChatMode) => void;
 }
 
 interface Props {
@@ -32,7 +30,10 @@ interface Props {
   onPickFiles?: (files: File[]) => void;
   webSearch?: boolean;
   onToggleWebSearch?: () => void;
-  thinking?: ThinkingControl | null;
+  /** 运行模式(Chat / Task);null 不渲染 */
+  mode?: ModeControl | null;
+  /** Task 模式的工作区路径;null 不渲染徽标 */
+  workspace?: string | null;
   sending?: boolean;
   onStop?: () => void;
   /** 发送按钮是否可用(原文非空或有附件,且未 disabled) */
@@ -48,13 +49,20 @@ interface Props {
   onOpenAttachmentCenter?: () => void;
 }
 
-/** 输入框底部工具条:附件 / 联网 / 思考强度 / 自定义 chip / 发送或停止。 */
+/** 工作区徽标只显示目录名,完整路径放在 title 里。 */
+export function workspaceName(path: string): string {
+  const parts = path.split(/[\\/]/).filter(Boolean);
+  return parts[parts.length - 1] ?? path;
+}
+
+/** 输入框底部工具条:附件 / 联网 / 运行模式 / 自定义 chip / 发送或停止。 */
 export default function ToolBar({
   disabled,
   onPickFiles,
   webSearch,
   onToggleWebSearch,
-  thinking,
+  mode,
+  workspace,
   sending,
   onStop,
   canSend,
@@ -65,19 +73,12 @@ export default function ToolBar({
   onOpenAttachmentCenter,
 }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [thinkMenu, setThinkMenu] = useState(false);
   /** 附件来源浮层:本地上传 / 从附件中心导入 */
   const [srcMenu, setSrcMenu] = useState(false);
   /**
    * 浮层定位:实测锚点矩形,换算 fixed 坐标与可用高度(见 usePinMenu)。
-   * 两个浮层都渲染到 document.body,避免被顶部任务条或输入区容器裁切。
+   * 浮层渲染到 document.body,避免被顶部任务条或输入区容器裁切。
    */
-  const thinkBtnRef = useRef<HTMLButtonElement>(null);
-  const thinkMenuRef = useRef<HTMLDivElement>(null);
-  const think = usePinMenu(thinkMenu, thinkBtnRef, thinkMenuRef, {
-    minHeight: 160,
-    fallbackWidth: 300,
-  });
   const srcBtnRef = useRef<HTMLButtonElement>(null);
   const srcMenuRef = useRef<HTMLDivElement>(null);
   const src = usePinMenu(srcMenu, srcBtnRef, srcMenuRef, {
@@ -85,8 +86,8 @@ export default function ToolBar({
     fallbackWidth: 176,
   });
   /**
-   * 工具条紧凑态:工作台态 chip 变多(联网/思考/权限/智能体/模式),再加上右侧
-   * 「模型 + 发送」,输入条可用宽度不足时会把 mode chip 挤到第二行。
+   * 工具条紧凑态:工作台态 chip 变多(联网/模式/权限/智能体),再加上右侧
+   * 「模型 + 发送」,输入条可用宽度不足时会把 chip 挤到第二行。
    * 这里按 chip 实测宽度(而非视口宽度)切换 compact:CSS 里收掉模型名,
    * 保证「模型 + 发送」与 chip 始终同一行(plan 5.2 回归修复)。
    */
@@ -209,98 +210,62 @@ export default function ToolBar({
           {!iconOnly && <span>联网</span>}
         </button>
       )}
-      {thinking && thinking.capability.enabled && (() => {
-        const cap = thinking.capability;
-        const sel = thinking.selection;
-        // 仅开关模型(如 Kimi K2.6 / GLM-4.5):无档位差异,四档控件不可用
-        const noLevels = !cap.levels;
-        // 不可关模型(如 Kimi K3 / GLM-5.3):锁定为开
-        const locked = !cap.can_disable;
-        const chipTitle = locked
-          ? noLevels
-            ? '该模型始终开启思考'
-            : '该模型始终开启思考,可选择强度'
-          : noLevels
-            ? sel.on ? '思考已开启(点击关闭)' : '开启思考'
-            : '选择思考强度(展示实际发送参数)';
-        return (
-          <span className="pin-wrap">
-            <button
-              ref={thinkBtnRef}
-              type="button"
-              className={`tool-chip ${sel.on ? 'on' : ''}`}
-              onClick={() => {
-                if (noLevels) {
-                  if (cap.can_disable) thinking.onSelect({ ...sel, on: !sel.on });
-                  return;
-                }
-                setThinkMenu((v) => !v);
-              }}
-              disabled={disabled || (locked && noLevels)}
-              title={chipTitle}
-            >
-              <IconBrain size={13} />
-              {!iconOnly && (
-                <>
-                  <span className="ctl-chip-text">
-                    思考{!noLevels && sel.on ? ` · ${THINKING_LEVEL_LABEL[sel.level]}` : ''}
-                  </span>
-                  {!noLevels && <IconChevronDown size={11} />}
-                </>
-              )}
-            </button>
-            {thinkMenu && !noLevels && (
-              createPortal(
-                <>
-                  <div className="pin-backdrop" onClick={() => setThinkMenu(false)} />
-                  <div
-                    ref={thinkMenuRef}
-                    className={`pin-menu pin-menu-portal think-menu ${think.pos.placement}`}
-                    style={{
-                      top: think.pos.top,
-                      bottom: think.pos.bottom,
-                      left: think.pos.left,
-                      maxHeight: think.pos.maxHeight,
-                    }}
-                  >
-                    <div className="pin-menu-title">思考强度(实际发送参数)</div>
-                    {(['light', 'medium', 'high', 'ultra'] as ThinkingLevel[]).map((lv) => (
-                      <button
-                        key={lv}
-                        type="button"
-                        className={`think-item ${sel.on && sel.level === lv ? 'active' : ''}`}
-                        onClick={() => {
-                          thinking.onSelect({ on: true, level: lv });
-                          setThinkMenu(false);
-                        }}
-                      >
-                        <span>{THINKING_LEVEL_LABEL[lv]}</span>
-                        <span className="hint">{effortHint(thinking.providerId, thinking.model, lv)}</span>
-                      </button>
-                    ))}
-                    {cap.can_disable && (
-                      <>
-                        <div className="think-divider" />
-                        <button
-                          type="button"
-                          className={`think-item ${!sel.on ? 'active' : ''}`}
-                          onClick={() => {
-                            thinking.onSelect({ ...sel, on: false });
-                            setThinkMenu(false);
-                          }}
-                        >
-                          <span>关闭思考</span>
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </>,
-                document.body,
-              )
-            )}
-          </span>
-        );
-      })()}
+      {mode && !iconOnly && (
+        <span
+          className="mode-switch"
+          role="group"
+          aria-label="运行模式"
+          title={
+            mode.value === 'task'
+              ? 'Task 模式:可读写本机文件、执行命令'
+              : 'Chat 模式:只对话与联网,不接触本机文件与命令'
+          }
+        >
+          <button
+            type="button"
+            className={`mode-btn ${mode.value === 'chat' ? 'active' : ''}`}
+            onClick={() => mode.onChange('chat')}
+            disabled={disabled}
+            title="Chat 模式:只对话与联网,不接触本机"
+          >
+            <IconChat size={13} />
+            <span>Chat</span>
+          </button>
+          <button
+            type="button"
+            className={`mode-btn ${mode.value === 'task' ? 'active' : ''}`}
+            onClick={() => mode.onChange('task')}
+            disabled={disabled}
+            title="Task 模式:可读写工作区文件、执行命令、调用子代理"
+          >
+            <IconTerminal size={13} />
+            <span>Task</span>
+          </button>
+        </span>
+      )}
+      {mode && iconOnly && (
+        // 紧凑态(小窗)只留一个模式徽标,点击在本会话内切换模式
+        <button
+          type="button"
+          className={`mode-btn mode-badge ${mode.value}`}
+          onClick={() => mode.onChange(mode.value === 'task' ? 'chat' : 'task')}
+          disabled={disabled}
+          aria-label={mode.value === 'task' ? '当前 Task 模式,点击切到 Chat' : '当前 Chat 模式,点击切到 Task'}
+          title={
+            mode.value === 'task'
+              ? 'Task 模式(点击切回 Chat):可读写工作区文件、执行命令'
+              : 'Chat 模式(点击切到 Task):只对话与联网,不接触本机'
+          }
+        >
+          {mode.value === 'task' ? <IconTerminal size={13} /> : <IconChat size={13} />}
+        </button>
+      )}
+      {mode?.value === 'task' && workspace && (
+        <span className="ws-badge" title={`Task 模式工作区:${workspace}`}>
+          <IconFolder size={13} />
+          {!iconOnly && <span>{workspaceName(workspace)}</span>}
+        </span>
+      )}
       {children}
       </div>
       <div className="toolbar-actions">

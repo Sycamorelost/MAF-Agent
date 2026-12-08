@@ -12,6 +12,7 @@ use crate::provider::StreamChunk;
 use crate::provider::rotation::{self, RotationState};
 
 /// 恢复取消、Key 轮换、MCP、审批与事件广播；调用方负责已确认内存中不存在该 run。
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn resume(
     checkpoint: RunCheckpoint,
     runs: &ChatRunRegistry,
@@ -19,6 +20,7 @@ pub(crate) fn resume(
     cancel_state: &StreamCancelState,
     mcp_runtime: &crate::mcp::McpRuntime,
     approval_store: &crate::mcp::ApprovalStore,
+    decision_store: &crate::decision::DecisionStore,
     app: AppHandle,
 ) -> Result<(), String> {
     let RunCheckpoint {
@@ -66,6 +68,7 @@ pub(crate) fn resume(
         app,
         mcp_runtime.clone(),
         approval_store.clone(),
+        decision_store.clone(),
     );
     Ok(())
 }

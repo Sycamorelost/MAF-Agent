@@ -13,13 +13,13 @@ body.tray-menu-window {
 .tray-menu {
   /* 1px 透明留白:避免高 DPI 下窗口按物理像素取整把边框/文字切掉 */
   margin: 1px;
-  padding: 6px;
+  padding: calc(6px * var(--ui-scale));
   display: flex;
   flex-direction: column;
   gap: 2px;
   /* 宽度跟随最长文字:窗口由前端测量后收缩,不留透明空白 */
   width: max-content;
-  min-width: 96px;
+  min-width: calc(96px * var(--ui-scale));
   border-radius: 10px;
   border: 1px solid var(--border-strong);
   background: color-mix(in srgb, var(--bg-surface) 98%, transparent);
@@ -27,12 +27,12 @@ body.tray-menu-window {
 }
 
 .tray-menu button {
-  height: 34px;
-  padding: 0 10px;
+  height: calc(34px * var(--ui-scale));
+  padding: 0 calc(10px * var(--ui-scale));
   display: flex;
   align-items: center;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-s);
   background: transparent;
   color: var(--text-1);
   font-size: var(--font-sub);
@@ -54,6 +54,6 @@ body.tray-menu-window {
 
 .tray-menu-sep {
   height: 1px;
-  margin: 4px 6px;
+  margin: calc(4px * var(--ui-scale)) calc(6px * var(--ui-scale));
   background: var(--border);
 }

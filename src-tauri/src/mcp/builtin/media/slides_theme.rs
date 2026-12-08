@@ -36,6 +36,11 @@ pub(super) const KPI_CARD_H_IN: f64 = 2.3;
 pub(super) const KPI_GAP_IN: f64 = 0.25;
 pub(super) const KPI_PAD_IN: f64 = 0.2;
 
+/// 卡片网格(读书卡片/概念卡):单卡高度与文字留白,预检与渲染共用
+pub(super) const CARD_H_IN: f64 = 2.0;
+pub(super) const CARD_TEXT_TOP_IN: f64 = 0.72;
+pub(super) const CARD_TEXT_BOTTOM_PAD_IN: f64 = 0.18;
+
 /// 表格与图表位置(EMU / 英寸)
 pub(super) const TABLE_X_EMU: u32 = 700_000;
 pub(super) const TABLE_Y_EMU: u32 = 1_900_000;

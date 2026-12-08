@@ -3,11 +3,7 @@
 //! 只展示消息与来源;不展示请求体、令牌或完整堆栈。
 
 import { useSyncExternalStore } from 'react';
-import {
-  clearRuntimeIssues,
-  getRuntimeIssues,
-  subscribeRuntimeIssues,
-} from '../../lib/runtimeIssues';
+import { clearRuntimeIssues, getRuntimeIssues, subscribeRuntimeIssues } from '../../lib/runtimeIssues';
 
 function fmtTime(at: number): string {
   const d = new Date(at);
@@ -37,13 +33,16 @@ export function RuntimeIssuesCard() {
       {issues.length === 0 ? (
         <div className="dwb-muted">本次运行没有捕获到脚本错误。</div>
       ) : (
-        <ul className="dwb-verify-steps">
+        <ul className="dwb-issues">
           {issues.slice(-5).map((i, idx) => (
-            <li key={`${i.at}-${idx}`} className="dwb-verify-step">
-              <span className="dwb-muted">{fmtTime(i.at)}</span>
-              <span className="lbl" title={i.source ?? undefined}>
-                {i.kind === 'unhandledrejection' ? '未处理的 Promise:' : '错误:'} {i.message}
+            <li key={`${i.at}-${idx}`} className="dwb-issue">
+              <span className="dwb-issue-time">{fmtTime(i.at)}</span>
+              <span className="dwb-issue-kind">
+                {i.kind === 'unhandledrejection' ? '未处理的 Promise' : '脚本错误'}
               </span>
+              <p className="dwb-issue-msg" title={i.source ?? undefined}>
+                {i.message}
+              </p>
             </li>
           ))}
         </ul>

@@ -4,6 +4,7 @@
 //! 附件中心导入预览共用同一入口),只有缺少 asset_id 时才退回已解析文本。
 
 import { IconX } from '../../components/icons';
+import { PreviewDialog } from '../../components/preview/PreviewDialog';
 import { PreviewHost } from '../../components/preview/PreviewHost';
 import type { PreviewTarget } from '../../lib/preview/types';
 
@@ -20,31 +21,15 @@ export function AttachmentPreviewModal({
   onClose: () => void;
 }) {
   return (
-    <div className="att-modal-mask" onClick={onClose}>
-      <div
-        className="att-modal att-preview"
-        onClick={(ev) => ev.stopPropagation()}
-        style={{ width: 'min(760px, 94vw)', maxHeight: '82vh' }}
-      >
-        <div className="att-modal-head">
-          <span className="t" title={name}>
-            {name}
-          </span>
-          <button onClick={onClose} title="关闭">
-            <IconX size={14} />
-          </button>
-        </div>
-        <div className="att-modal-body att-preview-body">
-          {target ? (
-            <PreviewHost target={target} level="docked" />
-          ) : fallbackText ? (
-            <pre style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{fallbackText}</pre>
-          ) : (
-            <div className="att-prev-empty">该附件没有可预览的内容(可能已丢失或格式不支持)。</div>
-          )}
-        </div>
-      </div>
-    </div>
+    <PreviewDialog title={name} label={name} onClose={onClose}>
+      {target ? (
+        <PreviewHost target={target} level="docked" />
+      ) : fallbackText ? (
+        <pre style={{ margin: 0, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{fallbackText}</pre>
+      ) : (
+        <div className="att-prev-empty">该附件没有可预览的内容(可能已丢失或格式不支持)。</div>
+      )}
+    </PreviewDialog>
   );
 }
 

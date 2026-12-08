@@ -4,7 +4,8 @@ import type { DeliverableDto } from '../../lib/ipc';
 import { extractOutputFiles, outputBaseName } from '../../lib/outputFiles';
 import { copyText, formatBytes } from '../../lib/format';
 import { useDeliverablesStore } from '../../stores/deliverables';
-import { IconCopy, IconChevronDown, IconDoc, IconExternalLink, IconFolder, IconX } from '../icons';
+import { IconCopy, IconChevronDown, IconDoc, IconExternalLink, IconFolder } from '../icons';
+import { PreviewDialog } from '../preview/PreviewDialog';
 import { PreviewHost } from '../preview/PreviewHost';
 import type { PreviewTarget } from '../../lib/preview/types';
 
@@ -225,24 +226,13 @@ export function OutputCards({
         )}
       </div>
       {openPreview && (
-        <div className="pv-modal-backdrop" onClick={() => setOpenPreview(null)}>
-          <div className="pv-bubble-modal" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              className="pv-bubble-x"
-              aria-label="关闭预览"
-              title="关闭预览"
-              onClick={() => setOpenPreview(null)}
-            >
-              <IconX size={14} />
-            </button>
-            <PreviewHost
-              target={openPreview.target}
-              fileInfo={openPreview.info}
-              level="docked"
-            />
-          </div>
-        </div>
+        <PreviewDialog label={openPreview.target.display_name} onClose={() => setOpenPreview(null)}>
+          <PreviewHost
+            target={openPreview.target}
+            fileInfo={openPreview.info}
+            level="docked"
+          />
+        </PreviewDialog>
       )}
     </>
   );
