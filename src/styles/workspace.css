@@ -25,77 +25,6 @@
   background: transparent;
 }
 
-.wsp-tab-list {
-  display: flex; align-items: stretch; gap: 0; flex: 1 1 auto;
-  min-width: 0; height: calc(30px * var(--ui-scale));
-  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
-}
-
-.wsp-tab-list::-webkit-scrollbar { display: none; }
-
-/* 浏览器式标签:等分宽度,数量增加时一起收窄,低于最小宽度后横向滚动 */
-.wsp-tab {
-  position: relative; display: flex; align-items: center;
-  flex: 1 1 0; min-width: calc(84px * var(--ui-scale)); max-width: calc(220px * var(--ui-scale));
-  height: auto; padding: 0 calc(2px * var(--ui-scale)) 0 var(--space-2);
-  border: 1px solid transparent; border-bottom: 1px solid var(--border);
-  border-radius: var(--radius-s) var(--radius-s) 0 0;
-  background: transparent; color: var(--text-2); cursor: default;
-}
-
-/* 标签之间的细分隔线;悬停或激活时隐藏相邻线 */
-.wsp-tab + .wsp-tab::before {
-  content: ''; position: absolute; left: 0; top: 26%; bottom: 26%;
-  width: 1px; background: var(--border);
-}
-
-.wsp-tab:hover::before,
-.wsp-tab:hover + .wsp-tab::before,
-.wsp-tab.is-on::before,
-.wsp-tab.is-on + .wsp-tab::before { background: transparent; }
-
-.wsp-tab:hover { background: var(--bg-hover); color: var(--text-1); }
-
-.wsp-tab.is-on {
-  border-color: var(--border);
-  border-bottom-color: var(--bg-surface);
-  background: var(--bg-surface);
-  color: var(--text-1);
-}
-
-.wsp-tab.is-dragging { opacity: .6; }
-
-.wsp-tab-main {
-  display: flex; align-items: center; gap: calc(4px * var(--ui-scale));
-  flex: 1 1 auto; min-width: 0; height: 100%; padding: 0;
-  border: 0; background: transparent; color: inherit;
-  font-size: var(--font-caption); cursor: inherit;
-}
-
-.wsp-tab-icon { display: inline-flex; flex: 0 0 auto; color: currentColor; opacity: .8; }
-
-.wsp-tab-name {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.wsp-tab-x {
-  display: inline-flex; align-items: center; justify-content: center;
-  flex: 0 0 auto; width: calc(20px * var(--ui-scale)); height: calc(20px * var(--ui-scale));
-  margin: 0 calc(2px * var(--ui-scale)); padding: 0;
-  border: 0; border-radius: var(--radius-s); background: transparent;
-  color: var(--text-3); opacity: 0; cursor: pointer;
-}
-
-/* 浏览器行为:非当前标签收起关闭键,悬停/激活时再显示,避免标签拥挤 */
-.wsp-tab:hover .wsp-tab-x,
-.wsp-tab.is-on .wsp-tab-x,
-.wsp-tab-x:focus-visible { opacity: 1; }
-
-.wsp-tab-x:hover { background: var(--bg-surface); color: var(--text-1); }
-
 .wsp-add { flex: 0 0 auto; }
 
 /* 「+」:无箭头图标按钮,与 .wsp-icon-btn 同宽、不收缩,避免被截断 */
@@ -371,11 +300,7 @@
   text-align: center;
 }
 
-/* 窄窗口:标签条只保留图标按钮与布局入口,避免溢出 */
+/* 窄窗口:顶栏只保留图标按钮与布局入口,避免溢出 */
 @media (max-width: 720px) {
   .wsp-tabs { gap: calc(2px * var(--ui-scale)); }
-  .wsp-tab {
-    max-width: calc(150px * var(--ui-scale));
-    min-width: calc(60px * var(--ui-scale));
-  }
 }

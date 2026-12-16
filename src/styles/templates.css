@@ -1,0 +1,181 @@
+/* W6 D-02 模板面板(笔记页) */
+
+.tpl-modal {
+  width: min(860px, 94vw);
+  max-height: 84vh;
+  display: flex;
+  flex-direction: column;
+}
+.tpl-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.tpl-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tpl-vars {
+  color: var(--text-3);
+  font-size: var(--font-caption);
+  line-height: 1.5;
+  padding: 6px 8px;
+  border-radius: var(--radius-s);
+  background: var(--bg-hover);
+}
+.tpl-hint {
+  color: var(--text-3);
+  font-size: var(--font-sub);
+}
+.tpl-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tpl-list > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  background: var(--bg-main);
+}
+.tpl-list > li:hover {
+  border-color: var(--brand-line);
+}
+.tpl-empty {
+  color: var(--text-3);
+  font-size: var(--font-sub);
+  justify-content: center;
+}
+.tpl-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tpl-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-1);
+  font-weight: 600;
+  font-size: var(--font-body);
+}
+.tpl-badge {
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid var(--line-2);
+  color: var(--text-3);
+  font-size: var(--font-caption);
+  font-weight: 400;
+}
+.tpl-desc {
+  color: var(--text-2);
+  font-size: var(--font-sub);
+}
+.tpl-tags {
+  color: var(--text-3);
+  font-size: var(--font-caption);
+}
+.tpl-acts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.tpl-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tpl-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tpl-field .lbl {
+  width: 40px;
+  flex-shrink: 0;
+  color: var(--text-3);
+  font-size: var(--font-sub);
+}
+.tpl-field input,
+.tpl-input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  background: var(--bg-main);
+  color: var(--text-1);
+  font-size: var(--font-body);
+}
+.tpl-field input:focus-visible,
+.tpl-input:focus-visible,
+.tpl-body-input:focus-visible {
+  outline: none;
+  border-color: var(--brand-line);
+}
+.tpl-body-input {
+  width: 100%;
+  resize: vertical;
+  padding: 10px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  background: var(--bg-main);
+  color: var(--text-1);
+  font-family: var(--font-mono);
+  font-size: var(--font-sub);
+  line-height: 1.6;
+}
+.tpl-editor-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tpl-period {
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tpl-period-title {
+  color: var(--text-1);
+  font-weight: 600;
+  font-size: var(--font-body);
+}
+.tpl-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: var(--font-sub);
+}
+.tpl-row select {
+  padding: 5px 6px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius-s);
+  background: var(--bg-main);
+  color: var(--text-1);
+  font-size: var(--font-sub);
+}
+.tpl-period-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}

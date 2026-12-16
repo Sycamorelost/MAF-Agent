@@ -75,11 +75,11 @@ fn custom_tool_list_is_intersected_with_role_and_never_adds_delegation() {
     .unwrap();
     let mut spawn: AgentSpawn = serde_json::from_value(json!({"task":"读取"})).unwrap();
     spawn.definition = Some(definition);
-    let names: Vec<_> = super::policy::tools_for_spawn(&spawn)
+    let names: Vec<_> = super::registry::tools_for_spawn(&spawn)
         .into_iter()
         .map(|tool| tool.function.name)
         .collect();
     assert_eq!(names, ["fs_read", "fs_grep"]);
-    assert!(!super::policy::spawn_tool_allowed(&spawn, "fs_write"));
-    assert!(!super::policy::spawn_tool_allowed(&spawn, "spawn_agents"));
+    assert!(!super::registry::spawn_tool_allowed(&spawn, "fs_write"));
+    assert!(!super::registry::spawn_tool_allowed(&spawn, "spawn_agents"));
 }

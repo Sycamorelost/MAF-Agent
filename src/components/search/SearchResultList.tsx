@@ -27,6 +27,34 @@ export type SearchItem =
       messageId: number;
       branchId: string;
       meta: string;
+    }
+  | {
+      kind: 'task';
+      key: string;
+      taskId: string;
+      sessionId: string;
+      title: string;
+      snippet: string;
+      meta: string;
+    }
+  | {
+      kind: 'decision';
+      key: string;
+      decisionId: string;
+      sessionId: string;
+      title: string;
+      snippet: string;
+      meta: string;
+    }
+  | {
+      kind: 'deliverable';
+      key: string;
+      deliverableId: number;
+      sessionId: string;
+      title: string;
+      snippet: string;
+      messageId: number | null;
+      meta: string;
     };
 
 const GROUP_LABEL: Record<SearchItem['kind'], string> = {
@@ -35,6 +63,9 @@ const GROUP_LABEL: Record<SearchItem['kind'], string> = {
   memory: '记忆',
   note: '知识库',
   attachment: '附件',
+  task: '任务',
+  decision: '决策',
+  deliverable: '产物',
 };
 
 const fmtTime = (s: string) => {
@@ -95,6 +126,40 @@ export function buildSearchItems(res: SearchResults): SearchItem[] {
       messageId: a.message_id,
       branchId: a.branch_id,
       meta: `${KIND_LABEL[a.kind as keyof typeof KIND_LABEL] ?? a.kind} · 来源:${a.session_title || '未知会话'}`,
+    });
+  }
+  for (const t of res.tasks ?? []) {
+    out.push({
+      kind: 'task',
+      key: `task-${t.id}`,
+      taskId: t.id,
+      sessionId: t.session_id,
+      title: t.title,
+      snippet: t.snippet,
+      meta: `${t.status} · 来源:${t.session_title || t.session_id}`,
+    });
+  }
+  for (const d of res.decisions ?? []) {
+    out.push({
+      kind: 'decision',
+      key: `dec-${d.decision_id}`,
+      decisionId: d.decision_id,
+      sessionId: d.session_id,
+      title: d.topic || d.decision_id,
+      snippet: d.snippet,
+      meta: `${d.status} · 来源:${d.session_title || d.session_id} · ${fmtTime(d.created)}`,
+    });
+  }
+  for (const v of res.deliverables ?? []) {
+    out.push({
+      kind: 'deliverable',
+      key: `dlv-${v.id}`,
+      deliverableId: v.id,
+      sessionId: v.session_id,
+      title: v.name || v.path,
+      snippet: v.note || v.path,
+      messageId: v.message_id,
+      meta: `来源:${v.session_title || v.session_id} · ${fmtTime(v.created)}`,
     });
   }
   return out;

@@ -3,8 +3,9 @@
 pub(crate) mod custom;
 mod journal;
 mod manager;
-mod policy;
 pub mod receipt;
+pub mod registry;
+pub(crate) mod router;
 mod runner;
 mod scheduler;
 mod scope;
@@ -31,6 +32,14 @@ pub enum Role {
     Explorer,
     Worker,
     Reviewer,
+    /// P2-2:计划契约师——拆解需求与验收步骤(暂只读,后续接 todo_write)。
+    Planner,
+    /// P2-2:文献检索员——检索与引用核验(只读)。
+    Researcher,
+    /// P2-2:文学撰写员——长文写作(可写,不跑测试/shell)。
+    Writer,
+    /// P2-2:运行运维员——启停 DevServer 与跑验证命令(shell/test,不写文件)。
+    DevOps,
 }
 
 impl Role {
@@ -39,11 +48,15 @@ impl Role {
             Self::Explorer => "explorer",
             Self::Worker => "worker",
             Self::Reviewer => "reviewer",
+            Self::Planner => "planner",
+            Self::Researcher => "researcher",
+            Self::Writer => "writer",
+            Self::DevOps => "devops",
         }
     }
 
     pub(crate) fn is_readonly(self) -> bool {
-        !matches!(self, Self::Worker)
+        !matches!(self, Self::Worker | Self::Writer | Self::DevOps)
     }
 }
 

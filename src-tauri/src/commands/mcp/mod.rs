@@ -5,10 +5,14 @@
 //! - `runtime_cmd.rs`:启动/停止、列工具、带审批的工具调用、白名单 shell;
 //! - `tools.rs`:按会话收集下发给模型的工具定义。
 
+mod binary_audit;
 mod runtime_cmd;
+mod tool_audit;
 mod tools;
 
+pub use binary_audit::*;
 pub use runtime_cmd::*;
+pub use tool_audit::*;
 pub use tools::*;
 
 use crate::mcp::{self, ApprovalPolicy, McpConfig, McpServerConfig};

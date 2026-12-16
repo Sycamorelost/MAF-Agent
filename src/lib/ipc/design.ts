@@ -1,4 +1,4 @@
-//! 设计审计 / 渲染采集 IPC —— 对应 Rust 侧 commands/design.rs。
+﻿//! 设计审计 / 渲染采集 IPC —— 对应 Rust 侧 commands/design.rs。
 
 import { invoke } from '@tauri-apps/api/core';
 

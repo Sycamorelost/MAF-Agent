@@ -3,6 +3,8 @@
 //! Phase 4 先搭建配置 + 安全层骨架;Phase 5 追加 rmcp stdio 运行时 + ChatStream 集成。
 
 pub mod approval;
+mod binary_probe;
+pub mod binary_registry;
 pub mod builtin;
 pub mod config;
 mod decision_tool;
@@ -26,6 +28,7 @@ pub mod time_tool;
 pub(crate) mod tool_log_writer;
 pub(crate) mod tool_runner;
 pub mod tool_spec;
+pub mod tool_watch;
 pub mod touch;
 pub mod util;
 mod visual_attach;

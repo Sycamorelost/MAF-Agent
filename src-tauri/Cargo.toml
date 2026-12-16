@@ -1,6 +1,6 @@
 [package]
 name = "app"
-version = "3.2.2"
+version = "3.2.3"
 description = "myAgent —— 本地优先的桌面智能体框架"
 authors = ["梧桐吾桐 (Sycamorelost)"]
 license = "Apache-2.0"
@@ -30,8 +30,12 @@ log = "0.4"
 tauri = { version = "2.12.3", features = ["tray-icon"] }
 tauri-plugin-log = "2"
 tauri-plugin-dialog = "2"
+# W3 本地自动化:运行完成/失败的系统通知(本机,不联网)
+tauri-plugin-notification = "2"
 # N7:单实例(第二次启动唤起已有窗口后退出,避免双写同一个 SQLite)
 tauri-plugin-single-instance = "2"
+# P1-4 / B9:全局唤起(Ctrl+Alt+Space 唤起命令面板)
+tauri-plugin-global-shortcut = "2"
 rusqlite = { version = "0.43", features = ["bundled"] }
 notify = "6"
 rand = "0.8"

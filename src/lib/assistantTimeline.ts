@@ -63,7 +63,10 @@ function persistedTasksOf(trace: Trace): SubagentTask[] {
       const row = value as Record<string, unknown>;
       const id = typeof row.task_id === 'string' ? row.task_id : row.id;
       if (typeof id !== 'string' || !id) return [];
-      const role = row.role === 'worker' || row.role === 'reviewer' ? row.role : 'explorer';
+      const knownRoles = ['explorer', 'worker', 'reviewer', 'planner', 'researcher', 'writer', 'devops'];
+      const role = knownRoles.includes(String(row.role))
+        ? (row.role as SubagentTask['role'])
+        : 'explorer';
       const statuses = ['queued', 'running', 'waiting', 'completed', 'partial', 'failed', 'cancelled'];
       const status = statuses.includes(String(row.status))
         ? (row.status as SubagentTask['status'])

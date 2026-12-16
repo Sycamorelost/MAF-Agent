@@ -49,6 +49,12 @@ pub struct SearchResults {
     pub notes: Vec<NoteHit>,
     /// 附件:文件名 / 解析摘要 / 提取正文命中
     pub attachments: Vec<super::search_attachments::AttachmentHit>,
+    /// 任务(P0-3 / B8):标题 / 目标命中
+    pub tasks: Vec<super::search_workbench::TaskHit>,
+    /// 决策(P0-3 / B8):topic / summary / questions / answers
+    pub decisions: Vec<super::search_workbench::DecisionHit>,
+    /// 产物(P0-3 / B8):文件名 / 路径 / 备注
+    pub deliverables: Vec<super::search_workbench::DeliverableHit>,
 }
 
 /// 会话目录根:`<data_dir>/conversations`
@@ -66,6 +72,9 @@ pub async fn search_all(query: String) -> Result<SearchResults, String> {
         memory: Vec::new(),
         notes: Vec::new(),
         attachments: Vec::new(),
+        tasks: Vec::new(),
+        decisions: Vec::new(),
+        deliverables: Vec::new(),
     };
     if q.is_empty() {
         return Ok(out);
@@ -78,7 +87,7 @@ pub async fn search_all(query: String) -> Result<SearchResults, String> {
         let mut stmt = conn
             .prepare(
                 "SELECT id, title, updated FROM sessions
-                 WHERE title LIKE ?1 ESCAPE '\\' OR id LIKE ?1 ESCAPE '\\'
+                 WHERE title LIKE ?1 ESCAPE '\\' OR id LIKE ?1 ESCAPE '\\' OR tags LIKE ?1 ESCAPE '\\'
                  ORDER BY updated DESC LIMIT 8",
             )
             .map_err(|e| e.to_string())?;
@@ -259,6 +268,14 @@ pub async fn search_all(query: String) -> Result<SearchResults, String> {
     {
         let conn = db::conn().lock().map_err(|e| e.to_string())?;
         out.attachments = super::search_attachments::search_attachments_on(&conn, &q, 10)?;
+    }
+
+    // 6. 工作台三路(P0-3 / B8):tasks / decisions / deliverables
+    {
+        let conn = db::conn().lock().map_err(|e| e.to_string())?;
+        out.tasks = super::search_workbench::search_tasks(&conn, &q, 10)?;
+        out.decisions = super::search_workbench::search_decisions(&conn, &q, 8)?;
+        out.deliverables = super::search_workbench::search_deliverables(&conn, &q, 10)?;
     }
 
     Ok(out)

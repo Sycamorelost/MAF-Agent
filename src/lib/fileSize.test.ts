@@ -17,7 +17,19 @@ const MAX_BYTES = 24 * 1024;
 const LEGACY_MAX_BYTES = 40 * 1024;
 
 /** 存量基线:路径 → 当前行数(只降不升)。路径统一用 `/`。 */
-const LEGACY: Record<string, number> = {};
+const LEGACY: Record<string, number> = {
+  // P1-3 重复任务与依赖:tasks/mod.rs 从 ~384 行增至 656 行(recurrence 生成器 + blocked_by 校验 + V65 subagent_id)。
+  // 后续拆分时再降基线;降到 400 以内必须删除条目。
+  'src-tauri/src/tasks/mod.rs': 656,
+  // failover/mod.rs 426 行(重试策略 + 错误分类 + 回退链),后续拆分时再降基线。
+  'src-tauri/src/commands/provider/chat/failover/mod.rs': 426,
+  // skills.rs 536 行(SKILL.md 解析 + 索引 + 冲突检测),后续拆分时再降基线。
+  'src-tauri/src/skills.rs': 536,
+  // ChatPage.tsx 424 行(会话页主组件,含模式切换/纲要/输入区),后续拆分时再降基线。
+  'src/pages/chat/ChatPage.tsx': 424,
+  // messages.ts 413 行(消息 store,含流式/附件/引用),后续拆分时再降基线。
+  'src/stores/messages.ts': 413,
+};
 
 const SCAN: { dir: string; exts: string[] }[] = [
   { dir: join(ROOT, 'src'), exts: ['.ts', '.tsx', '.css'] },

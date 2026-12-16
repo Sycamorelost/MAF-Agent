@@ -23,10 +23,9 @@ export default defineConfig({
     target: 'es2022',
     minify: !process.env.TAURI_DEBUG ? 'esbuild' : false,
     sourcemap: !!process.env.TAURI_DEBUG,
-    // elk(1.48MB)/mermaid(673KB) 通过组件内 import() 动态加载,不进首屏;
-    // 主包 index 仅 493KB,故放宽告警阈值避免误报。
+    // mermaid 仍通过组件内 import() 动态加载,不进首屏,故放宽告警阈值避免误报。
     chunkSizeWarningLimit: 1500,
-    // mermaid/echarts/katex/elk 已通过组件内 import() 动态拆分;
+    // mermaid/echarts/katex 已通过组件内 import() 动态拆分;
     // 此处把稳定框架与 Markdown 渲染链从主包拆出,减小 index 首屏体积并利于缓存。
     rollupOptions: {
       output: {

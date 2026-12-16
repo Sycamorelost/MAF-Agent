@@ -32,6 +32,8 @@ struct TodoItemIn {
     priority: Option<String>,
     /// 关联的目标级任务 id(V25;可选,空/无效值按未关联存储)
     task_id: Option<String>,
+    /// 正在推进此 todo 的子代理 id(V65;可选,模型一般不直接写,由框架派生层维护)
+    subagent_id: Option<String>,
 }
 
 const TODO_STATUSES: [&str; 4] = ["pending", "in_progress", "completed", "cancelled"];
@@ -78,11 +80,18 @@ fn todo_write_exec(args: &Value, session_id: Option<&str>) -> (String, bool) {
                 .task_id
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty()),
+            subagent_id: r
+                .subagent_id
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
         });
     }
     if items.is_empty() {
         return ("items 里没有有效任务(内容均为空)".into(), false);
     }
+    // 双写防护(2026-12-15):模型提交清单里某 todo 已到终态时,强制清空其 subagent_id。
+    // 详见 sanitize_terminal_subagent_binding 的注释。
+    sanitize_terminal_subagent_binding(&mut items);
     let counts = |s: &str| items.iter().filter(|t| t.status == s).count();
     let result = match crate::db::conn().lock() {
         Ok(conn) => crate::db::todos::replace(&conn, sid, &items),
@@ -225,5 +234,68 @@ fn doc_read_exec(args: &Value, session_id: Option<&str>) -> (String, bool) {
     match crate::doc::read_range(&conn, sid, hint, start, count) {
         Ok(text) => (text, true),
         Err(e) => (format!("文档读取失败:{e}"), false),
+    }
+}
+
+/// 双写防护(2026-12-15):模型 todo_write 提交清单时,终态(completed/cancelled)的 todo
+/// 若仍绑着 subagent_id,强制清空——绑定的子代理必然已完成,否则模型不会把状态推进到终态。
+/// 若不清空,前端派生层(deriveAutoAdvance)显示 completed 但 db 仍绑 sa-1,
+/// 下次模型按 db 旧状态覆写会把 todo 回退成 in_progress,造成"两次重写互相覆盖"。
+fn sanitize_terminal_subagent_binding(items: &mut [crate::db::todos::TodoItem]) {
+    for it in items.iter_mut() {
+        if matches!(it.status.as_str(), "completed" | "cancelled") && it.subagent_id.is_some() {
+            it.subagent_id = None;
+        }
+    }
+}
+
+#[cfg(test)]
+mod todo_sanitize_tests {
+    use super::*;
+
+    fn todo(status: &str, sub: Option<&str>) -> crate::db::todos::TodoItem {
+        crate::db::todos::TodoItem {
+            id: "t1".into(),
+            content: "任务".into(),
+            status: status.into(),
+            priority: "medium".into(),
+            task_id: None,
+            subagent_id: sub.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn completed_with_binding_is_unbound() {
+        let mut items = vec![todo("completed", Some("sa-1"))];
+        sanitize_terminal_subagent_binding(&mut items);
+        assert_eq!(items[0].subagent_id, None);
+    }
+
+    #[test]
+    fn cancelled_with_binding_is_unbound() {
+        let mut items = vec![todo("cancelled", Some("sa-1"))];
+        sanitize_terminal_subagent_binding(&mut items);
+        assert_eq!(items[0].subagent_id, None);
+    }
+
+    #[test]
+    fn in_progress_with_binding_is_kept() {
+        let mut items = vec![todo("in_progress", Some("sa-1"))];
+        sanitize_terminal_subagent_binding(&mut items);
+        assert_eq!(items[0].subagent_id, Some("sa-1".into()), "进行中绑定不应动");
+    }
+
+    #[test]
+    fn pending_with_binding_is_kept() {
+        let mut items = vec![todo("pending", Some("sa-1"))];
+        sanitize_terminal_subagent_binding(&mut items);
+        assert_eq!(items[0].subagent_id, Some("sa-1".into()));
+    }
+
+    #[test]
+    fn completed_without_binding_is_noop() {
+        let mut items = vec![todo("completed", None)];
+        sanitize_terminal_subagent_binding(&mut items);
+        assert_eq!(items[0].subagent_id, None);
     }
 }

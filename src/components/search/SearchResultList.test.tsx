@@ -83,3 +83,72 @@ describe('全局搜索多源结果', () => {
     expect(render([], { error: '网络异常' })).toContain('搜索失败');
   });
 });
+
+describe('全局搜索 · 工作台三路(P0-3)', () => {
+  const RES_WB: SearchResults = {
+    ...RES,
+    tasks: [
+      {
+        id: 't-1',
+        session_id: 's1',
+        session_title: '季度复盘',
+        title: '跑通营收拆解',
+        snippet: '验证样本A收敛',
+        status: 'running',
+        updated: '2026-12-14T09:00:00+08:00',
+      },
+    ],
+    decisions: [
+      {
+        decision_id: 'd-1',
+        session_id: 's1',
+        session_title: '季度复盘',
+        topic: '是否引入新依赖',
+        snippet: '先看体积影响',
+        status: 'pending',
+        created: '2026-12-14T09:00:00+08:00',
+      },
+    ],
+    deliverables: [
+      {
+        id: 7,
+        session_id: 's1',
+        session_title: '季度复盘',
+        message_id: 12,
+        name: 'chart.png',
+        path: 'out/chart.png',
+        note: '主图',
+        created: '2026-12-14T09:00:00',
+      },
+    ],
+  };
+
+  it('任务 / 决策 / 产物三路追加到末尾', () => {
+    const items = buildSearchItems(RES_WB);
+    const kinds = items.map((i) => i.kind);
+    expect(kinds).toContain('task');
+    expect(kinds).toContain('decision');
+    expect(kinds).toContain('deliverable');
+    // 顺序:在原有 5 类之后
+    expect(kinds.indexOf('task')).toBeGreaterThan(kinds.indexOf('attachment'));
+    expect(kinds.indexOf('decision')).toBeGreaterThan(kinds.indexOf('task'));
+    expect(kinds.indexOf('deliverable')).toBeGreaterThan(kinds.indexOf('decision'));
+  });
+
+  it('任务条目携带 taskId 与状态元信息', () => {
+    const items = buildSearchItems(RES_WB);
+    const t = items.find((i) => i.kind === 'task') as Extract<(typeof items)[number], { kind: 'task' }>;
+    expect(t.taskId).toBe('t-1');
+    expect(t.meta).toContain('running');
+    expect(t.meta).toContain('季度复盘');
+  });
+
+  it('决策条目携带 decisionId,产物条目携带 messageId', () => {
+    const items = buildSearchItems(RES_WB);
+    const d = items.find((i) => i.kind === 'decision') as Extract<(typeof items)[number], { kind: 'decision' }>;
+    expect(d.decisionId).toBe('d-1');
+    const v = items.find((i) => i.kind === 'deliverable') as Extract<(typeof items)[number], { kind: 'deliverable' }>;
+    expect(v.deliverableId).toBe(7);
+    expect(v.messageId).toBe(12);
+  });
+});

@@ -14,9 +14,6 @@ use super::receipt::{self, Receipt, ReceiptStatus};
 use super::worktree::Worktree;
 use super::{AgentSpawn, AgentStatus, AgentTask, Role, SubagentContext};
 
-#[cfg(test)]
-pub(crate) use super::policy::{tool_allowed, tools_for};
-
 const MAX_TOOL_ROUNDS: usize = 200;
 
 pub(crate) struct RunOutcome {
@@ -89,8 +86,8 @@ async fn run_inner(
     journal: &mut WriteJournal,
     worktree: Option<&Worktree>,
 ) -> RunOutcome {
-    let tools = super::policy::tools_for_spawn(spec);
-    let system = super::policy::system_prompt(
+    let tools = super::registry::tools_for_spawn(spec);
+    let system = super::registry::system_prompt(
         spec,
         worktree.map(|tree| tree.path.to_string_lossy()).as_deref(),
     );
@@ -231,7 +228,7 @@ async fn run_inner(
         if let Some(name) = tool_calls
             .iter()
             .map(|c| c.function.name.as_str())
-            .find(|name| !super::policy::spawn_tool_allowed(spec, name))
+            .find(|name| !super::registry::spawn_tool_allowed(spec, name))
         {
             return RunOutcome::failed(
                 format!("角色 {:?} 无权调用工具 `{name}`，已阻止执行。", task.role),

@@ -4,6 +4,10 @@ use super::{
 };
 
 pub(super) fn render(item: &CslItem, number: usize, style: CitationStyle) -> String {
+    // APA：文献表无序号，排序由 citations::transform 负责。
+    if style == CitationStyle::Apa {
+        return super::apa::render(item);
+    }
     let body = match style {
         CitationStyle::Nature => nature(item),
         _ => gb7714(item),

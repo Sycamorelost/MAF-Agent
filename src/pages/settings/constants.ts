@@ -3,14 +3,21 @@ import * as ipc from '../../lib/ipc';
 import {
   IconBot,
   IconBrain,
+  IconBug,
   IconChat,
-  IconGlobe,
-  IconArchive,
-  IconLogo,
   IconChart,
-  IconPlus,
+  IconClock,
   IconFileText,
+  IconFolder,
+  IconGauge,
+  IconGlobe,
+  IconImage,
+  IconLogo,
+  IconNote,
+  IconPlus,
+  IconSettings,
   IconSparkles,
+  IconWand,
 } from '../../components/icons';
 
 export const ENGINES = [
@@ -24,41 +31,89 @@ export const ENGINES = [
 type NavItem = { id: string; label: string; icon: ComponentType<{ size?: number }> };
 type NavGroup = { grp: string; items: NavItem[] };
 
+/**
+ * 设置导航：按**功能域**分 5 组，每组职责互斥、项数均衡（2~5）。
+ *
+ * 分组依据是"这一项在配置什么"，而不是界面所在的场景：
+ * - 模型与能力：配置模型/智能体/记忆/媒体这些 AI 能力本身
+ * - 检索与扩展：配置检索通道与外部能力接入（搜索/MCP/Skills/自动化）
+ * - 学术与写作：配置写作与笔记的内容规则
+ * - 界面与交互：配置界面外观与导航结构（不涉及内容）
+ * - 系统与数据：配置消耗、落盘位置、自检与产品信息
+ *
+ * 硬约束：**不删除任何旧 tab id**（`?tab=providers` 等旧链接全部继续可用），
+ * 只调整分组与顺序；新增 tab 见 §7.2。
+ */
 export const NAV: NavGroup[] = [
   {
-    grp: '模型',
+    grp: '模型与能力',
     items: [
       { id: 'providers', label: '模型服务商', icon: IconBot },
-      { id: 'agents', label: '智能体管理', icon: IconSparkles },
+      { id: 'agents', label: '智能体管理', icon: IconWand },
+      { id: 'subagents', label: '子代理注册表', icon: IconSparkles },
       { id: 'memory', label: '记忆管理', icon: IconBrain },
+      { id: 'media', label: '媒体能力', icon: IconImage },
     ],
   },
   {
-    grp: '能力',
+    grp: '检索与扩展',
     items: [
       { id: 'search', label: '联网搜索', icon: IconGlobe },
-      { id: 'media', label: '媒体能力', icon: IconSparkles },
+      { id: 'mcp', label: 'MCP 工具', icon: IconPlus },
+      { id: 'skills', label: 'Skills 能力', icon: IconSparkles },
+      { id: 'automation', label: '本地自动化', icon: IconClock },
     ],
   },
   {
-    grp: '界面',
+    grp: '学术与写作',
     items: [
-      { id: 'appearance', label: '外观与首页', icon: IconFileText },
-      { id: 'navmenu', label: '导航菜单', icon: IconChat },
+      { id: 'writing', label: '写作偏好', icon: IconFileText },
+      { id: 'notes', label: '笔记与术语', icon: IconNote },
     ],
   },
   {
-    grp: '扩展',
-    items: [{ id: 'mcp', label: 'MCP 工具', icon: IconPlus }],
+    grp: '界面与交互',
+    items: [
+      { id: 'appearance', label: '外观与首页', icon: IconSettings },
+      { id: 'navmenu', label: '导航与桌面', icon: IconChat },
+    ],
   },
   {
-    grp: '数据',
+    grp: '系统与数据',
     items: [
       { id: 'usage', label: '用量统计', icon: IconChart },
-      { id: 'storage', label: '存储位置', icon: IconArchive },
+      { id: 'storage', label: '存储位置', icon: IconFolder },
+      { id: 'diagnostics', label: '诊断与索引', icon: IconBug },
+      { id: 'testcov', label: '测试与覆盖率', icon: IconGauge },
       { id: 'about', label: '关于', icon: IconLogo },
     ],
   },
+];
+
+/** P4 之前的全部 tab id（兼容性守卫：任何旧链接都必须还能打开）。 */
+export const LEGACY_TAB_IDS = [
+  'providers',
+  'memory',
+  'search',
+  'media',
+  'automation',
+  'appearance',
+  'navmenu',
+  'usage',
+  'storage',
+  'mcp',
+  'skills',
+  'agents',
+  'about',
+];
+
+/** P4 新增 tab id。 */
+export const NEW_TAB_IDS = [
+  'subagents',
+  'writing',
+  'notes',
+  'diagnostics',
+  'testcov',
 ];
 
 /** 导航菜单可见性开关项(对话/设置固定保留,不在此列)。 */
@@ -101,7 +156,6 @@ export const THINK_CAP_OPTIONS: { value: string; label: string; cap: ipc.Reasoni
 /** ReasoningCapability → 选项 value(设置页回显用)。 */
 export function capToValue(cap: ipc.ReasoningCapability | null): string {
   if (!cap) return 'auto';
-  if (!cap.enabled) return 'off';
   if (cap.can_disable) return cap.levels ? 'full' : 'toggle';
   return cap.levels ? 'locked_levels' : 'locked_toggle';
 }

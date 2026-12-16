@@ -1,4 +1,4 @@
-//! PTY 终端 IPC 前端包装 —— 所有调用通过 invoke,输出通过 event 订阅。
+﻿//! PTY 终端 IPC 前端包装 —— 所有调用通过 invoke,输出通过 event 订阅。
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';

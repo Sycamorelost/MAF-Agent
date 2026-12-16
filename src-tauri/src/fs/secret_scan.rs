@@ -78,6 +78,17 @@ fn patterns() -> &'static [(usize, Regex)] {
     })
 }
 
+/// 赋值式密钥(`api_key=xxx` / `token: xxx` 等),用于日志脱敏。
+fn assignment_pattern() -> &'static Regex {
+    static PATTERN: OnceLock<Regex> = OnceLock::new();
+    PATTERN.get_or_init(|| {
+        Regex::new(
+            r#"(?i)\b(api[_-]?key|token|password|passwd|secret)\b(\s*[:=]\s*)([^\s,;"']{6,})"#,
+        )
+        .expect("assignment pattern")
+    })
+}
+
 /// 读取设置里的策略(缺省 / 未知值一律按 warn)。
 pub fn policy() -> Policy {
     match crate::settings::load().secret_scan.as_str() {
@@ -111,6 +122,30 @@ pub fn scan(text: &str) -> Vec<Finding> {
         }
     }
     out
+}
+
+/// 把文本中的密钥形态替换为「前 4 位 + ***」,返回替换次数。
+///
+/// 用于崩溃日志与诊断包落盘前脱敏:普通文本原样返回;命中 6 类密钥形态
+/// 与赋值式写法(`api_key=xxx` / `token: xxx`)都会被替换。
+pub fn redact(text: &str) -> (String, usize) {
+    let mut out = text.to_string();
+    let mut count = 0usize;
+    for (_, regex) in patterns() {
+        out = regex
+            .replace_all(&out, |caps: &regex::Captures<'_>| {
+                count += 1;
+                mask(&caps[0])
+            })
+            .into_owned();
+    }
+    out = assignment_pattern()
+        .replace_all(&out, |caps: &regex::Captures<'_>| {
+            count += 1;
+            format!("{}{}***", &caps[1], &caps[2])
+        })
+        .into_owned();
+    (out, count)
 }
 
 /// 是否 Task 模式(只有 Task 才做落盘扫描)。

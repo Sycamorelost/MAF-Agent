@@ -5,7 +5,15 @@ import * as ipc from '../../lib/ipc';
 import { sessionOpenPath } from '../../lib/workspace/openSession';
 import { useSessionsStore } from '../../stores/sessions';
 import { isNavActive } from './utils';
-import { IconArchive, IconAttach, IconBrain, IconChat, IconClipboardList, IconFileText, IconSettings } from '../icons';
+import {
+  IconArchive,
+  IconAttach,
+  IconBrain,
+  IconChat,
+  IconClipboardList,
+  IconFileText,
+  IconSettings,
+} from '../icons';
 
 /** 一级导航(设置固定在最底部,不参与排序与隐藏)。 */
 const NAV_MAIN = [
@@ -40,7 +48,10 @@ export function NavRail({ foot = false }: Props) {
       setHidden(s.hidden_nav_items ?? []);
       setOrder(s.nav_order ?? []);
     };
-    void ipc.getSettings().then(apply).catch(() => {});
+    void ipc
+      .getSettings()
+      .then(apply)
+      .catch(() => {});
     const un = listen<ipc.AppSettings>('settings_changed', (e) => apply(e.payload));
     return () => {
       void un.then((f) => f());
@@ -54,9 +65,7 @@ export function NavRail({ foot = false }: Props) {
     return NAV_MAIN.filter((i) => !hidden.includes(i.key)).sort((a, b) => {
       if (a.key === 'chat') return -1;
       if (b.key === 'chat') return 1;
-      return (
-        (rank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.key) ?? Number.MAX_SAFE_INTEGER)
-      );
+      return (rank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.key) ?? Number.MAX_SAFE_INTEGER);
     });
   }, [foot, hidden, order]);
 
@@ -73,8 +82,30 @@ export function NavRail({ foot = false }: Props) {
     void nav(latest ? sessionOpenPath(latest.id) : '/');
   };
 
+  /**
+   * 「设置」为单一入口:侧栏不再展开分组子菜单。
+   * 分区导航只保留在设置页左侧(set-nav),避免两套导航并存造成重复与误触。
+   */
+  if (foot) {
+    const onSettings = loc.pathname.startsWith('/settings');
+    return (
+      <nav className="nav-rail foot" aria-label="底部导航">
+        <button
+          type="button"
+          className={`nav-item${onSettings ? ' active' : ''}`}
+          aria-label="设置"
+          aria-current={onSettings ? 'page' : undefined}
+          onClick={() => void nav('/settings')}
+        >
+          <IconSettings size={16} />
+          <span>设置</span>
+        </button>
+      </nav>
+    );
+  }
+
   return (
-    <nav className={`nav-rail${foot ? ' foot' : ''}`} aria-label={foot ? '底部导航' : '主导航'}>
+    <nav className="nav-rail" aria-label="主导航">
       {items.map(({ key, Icon, label, path }) => {
         const active = isNavActive(path, loc.pathname, loc.search);
         return (

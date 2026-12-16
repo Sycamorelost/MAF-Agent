@@ -5,9 +5,7 @@
 //! - 比对规则：标题相同 / 相对偏差 <5% 且年份相同 = 通过；作者相同或第一位相同 = 通过；
 //! - 返回结构：passed / status + evidence + confidence。
 
-use serde::Deserialize;
-
-use crate::research::cache;
+use super::crossref::{CrossrefAuthor, CrossrefMessage, fetch_by_title, fetch_doi};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum VerifyStatus {
@@ -37,30 +35,6 @@ pub(crate) struct VerifyResult {
     pub(crate) crossref_doi: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
-struct CrossrefContainer {
-    message: CrossrefMessage,
-}
-#[derive(Debug, Deserialize)]
-#[allow(non_snake_case)]
-struct CrossrefMessage {
-    title: Option<Vec<String>>,
-    issued: Option<CrossrefIssued>,
-    author: Option<Vec<CrossrefAuthor>>,
-    DOI: Option<String>,
-}
-#[derive(Debug, Deserialize)]
-struct CrossrefIssued {
-    #[serde(rename = "date-parts")]
-    date_parts: Option<Vec<Vec<i32>>>,
-}
-#[derive(Debug, Deserialize)]
-struct CrossrefAuthor {
-    family: Option<String>,
-    given: Option<String>,
-    name: Option<String>,
-}
-
 pub(crate) async fn verify(
     doi: Option<&str>,
     title: Option<&str>,
@@ -80,11 +54,10 @@ pub(crate) async fn verify(
                 };
             }
         }
-    } else if let Some(t) = title.filter(|x| !x.trim().is_empty()) {
-        match fetch_by_title(t).await {
-            Ok(m) => best = m,
-            Err(_) => {}
-        }
+    } else if let Some(t) = title.filter(|x| !x.trim().is_empty())
+        && let Ok(m) = fetch_by_title(t).await
+    {
+        best = m;
     }
     let Some(msg) = best else {
         return VerifyResult {
@@ -105,7 +78,7 @@ pub(crate) async fn verify(
         .author
         .as_ref()
         .and_then(|a| a.first())
-        .map(|a| format_author(a));
+        .map(format_author);
     let crossref_doi = msg.DOI.clone();
 
     let mut hits = 0u32;
@@ -113,10 +86,10 @@ pub(crate) async fn verify(
 
     if let Some(t) = title.filter(|x| !x.trim().is_empty()) {
         total += 1;
-        if let Some(ct) = crossref_title.as_ref() {
-            if title_match(t, ct) {
-                hits += 1;
-            }
+        if let Some(ct) = crossref_title.as_ref()
+            && title_match(t, ct)
+        {
+            hits += 1;
         }
     }
     if let Some(y) = year {
@@ -127,10 +100,10 @@ pub(crate) async fn verify(
     }
     if let Some(a) = first_author.filter(|x| !x.trim().is_empty()) {
         total += 1;
-        if let Some(ca) = crossref_first_author.as_ref() {
-            if author_match(a, ca) {
-                hits += 1;
-            }
+        if let Some(ca) = crossref_first_author.as_ref()
+            && author_match(a, ca)
+        {
+            hits += 1;
         }
     }
 
@@ -184,49 +157,6 @@ fn default_result() -> VerifyResult {
         crossref_first_author: None,
         crossref_doi: None,
     }
-}
-
-async fn fetch_doi(doi: &str) -> Result<CrossrefMessage, String> {
-    let url = format!("https://api.crossref.org/works/{doi}");
-    let text = fetch(&url).await?;
-    let container: CrossrefContainer =
-        serde_json::from_str(&text).map_err(|e| format!("Crossref JSON 解析失败: {e}"))?;
-    Ok(container.message)
-}
-
-async fn fetch_by_title(title: &str) -> Result<Option<CrossrefMessage>, String> {
-    let q = title.replace(' ', "+");
-    let url = format!("https://api.crossref.org/works?query.title={q}&rows=3");
-    let text = fetch(&url).await?;
-    let container: CrossrefContainer =
-        serde_json::from_str(&text).map_err(|e| format!("Crossref 搜索解析失败: {e}"))?;
-    Ok(Some(container.message))
-}
-
-async fn fetch(url: &str) -> Result<String, String> {
-    if let Some(cached) = cache::get(url) {
-        return String::from_utf8(cached).map_err(|e| format!("缓存编码失败: {e}"));
-    }
-    cache::rate_limit();
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(20))
-        .user_agent("myAgent-research/1.0")
-        .build()
-        .unwrap_or_else(|_| reqwest::Client::new());
-    let resp = client
-        .get(url)
-        .send()
-        .await
-        .map_err(|e| format!("HTTP 请求失败: {e}"))?;
-    if !resp.status().is_success() {
-        return Err(format!("HTTP {} 调用 `{url}` 失败", resp.status().as_u16()));
-    }
-    let text = resp
-        .text()
-        .await
-        .map_err(|e| format!("读 body 失败: {e}"))?;
-    cache::put(url.to_string(), text.as_bytes().to_vec());
-    Ok(text)
 }
 
 fn title_match(a: &str, b: &str) -> bool {

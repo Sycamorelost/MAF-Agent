@@ -13,7 +13,7 @@ import { AttachmentCards } from './bubble/AttachmentCards';
 import { OutputCards } from './bubble/OutputCards';
 import { SourceCards } from './bubble/SourceCards';
 import { useMessagesStore } from '../stores/messages';
-import { IconCheck, IconChevronDown, IconCopy, IconEdit, IconMore, IconPin, IconQuote, IconRefresh, IconSwap, IconTrash } from './icons';
+import { IconCheck, IconChevronDown, IconCopy, IconEdit, IconMore, IconNote, IconPin, IconPlay, IconQuote, IconRefresh, IconSwap, IconTrash } from './icons';
 
 /** 记忆 6 个标准节(与后端 KNOWN_SECTIONS 严格一致)。 */
 export const MEMORY_SECTIONS = [
@@ -61,6 +61,10 @@ interface Props {
   onSaveSources?: (sources: SourceItem[]) => void;
   /** 「钉入记忆」:把消息正文写入 memory.md 指定节(F8) */
   onPin?: (content: string, section: string) => void;
+  /** P0-4「存为笔记」:把消息正文落成一条新笔记,带来源会话链接 */
+  onSaveAsNote?: (msg: BubbleMessage) => void;
+  /** P0-4「建为任务」:把消息正文作为任务 goal,标题取首行截断 */
+  onCreateTask?: (msg: BubbleMessage) => void;
 }
 
 /** 代码块容器已从 MemoMarkdown.tsx 导出,此处仅做兼容 re-export。 */
@@ -115,6 +119,8 @@ function MessageBubbleInner({
   onRestoreCheckpoint,
   onSaveSources,
   onPin,
+  onSaveAsNote,
+  onCreateTask,
 }: Props) {
   const isUser = msg.role === 'user';
   const [copied, setCopied] = useState(false);
@@ -136,7 +142,7 @@ function MessageBubbleInner({
 
   const hasActions =
     onQuote || onEditResend || onDelete || onRegenerate || onRetryModel || onPin ||
-    onRestoreCheckpoint;
+    onRestoreCheckpoint || onSaveAsNote || onCreateTask;
 
   return (
     <div className={`msg ${isUser ? 'user' : 'assistant'}`}>
@@ -232,6 +238,16 @@ function MessageBubbleInner({
                       {isUser && onEditResend && (
                         <button type="button" onClick={() => { closeMenus(); onEditResend(msg); }}>
                           <IconEdit size={13} /><span>编辑并重发</span>
+                        </button>
+                      )}
+                      {onSaveAsNote && msg.content && (
+                        <button type="button" onClick={() => { closeMenus(); onSaveAsNote(msg); }}>
+                          <IconNote size={13} /><span>存为笔记</span>
+                        </button>
+                      )}
+                      {onCreateTask && msg.content && (
+                        <button type="button" onClick={() => { closeMenus(); onCreateTask(msg); }}>
+                          <IconPlay size={13} /><span>建为任务</span>
                         </button>
                       )}
                       {!isUser && isLastAssistant && onRegenerate && (

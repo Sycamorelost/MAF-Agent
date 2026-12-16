@@ -1,4 +1,4 @@
-//! 命令名回归:前端 invoke 的 name 必须与 Rust #[tauri::command] 完全一致。
+﻿//! 命令名回归:前端 invoke 的 name 必须与 Rust #[tauri::command] 完全一致。
 //! 曾经把 terminal_create 写成 terminalCreate,导致终端页签直接报
 //! 「Command terminalCreate not found」—— 这类错没法靠类型检查发现,只能钉死。
 

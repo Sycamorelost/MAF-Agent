@@ -1,9 +1,15 @@
 //! 自定义模板落盘读写与查询/增删校验。
 
-use std::{collections::HashSet, fs, path::PathBuf};
+use std::{
+    collections::HashSet,
+    fs,
+    path::PathBuf,
+    sync::{Mutex, OnceLock},
+    time::SystemTime,
+};
 
 use super::builtin::builtin_templates;
-use super::storage::{load_decoupled, remove_decoupled, save_decoupled};
+use super::storage::{decoupled_root, load_decoupled, remove_decoupled, save_decoupled};
 use super::template::{AgentTemplate, CATEGORIES};
 
 fn custom_path() -> PathBuf {
@@ -59,7 +65,57 @@ fn save_custom(list: &[AgentTemplate]) -> Result<(), String> {
 
 /// 全部模板 = 内置 + 自定义;自定义 id 与内置相同时覆盖内置(允许用户编辑内置 prompt)。
 /// 被用户删除的内置(默认助手除外)在此过滤掉。
+///
+/// R3:缓存结果,按文件 mtime 失效(耦合 agents.json / 解耦目录 / 已删除清单任一变动都重建)。
 pub fn list_all() -> Vec<AgentTemplate> {
+    static CACHE: OnceLock<Mutex<ListCache>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(ListCache::default()));
+    let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+    if !guard.valid() {
+        guard.data = compute_list_all();
+        guard.snapshot = mtime_snapshot();
+    }
+    guard.data.clone()
+}
+
+#[derive(Default)]
+struct ListCache {
+    data: Vec<AgentTemplate>,
+    /// 最近一次计算时关键文件/目录的 mtime 快照;任一变化即视为失效。
+    snapshot: Vec<(PathBuf, Option<SystemTime>)>,
+}
+
+impl ListCache {
+    fn valid(&self) -> bool {
+        self.snapshot == mtime_snapshot()
+    }
+}
+
+fn mtime_of(p: &PathBuf) -> Option<SystemTime> {
+    fs::metadata(p).ok().and_then(|m| m.modified().ok())
+}
+
+fn mtime_snapshot() -> Vec<(PathBuf, Option<SystemTime>)> {
+    let mut out = vec![
+        (custom_path(), mtime_of(&custom_path())),
+        (deleted_builtins_path(), mtime_of(&deleted_builtins_path())),
+    ];
+    // 解耦目录本身的 mtime:目录内新增/删除文件会更新目录 mtime
+    let root = decoupled_root();
+    out.push((root.clone(), mtime_of(&root)));
+    // 已存在的解耦子目录 mtime 也纳入快照(编辑 config.json/prompt.md 不会改父目录 mtime)
+    if let Ok(entries) = fs::read_dir(&root) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_dir() {
+                out.push((p.clone(), mtime_of(&p)));
+            }
+        }
+    }
+    out
+}
+
+fn compute_list_all() -> Vec<AgentTemplate> {
     let deleted: HashSet<String> = load_deleted_builtins().into_iter().collect();
     let builtins = builtin_templates();
     let mut out = builtins;

@@ -11,5 +11,6 @@ pub async fn get_settings() -> AppSettings {
 /// 保存应用设置(覆盖写)。
 #[tauri::command]
 pub async fn save_settings(settings: AppSettings) -> Result<(), String> {
-    settings::save(&settings)
+    settings::save(&settings)?;
+    Ok(())
 }

@@ -79,6 +79,13 @@ select.input option {
   color: var(--text-2);
   margin: var(--space-3) 0 var(--space-2);
 }
+.agent-group { margin-bottom: var(--space-4); }
+.agent-empty {
+  text-align: center;
+  color: var(--text-4);
+  padding: var(--space-6);
+}
+.agent-card-head-text { flex: 1; min-width: 0; }
 .agent-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(calc(240px * var(--ui-scale)), 1fr));

@@ -145,14 +145,6 @@ pub async fn fs_pick_workspace_dir(app: tauri::AppHandle) -> Option<String> {
     picked
 }
 
-/// 在资源管理器中打开备份目录。
-#[tauri::command]
-pub async fn fs_open_backups() -> Result<(), String> {
-    let dir = backup::backup_dir();
-    std::fs::create_dir_all(&dir).map_err(|e| format!("创建备份目录失败: {e}"))?;
-    open_dir(&dir)
-}
-
 /// 读取备份内容(P6 检查器 diff 视图;仅文本,截断 20 万字符)。
 #[tauri::command]
 pub async fn fs_backup_read(id: String) -> Result<String, String> {

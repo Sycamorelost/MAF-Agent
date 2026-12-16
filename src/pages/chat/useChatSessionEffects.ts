@@ -46,7 +46,11 @@ export function useChatSessionEffects({
     return () => {
       // 生成仍在进行(含准备阶段)时不能清理:后端还在跑,会话删了会丢消息/幽灵行
       if (!isChatRunBusy(sessionId)) {
-        void useSessionsStore.getState().removeIfEmpty(sessionId);
+        // M6 修复:若该会话有未发送草稿(composerText 非空),跳过清理避免误删
+        const draft = localStorage.getItem('maf-draft:' + sessionId);
+        if (!draft || draft === '') {
+          void useSessionsStore.getState().removeIfEmpty(sessionId);
+        }
       }
       void mcpClearSessionAllowed().catch(() => {});
     };

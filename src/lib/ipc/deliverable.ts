@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+﻿import { invoke } from '@tauri-apps/api/core';
 
 /** 会话产物(交付物)IPC。写入由后端 `present` 工具完成,前端只读。 */
 export interface DeliverableDto {

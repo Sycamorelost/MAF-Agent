@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 /// 单条任务。status / priority 的合法值在 builtin 层校验,这里只做存储。
 /// task_id(V25)可空:关联到 tasks 表的目标级任务;旧数据为 NULL,按会话维度工作。
+/// subagent_id(V65)可空:正在推进此 todo 的子代理 id;NULL = 主代理自处理。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TodoItem {
     pub id: String,
@@ -16,6 +17,9 @@ pub struct TodoItem {
     pub priority: String,
     #[serde(default)]
     pub task_id: Option<String>,
+    /// V65:正在推进此 todo 的子代理 id;旧行/主代理自处理为 NULL。
+    #[serde(default)]
+    pub subagent_id: Option<String>,
 }
 
 /// 整表替换:先清后写,顺序即展示顺序。
@@ -28,8 +32,8 @@ pub fn replace(conn: &Connection, session_id: &str, items: &[TodoItem]) -> Resul
     let now = chrono::Utc::now().timestamp();
     for (i, it) in items.iter().enumerate() {
         tx.execute(
-            "INSERT INTO todos(session_id, item_id, content, status, priority, ord, updated, task_id)
-             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            "INSERT INTO todos(session_id, item_id, content, status, priority, ord, updated, task_id, subagent_id)
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             rusqlite::params![
                 session_id,
                 it.id,
@@ -39,6 +43,7 @@ pub fn replace(conn: &Connection, session_id: &str, items: &[TodoItem]) -> Resul
                 i as i64,
                 now,
                 it.task_id,
+                it.subagent_id,
             ],
         )
         .map_err(|e| format!("todo 写入失败: {e}"))?;
@@ -59,7 +64,7 @@ pub async fn list_async(session_id: &str) -> Result<Vec<TodoItem>, String> {
 pub fn list(conn: &Connection, session_id: &str) -> Result<Vec<TodoItem>, String> {
     let mut st = conn
         .prepare(
-            "SELECT item_id, content, status, priority, task_id FROM todos
+            "SELECT item_id, content, status, priority, task_id, subagent_id FROM todos
              WHERE session_id = ?1 ORDER BY ord ASC",
         )
         .map_err(|e| format!("todo 查询失败: {e}"))?;
@@ -71,6 +76,7 @@ pub fn list(conn: &Connection, session_id: &str) -> Result<Vec<TodoItem>, String
                 status: r.get(2)?,
                 priority: r.get(3)?,
                 task_id: r.get(4)?,
+                subagent_id: r.get(5)?,
             })
         })
         .map_err(|e| format!("todo 读取失败: {e}"))?;
@@ -99,6 +105,19 @@ mod tests {
             status: status.into(),
             priority: "medium".into(),
             task_id: None,
+            subagent_id: None,
+        }
+    }
+
+    /// V65:构造带子代理绑定的 todo。
+    fn item_bound(id: &str, status: &str, subagent: &str) -> TodoItem {
+        TodoItem {
+            id: id.into(),
+            content: format!("任务 {id}"),
+            status: status.into(),
+            priority: "medium".into(),
+            task_id: None,
+            subagent_id: Some(subagent.into()),
         }
     }
 
@@ -133,5 +152,43 @@ mod tests {
             .map(|t| t.id)
             .collect();
         assert_eq!(ids, vec!["c", "a"]);
+    }
+
+    #[test]
+    fn v65_subagent_id_roundtrips_through_replace_and_list() {
+        let conn = mem();
+        replace(
+            &conn,
+            "s1",
+            &[
+                item_bound("a", "in_progress", "sa-1"),
+                item("b", "pending"), // 主代理自处理:subagent_id NULL
+            ],
+        )
+        .unwrap();
+        let l = list(&conn, "s1").unwrap();
+        assert_eq!(l[0].subagent_id, Some("sa-1".into()), "绑定的子代理 id 应读出");
+        assert_eq!(l[1].subagent_id, None, "未绑定项应为 NULL");
+
+        // 子代理完成后整表替换:清空 sa-1 绑定,状态推进 completed
+        replace(
+            &conn,
+            "s1",
+            &[
+                TodoItem {
+                    id: "a".into(),
+                    content: "任务 a".into(),
+                    status: "completed".into(),
+                    priority: "medium".into(),
+                    task_id: None,
+                    subagent_id: None, // 已解绑
+                },
+                item("b", "pending"),
+            ],
+        )
+        .unwrap();
+        let l2 = list(&conn, "s1").unwrap();
+        assert_eq!(l2[0].subagent_id, None, "完成后应解绑");
+        assert_eq!(l2[0].status, "completed");
     }
 }

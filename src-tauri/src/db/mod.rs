@@ -103,6 +103,12 @@ pub fn init() -> Result<(), String> {
         attachment_migration.references,
         attachment_migration.offline
     );
+    // 文献模块已删除：历史 literature/files 字节归还附件统一目录（幂等，失败不阻断）。
+    match crate::attachment_assets::adopt_literature_files(&conn, &dir) {
+        Ok(0) => {}
+        Ok(n) => log::info!("已迁移 {n} 个历史文献文件到附件目录"),
+        Err(e) => log::warn!("迁移历史文献文件失败（继续启动）: {e}"),
+    }
 
     DB.set(Arc::new(Mutex::new(conn)))
         .map_err(|_| "db already initialized".to_string())?;

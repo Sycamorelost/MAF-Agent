@@ -92,6 +92,16 @@ pub async fn chat_start_run(
             },
         ),
     }
+    // P2-1:自动委派建议——取本轮最后一条用户消息做轻量关键词路由,
+    // 命中任务特征时在 system 尾部追加「框架建议」段落;未命中不注入噪音。
+    if let Some(last_user) = messages.iter().rev().find(|m| m.role == "user") {
+        if let Some(suggestion) = crate::subagent::router::route(&last_user.content) {
+            let block = crate::subagent::router::render_suggestion(&suggestion);
+            if let Some(sys) = messages.iter_mut().find(|m| m.role == "system") {
+                sys.content.push_str(&block);
+            }
+        }
+    }
     if let Some(rules) = crate::project_rules::inject(&mut messages, input.session_id.as_deref()) {
         // D7:留下「本轮注入了哪个约定文件」的痕迹
         super::super::event_log::record_rules(
@@ -124,9 +134,14 @@ pub async fn chat_start_run(
             }
         }
     }
-    // 统一记忆兜底:前端正常会先调用 memory_compose 并写入 system;其他入口或前端失败时,
-    // 后端在这里补一次,保证记忆不丢。追加在 system 尾部,维持稳定前缀。
-    if let Some(sid) = input.session_id.as_deref() {
+    // 统一记忆兜底:前端正常会先调用 memory_compose 并写入 system(含 INJECT_MARK);
+    // 其他入口或前端失败时,后端在这里补一次,保证记忆不丢。
+    // R1:system 已含 INJECT_MARK 时跳过 compose,避免前端/后端双重注入与重复 DB 计算。
+    if let Some(sid) = input.session_id.as_deref()
+        && !messages.iter().any(|m| {
+            m.role == "system" && m.content.contains(crate::memory::compose::INJECT_MARK)
+        })
+    {
         let composed = match crate::db::conn().lock() {
             Ok(conn) => {
                 let strategy: String = conn

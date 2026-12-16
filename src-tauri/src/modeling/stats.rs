@@ -189,10 +189,10 @@ pub(crate) fn analyze(
     }
     if groups.len() >= 2 {
         report.tests.push(variance_homogeneity(groups));
-        if groups.len() == 2 {
-            if let Some(effect) = two_group_effect(&groups[0].1, &groups[1].1) {
-                report.tests.push(effect);
-            }
+        if groups.len() == 2
+            && let Some(effect) = two_group_effect(&groups[0].1, &groups[1].1)
+        {
+            report.tests.push(effect);
         }
     }
     if !pvalues.is_empty() {

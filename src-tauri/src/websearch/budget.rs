@@ -75,7 +75,8 @@ mod tests {
         /// 任意会话 id:连续申请必然恰好耗尽 SUPPLEMENT_LIMIT 次,剩余次数严格递减。
         #[test]
         fn budget_monotonic_and_bounded(chars in prop::collection::vec(prop::char::range('a', 'z'), 1..10)) {
-            let id = format!("prop-{}", chars.into_iter().collect::<String>());
+            // 两条 proptest 共用全局预算表,前缀必须隔离,否则并发下会互相 reset 造成假失败
+            let id = format!("prop-mono-{}", chars.into_iter().collect::<String>());
             reset(Some(&id));
             let mut seen: Vec<u8> = Vec::new();
             while let Some(left) = try_consume(Some(&id)) {
@@ -89,7 +90,7 @@ mod tests {
         /// 任意会话 id:reset 之后额度必须完全恢复。
         #[test]
         fn reset_restores_budget(chars in prop::collection::vec(prop::char::range('a', 'z'), 1..10)) {
-            let id = format!("prop-{}", chars.into_iter().collect::<String>());
+            let id = format!("prop-reset-{}", chars.into_iter().collect::<String>());
             reset(Some(&id));
             for _ in 0..SUPPLEMENT_LIMIT {
                 let _ = try_consume(Some(&id));

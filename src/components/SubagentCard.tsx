@@ -9,6 +9,10 @@ const ROLE_LABELS: Record<string, string> = {
   explorer: '探索',
   worker: '执行',
   reviewer: '审查',
+  planner: '计划',
+  researcher: '检索',
+  writer: '撰写',
+  devops: '运维',
 };
 
 const STATUS_LABELS: Record<SubagentTask['status'], string> = {

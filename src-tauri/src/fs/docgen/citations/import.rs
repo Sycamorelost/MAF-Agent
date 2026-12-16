@@ -49,7 +49,8 @@ pub fn parse_bibtex(source: &str) -> Result<Vec<CslItem>, String> {
     Ok(out)
 }
 
-fn matching_brace(source: &str, open: usize) -> Result<usize, String> {
+/// 匹配条目左花括号对应的右花括号（拆块与解析共用同一实现）。
+pub(super) fn matching_brace(source: &str, open: usize) -> Result<usize, String> {
     let mut depth = 0usize;
     let mut escaped = false;
     for (offset, c) in source[open..].char_indices() {

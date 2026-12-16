@@ -1,25 +1,28 @@
-/* ============ 服务商卡片 + 单模型可折叠卡(迭代 D8) ============ */
+/* ============ 服务商卡片 + 单模型可折叠卡(克制专业版) ============ */
 .prov-card {
   border: 1px solid var(--border); border-radius: var(--radius-m);
   background: var(--bg-surface); overflow: hidden;
+  transition: border-color var(--transition-ui), box-shadow var(--transition-ui);
 }
+.prov-card:hover { border-color: var(--border-strong); }
 .prov-card + .prov-card { margin-top: var(--space-3); }
 .prov-card-h {
   display: flex; align-items: center; gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
-  background: var(--bg-side); cursor: pointer; user-select: none;
+  background: transparent; cursor: pointer; user-select: none;
 }
+.prov-card.open .prov-card-h { background: var(--bg-hover); }
 .prov-card-h .arr { color: var(--text-3); transition: transform var(--motion-base) var(--ease-out); flex-shrink: 0; }
 .prov-card.open .prov-card-h .arr { transform: rotate(180deg); }
-.prov-card-h .nm { font-size: var(--font-caption); font-weight: 600; color: var(--text-1); flex-shrink: 0; white-space: nowrap; }
-.prov-card-h .cnt { font-size: var(--font-micro); color: var(--text-3); flex-shrink: 0; }
+.prov-card-h .nm { font-size: var(--font-sub); font-weight: 600; color: var(--text-1); flex-shrink: 0; white-space: nowrap; }
+.prov-card-h .cnt { font-size: var(--font-micro); color: var(--text-3); flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .prov-card-h .url {
   margin-left: auto; max-width: 42%; white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; font-size: var(--font-micro); color: var(--text-4);
   font-family: var(--font-mono);
 }
 .prov-card-b {
-  display: none; padding: var(--space-3) var(--space-4);
+  display: none; padding: var(--space-4);
   border-top: 1px solid var(--border);
 }
 .prov-card.open .prov-card-b { display: block; }
@@ -180,8 +183,13 @@
   font-size: var(--font-caption); color: var(--text-2); cursor: pointer; user-select: none;
 }
 .mcard-import { margin-top: var(--space-2); }
-.mcard { border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--bg-surface); overflow: hidden; }
-.mcard.off { opacity: .6; }
+.mcard {
+  border: 1px solid var(--border); border-radius: var(--radius-s);
+  background: var(--bg-surface); overflow: hidden;
+  transition: border-color var(--transition-ui);
+}
+.mcard:hover { border-color: var(--border-strong); }
+.mcard.off { opacity: .55; }
 .mcard-h {
   display: flex; align-items: center; gap: var(--space-2);
   padding: var(--space-2) var(--space-3); cursor: pointer; user-select: none;
@@ -200,7 +208,7 @@
 .mcard-toggle .dot { width: calc(7px * var(--ui-scale)); height: calc(7px * var(--ui-scale)); border-radius: 50%; background: var(--text-4); }
 .mcard-toggle.on { color: var(--ok); border-color: var(--ok); }
 .mcard-toggle.on .dot { background: var(--ok); }
-.mcard-b { display: none; padding: var(--space-3); border-top: 1px dashed var(--border); }
+.mcard-b { display: none; padding: var(--space-4); border-top: 1px solid var(--border); }
 .mcard.open .mcard-b { display: block; }
 .mcard-b .set-row + .set-row { margin-top: var(--space-2); }
 .mcard-b .set-row > .lbl { width: calc(84px * var(--ui-scale)); }

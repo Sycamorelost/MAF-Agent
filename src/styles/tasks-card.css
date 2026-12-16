@@ -193,3 +193,9 @@
 @media (max-width: 720px) {
   .tc-card-actions { align-items: flex-start; flex-direction: column; }
 }
+
+/* 全局搜索命中任务时的高亮描边(P0-3):独立于 bucket 配色,只用品牌色描边 */
+.tc-card.is-highlighted {
+  border-color: var(--brand-line);
+  box-shadow: 0 0 0 2px var(--brand-line);
+}

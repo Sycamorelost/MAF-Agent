@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
-  IconBrain,
   IconBug,
   IconCheck,
   IconChevronDown,
@@ -50,27 +48,6 @@ export function ChatHeader({
   // ---------- F4:会话分支树 ----------
   const setActiveBranch = useSessionsStore((s) => s.setActiveBranch);
   const renameSession = useSessionsStore((s) => s.rename);
-  const nav = useNavigate();
-  /** 会话头记忆徽标:条目总数 + 待确认候选数(点击进入记忆中心会话视图)。 */
-  const [memStats, setMemStats] = useState<{ total: number; candidates: number } | null>(null);
-  const loadMemStats = useCallback(async () => {
-    try {
-      setMemStats(await ipc.memoryStats(sessionId));
-    } catch {
-      setMemStats(null);
-    }
-  }, [sessionId]);
-  useEffect(() => {
-    void loadMemStats();
-    let unEntry: (() => void) | null = null;
-    let unMem: (() => void) | null = null;
-    void ipc.onMemoryEntriesChanged(() => void loadMemStats()).then((f) => (unEntry = f));
-    void ipc.onMemoryChanged(() => void loadMemStats()).then((f) => (unMem = f));
-    return () => {
-      unEntry?.();
-      unMem?.();
-    };
-  }, [loadMemStats]);
   const chrome = useWorkbenchChrome();
   const [branches, setBranches] = useState<ipc.BranchInfo[]>([]);
   const [branchOpen, setBranchOpen] = useState(false);
@@ -332,18 +309,6 @@ export function ChatHeader({
         </div>
       )}
       <span className="sp" />
-      {memStats && memStats.total > 0 && (
-        <button
-          type="button"
-          className="mem-badge"
-          title="记忆:点击打开记忆中心(会话级记忆,分支共享)"
-          onClick={() => nav(`/memory?tab=session&session=${sessionId}`)}
-        >
-          <IconBrain size={13} />
-          <span>记忆 {memStats.total}</span>
-          {memStats.candidates > 0 && <em>候选 {memStats.candidates}</em>}
-        </button>
-      )}
       {/* N5:项目约定来源徽标(根 → 当前操作目录) */}
       <RulesBadge key={sessionId} sessionId={sessionId} />
       {/* P2-2:状态信息上移(plan 5.2);容器变窄按 工具→Token 依次藏入 ··· */}

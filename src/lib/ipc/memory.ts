@@ -1,12 +1,11 @@
-import { invoke } from '@tauri-apps/api/core';
+﻿import { invoke } from '@tauri-apps/api/core';
 import { emit, listen, type UnlistenFn } from '@tauri-apps/api/event';
 
 import type { MemoryDto, VersionItem } from './types';
 
 // ============ memory ============
 
-export const readMemory = (sessionId: string) =>
-  invoke<MemoryDto>('read_memory', { sessionId });
+export const readMemory = (sessionId: string) => invoke<MemoryDto>('read_memory', { sessionId });
 
 export const writeMemory = (sessionId: string, content: string, note?: string) =>
   invoke<void>('write_memory', { sessionId, content, note: note ?? null });
@@ -39,11 +38,9 @@ export interface BudgetStatus {
 export const memoryBudgetStatus = (sessionId: string) =>
   invoke<BudgetStatus>('memory_budget_status', { sessionId });
 
-export const watchMemory = (sessionId: string) =>
-  invoke<void>('watch_memory', { sessionId });
+export const watchMemory = (sessionId: string) => invoke<void>('watch_memory', { sessionId });
 
-export const unwatchMemory = (sessionId: string) =>
-  invoke<void>('unwatch_memory', { sessionId });
+export const unwatchMemory = (sessionId: string) => invoke<void>('unwatch_memory', { sessionId });
 
 export const needsSummarize = (sessionId: string) =>
   invoke<boolean>('needs_summarize', {
@@ -61,15 +58,13 @@ export interface SummarizeMemoryInput {
 }
 
 /** 调 LLM 提炼记忆:返回更新后的完整 memory.md(含 frontmatter);后端已落盘并写入条目。 */
-export const summarizeMemory = (input: SummarizeMemoryInput) =>
-  invoke<string>('summarize_memory', { input });
+export const summarizeMemory = (input: SummarizeMemoryInput) => invoke<string>('summarize_memory', { input });
 
 // ============ 统一记忆中心(v49)============
 
 export type MemoryScope = 'global' | 'project' | 'session';
 export type MemoryKind =
-  | 'summary' | 'fact' | 'preference' | 'decision' | 'term'
-  | 'todo' | 'doc' | 'material' | 'custom';
+  'summary' | 'fact' | 'preference' | 'decision' | 'term' | 'todo' | 'doc' | 'material' | 'custom';
 export type MemoryStatus = 'active' | 'candidate' | 'archived' | 'rejected';
 
 export interface MemoryEntry {
@@ -199,8 +194,7 @@ export const memoryEntryUpsert = (input: MemoryEntryInput) =>
 export const memoryEntryUpdate = (patch: MemoryEntryPatch) =>
   invoke<MemoryEntry>('memory_entry_update', { patch });
 
-export const memoryEntryDelete = (id: number) =>
-  invoke<void>('memory_entry_delete', { id });
+export const memoryEntryDelete = (id: number) => invoke<void>('memory_entry_delete', { id });
 
 export const memoryEntrySetStatus = (id: number, status: MemoryStatus) =>
   invoke<MemoryEntry>('memory_entry_set_status', { id, status });
@@ -239,11 +233,9 @@ export const memoryRelationUpsert = (p: {
     relationType: p.relationType ?? 'related_to',
   });
 
-export const memoryRelationDelete = (id: number) =>
-  invoke<void>('memory_relation_delete', { id });
+export const memoryRelationDelete = (id: number) => invoke<void>('memory_relation_delete', { id });
 
-export const memoryStats = (sessionId: string) =>
-  invoke<MemoryStats>('memory_stats', { sessionId });
+export const memoryStats = (sessionId: string) => invoke<MemoryStats>('memory_stats', { sessionId });
 
 export const memoryScopeText = (scope: MemoryScope, ownerId: string) =>
   invoke<string>('memory_scope_text', { scope, ownerId });
@@ -254,18 +246,13 @@ export const memoryRenderScope = (scope: MemoryScope, ownerId: string) =>
 export const memoryClearScope = (scope: MemoryScope, ownerId: string) =>
   invoke<number>('memory_clear_scope', { scope, ownerId });
 
-export const memoryAuditList = (limit = 100) =>
-  invoke<MemoryAuditRow[]>('memory_audit_list', { limit });
+export const memoryAuditList = (limit = 100) => invoke<MemoryAuditRow[]>('memory_audit_list', { limit });
 
 export const memoryExport = (scope: MemoryScope, ownerId: string) =>
   invoke<MemoryBundle>('memory_export', { scope, ownerId });
 
-export const memoryImport = (
-  scope: MemoryScope,
-  ownerId: string,
-  bundle: MemoryBundle,
-  merge = true,
-) => invoke<number>('memory_import', { scope, ownerId, bundle, merge });
+export const memoryImport = (scope: MemoryScope, ownerId: string, bundle: MemoryBundle, merge = true) =>
+  invoke<number>('memory_import', { scope, ownerId, bundle, merge });
 
 export const memorySettingsGet = () => invoke<MemorySettings>('memory_settings_get');
 
@@ -276,9 +263,7 @@ export const memorySettingsSave = (settings: MemorySettings) =>
 export function onMemoryEntriesChanged(
   cb: (p: { scope?: string; owner_id?: string }) => void,
 ): Promise<UnlistenFn> {
-  return listen<{ scope?: string; owner_id?: string }>('memory_entries_changed', (e) =>
-    cb(e.payload ?? {}),
-  );
+  return listen<{ scope?: string; owner_id?: string }>('memory_entries_changed', (e) => cb(e.payload ?? {}));
 }
 
 // ============ 应用设置(D3.7 / D9)============
@@ -376,7 +361,3 @@ export const openDataDir = () => invoke<void>('open_data_dir');
 
 /** 重启应用(目录切换与迁移需要新进程生效)。 */
 export const restartApp = () => invoke<void>('restart_app');
-
-
-
-

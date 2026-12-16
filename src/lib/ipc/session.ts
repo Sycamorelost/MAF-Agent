@@ -1,6 +1,14 @@
-import { invoke } from '@tauri-apps/api/core';
+﻿import { invoke } from '@tauri-apps/api/core';
 
-import type { SessionRow, AgentTemplate, MemoryStrategy, WorkbenchMode, PermissionMode, ChatMode } from './types';
+import type {
+  SessionRow,
+  AgentTemplate,
+  MemoryStrategy,
+  WorkbenchMode,
+  PermissionMode,
+  ChatMode,
+  SkillListResult,
+} from './types';
 
 // ============ session ============
 
@@ -39,11 +47,12 @@ export interface TodoItem {
   priority: string;
   /** 关联的目标级任务 id(V25;可空,空 = 未关联) */
   task_id?: string | null;
+  /** 正在推进此 todo 的子代理 id(V65;可空,空 = 主代理自处理) */
+  subagent_id?: string | null;
 }
 
 /** 初始拉取会话任务清单;后续变更由 `session-todos-{id}` 事件推送。 */
-export const sessionGetTodos = (sessionId: string) =>
-  invoke<TodoItem[]>('session_get_todos', { sessionId });
+export const sessionGetTodos = (sessionId: string) => invoke<TodoItem[]>('session_get_todos', { sessionId });
 
 /** 追加待办的入参;内容为空会被后端跳过,重复内容按幂等处理。 */
 export interface AppendTodoIn {
@@ -65,21 +74,15 @@ export const todosEvent = (sessionId: string) => `session-todos-${sessionId}`;
 /** 会话通知事件名(如上下文自动压缩提示)。 */
 export const chatNoticeEvent = (sessionId: string) => `chat-notice-${sessionId}`;
 
-export const renameSession = (id: string, title: string) =>
-  invoke<void>('rename_session', { id, title });
+export const renameSession = (id: string, title: string) => invoke<void>('rename_session', { id, title });
 
 /** 克隆会话:新建「副本-{原标题}」,复制 project_id / settings / 全部消息。 */
-export const cloneSession = (id: string) =>
-  invoke<string>('clone_session', { id });
+export const cloneSession = (id: string) => invoke<string>('clone_session', { id });
 
 /** 导出会话文件(前端组装内容,后端凭 pickSavePath 令牌写盘),返回实际写入路径。
  *  扩展名由令牌路径锁定,后端仅放行 .md / .html。 */
-export const sessionExportFile = (
-  id: string,
-  content: string,
-  token: string,
-  overwrite: boolean,
-) => invoke<string>('session_export_file', { id, content, token, overwrite });
+export const sessionExportFile = (id: string, content: string, token: string, overwrite: boolean) =>
+  invoke<string>('session_export_file', { id, content, token, overwrite });
 
 export const setSessionModel = (id: string, modelId: string) =>
   invoke<void>('set_session_model', { id, modelId });
@@ -87,8 +90,7 @@ export const setSessionModel = (id: string, modelId: string) =>
 export const deleteSession = (id: string) => invoke<void>('delete_session', { id });
 
 /** 仅当会话没有任何消息时删除(空对话默认不保留),返回是否已删。 */
-export const deleteSessionIfEmpty = (id: string) =>
-  invoke<boolean>('delete_session_if_empty', { id });
+export const deleteSessionIfEmpty = (id: string) => invoke<boolean>('delete_session_if_empty', { id });
 
 /** 批量清理空会话(0 条消息且超过 grace 秒未更新),返回被删 id 列表。 */
 export const pruneEmptySessions = (graceSecs?: number) =>
@@ -111,18 +113,36 @@ export const setSessionPermissionMode = (id: string, mode: PermissionMode) =>
   invoke<void>('set_session_permission_mode', { id, mode });
 
 /** 更新会话运行模式(V50):chat = 不接触本机;task = 全量能力。 */
-export const setSessionMode = (id: string, mode: ChatMode) =>
-  invoke<void>('set_session_mode', { id, mode });
+export const setSessionMode = (id: string, mode: ChatMode) => invoke<void>('set_session_mode', { id, mode });
+
+/** 切换会话计划模式(D-05):开启后写/执行类工具被拒,只读工具照常可用。 */
+export const setSessionPlanMode = (id: string, enabled: boolean) =>
+  invoke<void>('set_session_plan_mode', { id, enabled });
+
+/** 置顶/取消置顶(V64 / P1-5)。置顶后会话在侧栏排最顶,重启保持。 */
+export const setSessionPinned = (id: string, pinned: boolean) =>
+  invoke<void>('set_session_pinned', { id, pinned });
+
+/** 更新会话标签(V64 / P1-5)。tags 为逗号分隔原始字符串,后端统一 trim 去空。 */
+export const setSessionTags = (id: string, tags: string) =>
+  invoke<void>('set_session_tags', { id, tags });
 
 // ============ Agent 模板(B2) ============
 
 export const listAgentTemplates = () => invoke<AgentTemplate[]>('list_agent_templates');
 
-export const saveAgentTemplate = (agent: AgentTemplate) =>
-  invoke<void>('save_agent_template', { agent });
+/** 列出当前工作区可见的 Skills（内置 / 全局 / 项目），用于设置页来源标注。
+ *  M2/M5:同时返回解析失败清单与 agent↔skill id 冲突清单。 */
+export const listSkills = (sessionId?: string | null) =>
+  invoke<SkillListResult>('list_skills', { sessionId: sessionId ?? null });
 
-export const deleteAgentTemplate = (agentId: string) =>
-  invoke<void>('delete_agent_template', { agentId });
+/** M2:在全局 skills 目录下新建一个 SKILL.md 骨架;成功返回绝对路径。 */
+export const createSkill = (name: string, description: string, triggers: string[]) =>
+  invoke<string>('create_skill', { name, description, triggers });
+
+export const saveAgentTemplate = (agent: AgentTemplate) => invoke<void>('save_agent_template', { agent });
+
+export const deleteAgentTemplate = (agentId: string) => invoke<void>('delete_agent_template', { agentId });
 
 /** 恢复所有被用户删除的内置智能体(默认助手除外的内置)。 */
 export const restoreBuiltinAgents = () => invoke<void>('restore_builtin_agents');
@@ -135,8 +155,7 @@ export const exportAgentToFile = (agentId: string) =>
 export const pickAgentFile = (title: string, filterName: string, filterExt: string) =>
   invoke<string | null>('pick_agent_file', { title, filterName, filterExt });
 
-export const importAgentTemplate = (json: string) =>
-  invoke<void>('import_agent_template', { json });
+export const importAgentTemplate = (json: string) => invoke<void>('import_agent_template', { json });
 
 /** 绑定/解绑会话的 Agent(agentId=null 解绑;绑定时同步记忆注入策略 + 渲染写入 system_prompt)。 */
 export const setSessionAgent = (id: string, agentId: string | null) =>
@@ -145,5 +164,3 @@ export const setSessionAgent = (id: string, agentId: string | null) =>
 /** 仅把 Agent 渲染后的 system_prompt 写入会话设置(B4 / F2,不改变绑定)。 */
 export const applyAgentPrompt = (id: string, agentId: string) =>
   invoke<void>('apply_agent_prompt', { id, agentId });
-
-

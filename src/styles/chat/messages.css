@@ -273,6 +273,13 @@
   color: var(--text-4);
   font-size: var(--font-sub);
 }
+.palette-section {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font-size: var(--font-tiny);
+  color: var(--text-4);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
 .palette-item {
   display: flex;
   align-items: center;

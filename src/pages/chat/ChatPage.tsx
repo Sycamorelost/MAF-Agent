@@ -31,6 +31,7 @@ import { useChatPageScroll } from './useChatPageScroll';
 import { useChatSelectionToolbar } from './useChatSelectionToolbar';
 import { useDevPlanBridge } from './useDevPlanBridge';
 import { ChatSelectionToolbar } from './ChatSelectionToolbar';
+import { StreamErrorCard } from './StreamErrorCard';
 import { useChatSessionEffects } from './useChatSessionEffects';
 import { useChatMode } from './useChatMode';
 import { useCheckpointRestore } from './useCheckpointRestore';
@@ -176,18 +177,25 @@ export default function ChatPage({
     forkAndReload,
   });
 
-  // 运行模式(V50):显式选择 > 会话已存值 > 按是否绑定工作区推断
+  // 运行模式(V50)
   const { mode, changeMode } = useChatMode(sessionId, session);
   // N2:消息菜单「从这里重来」→ 恢复到该消息之前最近的检查点
-  const onRestoreCheckpoint = useCheckpointRestore(
-    sessionId,
-    session?.active_branch,
-    chat.showToast,
-  );
+  const onRestoreCheckpoint = useCheckpointRestore(sessionId, session?.active_branch, chat.showToast);
 
   // 刷新/重进页面时恢复仍在进行的生成(sessionStorage 记录 → chat_run_state 重放)
+  // L2 修复:sessionId 变化时丢弃旧 resume 结果,避免切走后写旧 session
   useEffect(() => {
-    if (sessionId) void resumeChatRun(sessionId);
+    if (!sessionId) return;
+    let cancelled = false;
+    void resumeChatRun(sessionId).then(() => {
+      if (cancelled) {
+        // 切走了:清理本次 resume 产生的运行态
+        // 实际由 cleanup 自动处理,这里只标记
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [sessionId]);
 
   // 会话数据加载、分支重载、智能体模板/模型配置加载与思考档初始化
@@ -311,6 +319,8 @@ export default function ChatPage({
                   onRestoreCheckpoint={onRestoreCheckpoint}
                   onSaveSources={chat.onSaveSources}
                   onPin={chat.onPin}
+                  onSaveAsNote={chat.onSaveAsNote}
+                  onCreateTask={chat.onCreateTask}
                 />
               </div>
               {hasStreaming && sessionId && (
@@ -318,14 +328,24 @@ export default function ChatPage({
               )}
               {/* 已决策摘要下沉到消息流末尾,不再占据底部固定区 */}
               <DecisionSummaryRow state={decision} />
+              {/* M6:流式错误内联恢复卡片(重试此轮 / 换模型重试 / 复制已生成内容) */}
               {chat.error && (
-                <div className="chat-notice is-error" role="alert">
-                  <span className="chat-notice-text">{chat.error}</span>
-                </div>
+                <StreamErrorCard
+                  error={chat.error}
+                  lastAssistant={lastAssistantId != null ? messages.find((m) => m.id === lastAssistantId) : undefined}
+                  onDismiss={() => chat.setError(null)}
+                  onRetrySame={() => {
+                    const msg = lastAssistantId != null ? messages.find((m) => m.id === lastAssistantId) : undefined;
+                    if (msg) void chat.onRegenerate(msg);
+                  }}
+                  onRetryModel={() => {
+                    const msg = lastAssistantId != null ? messages.find((m) => m.id === lastAssistantId) : undefined;
+                    if (msg) chat.setRetryTarget(msg);
+                  }}
+                />
               )}
             </div>
           </div>
-          {showLatest && <ChatLatestButton hasActivity={hasLatestActivity} onClick={resumeFollow} />}
           {/* 会话状态坞:同一时刻最多一张主卡(待决策 > 待办 > 一行状态) */}
           <ChatDock
             sessionId={sessionId}
@@ -358,6 +378,11 @@ export default function ChatPage({
             onResumeFollow={resumeFollow}
             onOpenModelSwitch={() => setModelSwitchOpen(true)}
             onChangeMode={(m) => void changeMode(m)}
+            leadingSlot={
+              showLatest ? (
+                <ChatLatestButton hasActivity={hasLatestActivity} onClick={resumeFollow} />
+              ) : undefined
+            }
           />
           {/* 自动决策提示:Composer 下方一行 inline note,附会话级恢复入口 */}
           <DecisionAutoNote state={decision} />

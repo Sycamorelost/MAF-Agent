@@ -45,6 +45,8 @@ const usageRank = (t: ipc.AgentTemplate) => USAGE_RANK.get(t.agent_id) ?? USAGE_
 export default function AgentPickerDialog({ currentAgentId, onSelect, onClose, sessionId }: Props) {
   const { templates, loaded, load, save, remove } = useAgentsStore();
   const [query, setQuery] = useState('');
+  // M5:与 skill 同名 id 的 agent,需要展示「与 Skill 冲突」徽章
+  const [conflictIds, setConflictIds] = useState<Set<string>>(() => new Set());
   const [applyMsg, setApplyMsg] = useState<string | null>(null);
   const [variant, setVariant] = useState<null | {
     baseId: string;
@@ -58,6 +60,11 @@ export default function AgentPickerDialog({ currentAgentId, onSelect, onClose, s
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (!loaded) void load();
+    // M5:加载 skills 列表并提取 id 冲突,用于卡片徽章
+    void ipc
+      .listSkills()
+      .then((r) => setConflictIds(new Set(r.conflicts.map((c) => c.id))))
+      .catch(() => setConflictIds(new Set()));
   }, [loaded, load]);
   /** Esc 关闭(与全局搜索一致,避免只能点遮罩) */
   useEffect(() => {
@@ -265,6 +272,7 @@ export default function AgentPickerDialog({ currentAgentId, onSelect, onClose, s
                   onCreateVariant={openVariant}
                   onEdit={openEdit}
                   onRemove={remove}
+                  conflict={conflictIds.has(t.agent_id)}
                 />
               ))}
           </div>
@@ -286,6 +294,7 @@ export default function AgentPickerDialog({ currentAgentId, onSelect, onClose, s
                     onCreateVariant={openVariant}
                     onEdit={openEdit}
                     onRemove={remove}
+                    conflict={conflictIds.has(t.agent_id)}
                   />
                 ))}
               </div>

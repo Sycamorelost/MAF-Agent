@@ -27,6 +27,14 @@ mod v51;
 mod v52;
 mod v53;
 mod v54;
+mod v55;
+mod v56;
+mod v57;
+mod v61;
+mod v62;
+mod v63;
+mod v64;
+mod v65;
 
 use rusqlite::Connection;
 
@@ -39,7 +47,7 @@ use v16::{
     MIGRATION_V20_INDEX, MIGRATION_V21_AIFLAVOR, MIGRATION_V22_DOC_CHUNKS, MIGRATION_V43_INDEX,
 };
 /// 当前 schema 版本。每次结构变更 +1 并追加迁移 SQL。
-pub const SCHEMA_VERSION: i32 = 54;
+pub const SCHEMA_VERSION: i32 = 65;
 
 // V29(P8.1 项目化升级):folders → projects,加字段对齐 Cursor Projects 设计。
 // - 重命名 folders → projects(SQLite ALTER TABLE RENAME)
@@ -95,6 +103,9 @@ fn is_schema_ready(conn: &Connection) -> rusqlite::Result<bool> {
         "memory_audit",
         "island_stash",
         "island_pins",
+        "automation_jobs",
+        "automation_runs",
+        "doc_versions",
     ];
     let placeholders = vec!["?"; CORE.len()].join(",");
     let sql = format!("SELECT COUNT(*) FROM sqlite_master WHERE name IN ({placeholders})");
@@ -265,6 +276,22 @@ pub fn migrate(conn: &Connection) -> rusqlite::Result<()> {
     v53::migrate_v53(&tx)?;
     // V54:中转改为副本托管,island_stash 增加 source_path(源文件位置)。
     v54::migrate_v54(&tx)?;
+    // V55:本地自动化计划、运行历史与失败重试队列。
+    v55::migrate_v55(&tx)?;
+    // V56:会话级计划模式(只读闸门)。
+    v56::migrate_v56(&tx)?;
+    // V57:笔记 / 产物版本历史索引(D-01)。
+    v57::migrate_v57(&tx)?;
+    // V61:删除文献模块（文献库 / 文献中心）后的收尾：资产归还附件分区、清表。
+    v61::migrate_v61(&tx)?;
+    // V62:任务截止提醒——tasks.reminded_at(同任务只提醒一次)。
+    v62::migrate_v62(&tx)?;
+    // V63:重复任务与依赖——tasks.recurrence + tasks.blocked_by。
+    v63::migrate_v63(&tx)?;
+    // V64:会话组织——sessions.pinned + sessions.tags。
+    v64::migrate_v64(&tx)?;
+    // V65:子代理联动——tasks.active_subagent_id / tasks.progress / todos.subagent_id。
+    v65::migrate_v65(&tx)?;
     tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     tx.commit()?;
     Ok(())

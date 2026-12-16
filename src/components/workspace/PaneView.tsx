@@ -3,13 +3,16 @@ import { useDraggable } from '@dnd-kit/core';
 
 import { IconDrag, IconFileText, IconX } from '../icons';
 import { Dropdown } from '../Dropdown';
-import { Inspector } from '../inspector/Inspector';
 import { DocPane } from './DocPane';
 import { SplitDropZones } from './SplitDropZones';
 import type { PaneNode } from '../../lib/workspace/tree';
 import type { PaneKind } from '../../lib/workspace/panes';
 
 const ChatPage = lazy(() => import('../../pages/chat/ChatPage'));
+/** 检查器(工具流/验证/交付/评审)只在检查器分屏里用,按需加载,不压工作区页入口体积。 */
+const Inspector = lazy(() =>
+  import('../inspector/Inspector').then((mod) => ({ default: mod.Inspector })),
+);
 
 interface Props {
   node: PaneNode;
@@ -133,7 +136,9 @@ export function PaneView({
 
       <div className="wsp-pane-body">
         {kind === 'inspector' && pane.sessionId ? (
-          <Inspector sessionId={pane.sessionId} />
+          <Suspense fallback={<div className="wsp-empty">加载中…</div>}>
+            <Inspector sessionId={pane.sessionId} />
+          </Suspense>
         ) : kind === 'doc' && pane.doc ? (
           <DocPane
             path={pane.doc.path}

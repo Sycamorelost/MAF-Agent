@@ -112,10 +112,30 @@ export function AgentsView() {
       setMsg('名称与 system_prompt 不能为空');
       return;
     }
+    // H3:decoupled 模式 prompt_file/tools_file 必须落在 agents_prompts/ 或 skills/ 白名单目录
+    if (editor.storage === 'decoupled') {
+      const fileOk = (p: string) => {
+        if (!p) return true;
+        // 允许相对路径(agents_prompts/xxx.md)或绝对路径(.../agents_prompts/xxx.md)
+        // 但必须包含 agents_prompts/ 或 skills/ 目录段
+        const normalized = p.replace(/\\/g, '/');
+        return /(^|\/)(agents_prompts|skills)\//.test(normalized) && /\.(md|json)$/.test(normalized);
+      };
+      if (editor.prompt_file && !fileOk(editor.prompt_file)) {
+        setMsg('prompt_file 必须位于 agents_prompts/ 或 skills/ 目录下(.md)');
+        return;
+      }
+      if (editor.tools_file && !fileOk(editor.tools_file)) {
+        setMsg('tools_file 必须位于 agents_prompts/ 或 skills/ 目录下(.json)');
+        return;
+      }
+    }
     setSaving(true);
     try {
       const agent_id =
-        editor.mode === 'edit' ? editor.agent_id : `custom--${Date.now().toString(36)}`;
+        editor.mode === 'edit'
+          ? editor.agent_id
+          : `custom--${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       await save({
         agent_id,
         name,
@@ -202,42 +222,32 @@ export function AgentsView() {
       </p>
 
       {msg && (
-        <div
-          style={{
-            padding: 'var(--space-2) var(--space-3)',
-            borderRadius: 'var(--radius-s)',
-            background: 'var(--bg-side)',
-            border: '1px solid var(--border)',
-            color: 'var(--text-1)',
-            fontSize: 'var(--font-caption)',
-            marginBottom: 'var(--space-2)',
-          }}
-        >
+        <div className="set-msg">
           {msg}
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: 'var(--space-2)', marginBottom: 'var(--space-3)' }}>
+      <div className="set-row set-toolbar">
         <input
-          className="input"
+          className="pg-field"
           placeholder="搜索名称或描述…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           style={{ flex: 1, minWidth: 0 }}
         />
-        <button type="button" className="btn primary" onClick={openNew}>
+        <button type="button" className="btn-primary" onClick={openNew}>
           新建智能体
         </button>
         <button
           type="button"
-          className="btn ghost"
+          className="btn-ghost"
           onClick={() => fileInputRef.current?.click()}
         >
           导入
         </button>
         <button
           type="button"
-          className="btn ghost"
+          className="btn-ghost"
           onClick={async () => {
             if (
               await uiConfirm({

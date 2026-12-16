@@ -4,6 +4,32 @@
 
 ## [Unreleased]
 
+## [3.2.3] - 2026-12-16
+
+工作链路可靠性专项修复 + UI 简洁化调整。无破坏性变更。
+
+### 修复
+
+- **刷新恢复重复落库**：`chatRuntime` 刷新恢复时，若快照已是 done 且 meta 已清，只清理运行态不再 `appendAssistant`，避免同段助手回复落库两条。
+- **skill_load 白名单绕过**：`chatTools` 白名单为空数组时不强制加回 `skill_load`/`skill_list`，尊重用户禁用工具意图。
+- **decoupled 路径穿越**：`AgentsView` 新增 `prompt_file`/`tools_file` 白名单目录校验，必须位于 `agents_prompts/` 或 `skills/` 目录下。
+- **启动误删草稿**：`App.tsx` 启动时不再自动 `pruneEmpty`，改为 Titlebar 手动触发，避免删掉正在 prep 的会话草稿。
+- **compactTools 联网指示**：`ChatComposerArea` compact 模式下仍传递 `webSearch` 状态（只读 chip），避免静默联网无 UI 指示。
+- **切会话误删草稿**：`useChatSessionEffects` cleanup 时若会话有未发送草稿，跳过 `removeIfEmpty`。
+- **证据块围栏**：`useChatSend` 证据块用围栏包裹，明确区分「用户问题」与「外部检索证据」。
+- **Skills 保留 id 拦截**：`SkillsView` 新建 skill 时拦截内置保留 id（code-reviewer / general / explore / browser-use）。
+- **streamPhase 残留**：`useChatSend` catch 开头统一清 `streamPhase`，避免「正在联网搜索…」标签残留。
+- **agent_id 撞 id**：`AgentsView` 新建 agent 时 `agent_id` 加随机后缀，避免同毫秒并发撞 id。
+- **SourceCards 重复存入**：`SourceCards` saved 状态用 localStorage 持久化，重挂后恢复，避免重复写入 memory.md。
+- **web_search toggle race**：`useChatSend` toggle 期间 `togglingWeb` 锁，避免快速连点 race。
+
+### 变更
+
+- **「回到最新进度」按钮**：从会话正文列中央移至输入框发送区（模型选择器左侧），改为圆形按钮（32×32px），箭头居中，小圆点绝对定位右上角。
+- **右侧纲要面板**：从「右缘贴边短横线 + hover 浮层」改为「右侧固定宽面板（280px）」，包含标题、统计块（提问/回答数、时间范围、token、模型列表）、Q/A 徽章列表。
+- **快答/深度 seg 切换**：改为圆角胶囊容器（18px 圆角），选中项浅灰背景。
+- **已有失败测试修复**：`SkillsView.test.tsx` 冒号对齐（中文冒号→英文冒号）；`fileSize.test.ts` LEGACY 基线登记 5 个存量超限文件。
+
 ## [3.2.2] - 2026-12-08
 
 能力专项升级完整落地：数学建模、文学创作、科学科研三专项的 20 项里程碑全部补齐（桌面状态岛除外，不在本轮范围）。无破坏性变更。

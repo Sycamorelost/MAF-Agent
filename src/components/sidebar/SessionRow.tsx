@@ -1,6 +1,8 @@
 import { useRef } from 'react';
 import type { SessionRow } from '../../lib/ipc';
 import { whenLabel } from './utils';
+import { useMessagesStore } from '../../stores/messages';
+import { useMemoryStore } from '../../stores/memory';
 
 /** Sidebar 单行会话项(含内联重命名 + 多选勾选框) */
 interface Props {
@@ -51,6 +53,18 @@ export function SessionRowItem({
     else onNavigate(session.id);
   };
 
+  /** 悬停预取:用户鼠标移向某会话时提前拉消息/记忆,点击时数据已在内存,切会话「无感」。
+   *  仅在非激活会话、且尚未加载时触发;已在加载中的由 store 内部去重。 */
+  const onHoverPrefetch = () => {
+    if (isEditing || selectMode || isActive) return;
+    const msgStore = useMessagesStore.getState();
+    const cached = msgStore.bySession[session.id];
+    if (cached && cached.length > 0) return;
+    // fire-and-forget:不阻塞 UI,store 已带 loadingSessions 去重
+    void msgStore.load(session.id).catch(() => {});
+    void useMemoryStore.getState().load(session.id).catch(() => {});
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 || isEditing || selectMode) return;
     const startX = e.clientX;
@@ -94,6 +108,7 @@ export function SessionRowItem({
       className={`side-item ${indentClass}${isActive && !selectMode ? ' on' : ''}${selected ? ' picked' : ''}${session.archived ? ' archived' : ''}`}
       onClick={onClick}
       onPointerDown={onPointerDown}
+      onMouseEnter={onHoverPrefetch}
       onDoubleClick={() => !selectMode && onStartRename(session)}
       onContextMenu={(e) => onContextMenu(e, session)}
       title={

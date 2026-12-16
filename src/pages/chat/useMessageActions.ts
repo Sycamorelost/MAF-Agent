@@ -8,6 +8,7 @@ import type { AttachmentMeta } from '../../lib/ipc';
 import { useEditResend } from './attachments';
 import type { RunChatStream } from './useChatStream';
 import { uiConfirm } from '../../components/confirmService';
+import { firstLineTitle, sourceLine } from './messageSink';
 
 interface MessageActionsParams {
   sessionId: string | undefined;
@@ -112,8 +113,54 @@ export function useMessageActions({
     },
     [sessionId, loadMemory, showToast],
   );
+
+  // ---------- P0-4 消息沉淀:存为笔记 / 建为任务 ----------
+  /** 「存为笔记」:消息正文落成一条新笔记,正文头部带来源(会话标题 + 消息时间),来源可追溯。 */
+  const onSaveAsNote = useCallback(
+    async (msg: BubbleMessage) => {
+      if (!sessionId || !msg.content.trim()) return;
+      // 会话标题从 sessions 列表取;取不到就用 sessionId 兜底,不阻塞主流程
+      const sessionTitle =
+        (await ipc
+          .listSessions()
+          .then((rows) => rows.find((r) => r.id === sessionId)?.title)
+          .catch(() => undefined)) ?? sessionId;
+      const title = firstLineTitle(msg.content, '来自会话的消息');
+      const header = sourceLine({
+        sessionTitle,
+        createdAt: msg.created,
+        role: msg.role,
+      });
+      const body = `${header}\n\n${msg.content}`;
+      try {
+        await ipc.notesSave(null, title, [], body);
+        showToast(`已存为笔记:${title}`);
+      } catch (e) {
+        setError(`存为笔记失败:${e instanceof Error ? e.message : String(e)}`);
+      }
+    },
+    [sessionId, showToast, setError],
+  );
+
+  /** 「建为任务」:消息正文作为任务 goal,标题取首行截断,自动归属当前会话。 */
+  const onCreateTask = useCallback(
+    async (msg: BubbleMessage) => {
+      if (!sessionId || !msg.content.trim()) return;
+      const title = firstLineTitle(msg.content, '来自消息的任务');
+      // 正文完整入 goal,方便后续回顾;来源会被 tasks.session_id 字段保留
+      try {
+        await ipc.taskCreate(sessionId, title, msg.content.trim(), 'normal');
+        showToast(`已建为任务:${title}`);
+      } catch (e) {
+        setError(`建为任务失败:${e instanceof Error ? e.message : String(e)}`);
+      }
+    },
+    [sessionId, showToast, setError],
+  );
+
   return {
     onEditResend, onDelete, onRegenerate, onPickRetryModel,
     onSaveSources, onPin,
+    onSaveAsNote, onCreateTask,
   };
 }

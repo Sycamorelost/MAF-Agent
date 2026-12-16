@@ -49,6 +49,25 @@ export function createStreamChunks(
         elapsedMs: chunk.elapsed_ms ?? null,
         content: chunk.content,
       });
+      // M4:正文围栏块要随历史重发,只保留截断版本(防 DB/历史体积爆炸);
+      // 但完整工具结果单独存到 localStorage 的 toolResults.<toolCallId> 键,
+      // 刷新后仍可从工具详情折叠块查看,不再丢失大段输出。
+      if (chunk.tool_call_id) {
+        try {
+          localStorage.setItem(
+            `toolResults.${chunk.tool_call_id}`,
+            JSON.stringify({
+              tool: chunk.tool_name,
+              server: chunk.server_name,
+              ok: chunk.ok,
+              elapsedMs: chunk.elapsed_ms ?? null,
+              content: chunk.content,
+            }),
+          );
+        } catch {
+          /* 存储配额不足时静默降级:截断版仍在正文 */
+        }
+      }
       const body = chunk.content.length > 1000
         ? `${chunk.content.slice(0, 1000)}\n…(已截断,完整结果见工具详情)`
         : chunk.content;
@@ -69,6 +88,8 @@ export function createStreamChunks(
         s: chunk.server_name, t: chunk.tool_name, ok: chunk.ok, c: body,
         a: args, ms: chunk.elapsed_ms ?? null, tid: getTaskId?.() ?? null,
         lid: chunk.log_id ?? null,
+        // M4:cid = tool_call_id,供前端从 localStorage 的 toolResults.<cid> 读取完整结果
+        cid: chunk.tool_call_id,
       });
       pushStreamDelta(sessionId, `\n\n\`\`\`maf-tool\n${payload}\n\`\`\`\n\n`);
     }

@@ -4,12 +4,14 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatMode, SessionRow } from '../../lib/ipc';
 import { useModeStore } from '../../stores/mode';
+import { useChatRunsStore } from '../../stores/chatRuns';
 import { useChatMode } from './useChatMode';
 
 const fsPickWorkspaceDir = vi.hoisted(() => vi.fn());
 const listProjects = vi.hoisted(() => vi.fn());
 const createProject = vi.hoisted(() => vi.fn());
 const setSessionMode = vi.hoisted(() => vi.fn());
+const setSessionPlanMode = vi.hoisted(() => vi.fn());
 const setSessionProject = vi.hoisted(() => vi.fn());
 
 vi.mock('../../lib/ipc', () => ({
@@ -17,6 +19,7 @@ vi.mock('../../lib/ipc', () => ({
   listProjects,
   createProject,
   setSessionMode,
+  setSessionPlanMode,
   setSessionProject,
 }));
 
@@ -41,12 +44,20 @@ function session(overrides: Partial<SessionRow> = {}): SessionRow {
     project_id: null,
     archived: false,
     mode: '',
+    plan_mode: false,
+    pinned: false,
+    tags: '',
     ...overrides,
   };
 }
 
 let root: Root | null = null;
-let current: { mode: ChatMode; changeMode: (m: ChatMode) => Promise<void> } | null = null;
+let current: {
+  mode: ChatMode;
+  changeMode: (m: ChatMode) => Promise<void>;
+  planMode: boolean;
+  changePlanMode: (v: boolean) => Promise<void>;
+} | null = null;
 
 function Host({ id, row }: { id: string; row: SessionRow }) {
   current = useChatMode(id, row);
@@ -67,6 +78,7 @@ beforeEach(() => {
   listProjects.mockReset().mockResolvedValue([]);
   createProject.mockReset().mockResolvedValue({ id: 'p-new', path: 'D:\\work' });
   setSessionMode.mockReset().mockResolvedValue(undefined);
+  setSessionPlanMode.mockReset().mockResolvedValue(undefined);
   setSessionProject.mockReset().mockResolvedValue(undefined);
 });
 
@@ -133,5 +145,37 @@ describe('useChatMode', () => {
     expect(fsPickWorkspaceDir).not.toHaveBeenCalled();
     expect(setSessionMode).toHaveBeenCalledWith('s1', 'task');
     expect(current?.mode).toBe('task');
+  });
+
+  it('切换计划模式写入会话', async () => {
+    mount(session({ mode: 'task', project_id: 'p-1', plan_mode: false }));
+    expect(current?.planMode).toBe(false);
+
+    await act(async () => {
+      await current?.changePlanMode(true);
+    });
+
+    expect(setSessionPlanMode).toHaveBeenCalledWith('s1', true);
+  });
+
+  it('计划模式值未变化时不重复写入', async () => {
+    mount(session({ mode: 'task', project_id: 'p-1', plan_mode: true }));
+
+    await act(async () => {
+      await current?.changePlanMode(true);
+    });
+
+    expect(setSessionPlanMode).not.toHaveBeenCalled();
+  });
+
+  it('计划模式写入失败时保留原状态并提示', async () => {
+    setSessionPlanMode.mockRejectedValue(new Error('db down'));
+    mount(session({ mode: 'task', project_id: 'p-1', plan_mode: false }));
+
+    await act(async () => {
+      await current?.changePlanMode(true);
+    });
+
+    expect(useChatRunsStore.getState().bySession['s1']?.error).toBe('计划模式切换未保存，请重试');
   });
 });

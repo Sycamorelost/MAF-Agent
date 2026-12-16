@@ -17,25 +17,35 @@ mod attachment_assets_copy_tests;
 #[cfg(test)]
 mod attachment_assets_tests;
 mod attachment_guard;
+mod automation;
 mod cancel;
 #[path = "mcp/builtin/media/chart.rs"]
 pub(crate) mod chart;
 mod checkpoints;
 mod commands;
+mod crash;
 mod creative;
 mod db;
 mod decision;
 mod deliverables;
 mod diagnostics;
 mod doc;
+/// W6 D-01 笔记 / 产物版本历史。
+mod doc_versions;
 mod docx_guard;
 mod export;
+/// W2.5 可选字段级加密开关(默认关闭)。
+mod field_crypt;
 mod fs;
+mod git;
 mod gui;
+/// D-04 逐文件 / 逐 hunk 审阅与回滚。
+mod hunks;
 mod mcp;
 mod memory;
 mod modeling;
 mod navguard;
+mod note_templates;
 mod notes_presets;
 mod paths;
 mod presets;
@@ -54,7 +64,7 @@ mod ui;
 mod websearch;
 
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 /// 关闭主窗口时隐藏到托盘:先移除任务栏按钮,再 hide。
 fn hide_to_tray(window: &tauri::Window) {
@@ -70,6 +80,21 @@ pub(crate) fn show_main_window(app: &AppHandle) {
         let _ = w.show();
         let _ = w.set_focus();
     }
+}
+
+/// P1-4 / B9:Ctrl+Alt+Space 唤起主窗口 + 发事件给前端打开命令面板。
+fn build_global_shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    use tauri_plugin_global_shortcut::{Code, Modifiers, Shortcut, ShortcutState};
+    tauri_plugin_global_shortcut::Builder::<tauri::Wry>::new()
+        .with_shortcut(Shortcut::new(Some(Modifiers::ALT | Modifiers::CONTROL), Code::Space))
+        .expect("注册 Ctrl+Alt+Space 全局快捷键失败")
+        .with_handler(|_h, _sc, event| {
+            if event.state() == ShortcutState::Pressed {
+                show_main_window(_h);
+                let _ = _h.emit("open-command-palette", ());
+            }
+        })
+        .build()
 }
 
 /// 创建系统托盘:
@@ -117,6 +142,9 @@ pub fn run() {
         // N7:必须是第一个插件(文档要求),否则第二实例检测可能先触发其他插件初始化
         .plugin(single_instance::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        // P1-4 / B9:全局唤起 Ctrl+Alt+Space → 唤起主窗口 + 发事件给前端打开命令面板。
+        .plugin(build_global_shortcut_plugin())
         // M-15:顶级导航白名单(必须在静态 main 窗口创建前的 Builder 阶段注册)
         .plugin(navguard::init())
         .manage(memory::watcher::WatcherState::default())
@@ -130,7 +158,8 @@ pub fn run() {
         .manage(mcp::McpRuntime::default())
         .manage(mcp::ApprovalStore::default())
         .manage(decision::DecisionStore::default())
-        .invoke_handler(commands::all_commands!())
+        .manage(automation::AutomationState::default())
+        .invoke_handler(commands::all)
         .setup(|app| {
             // UI 闭环:内置工具(design_check / debug_run)需要一个全局 AppHandle 来创建隐藏预览窗口。
             ui::set_app_handle(app.handle().clone());
@@ -147,6 +176,13 @@ pub fn run() {
                 log::error!("paths init failed: {e}");
                 std::io::Error::other(e)
             })?;
+
+            // W2.6:panic 先落盘(脱敏)再走原 hook,日志目录跟随数据目录
+            crash::install(paths::data_dir().join("logs"));
+
+            // W2.5:加密开关必须在 db 初始化与记忆迁移前就绪,
+            // 否则启动迁移写入的条目会绕过加密。
+            field_crypt::init(&paths::data_dir());
 
             // MCP 配置预加载:McpState 默认是空配置,若不在这里灌一次磁盘配置,
             // 用户没打开过「设置 → MCP 工具」时聊天将拿不到任何工具(mcp_collect_tools 读到空列表)。
@@ -220,6 +256,9 @@ pub fn run() {
                 log::warn!("预置知识库种子失败: {e}");
             }
 
+            // W6 D-02:周期笔记(默认关闭);启动先补一次,之后每 10 分钟检查跨日/跨周。
+            note_templates::spawn_periodic_watch();
+
             // 统一记忆:把存量 memory.md 与旧 mcp-memory.jsonl 幂等导入条目表。
             // 单会话解析失败只跳过该会话,不阻断启动。
             if let Ok(conn) = db::conn().lock() {
@@ -234,6 +273,9 @@ pub fn run() {
                     Err(e) => log::warn!("[memory] 候选过期清理失败: {e}"),
                 }
             }
+
+            // W3:本地自动化调度(默认关闭;总开关与计划都在本地库/配置中)
+            automation::start(app.handle().clone());
 
             // 系统托盘:最小化进托盘后从这里恢复主窗口
             if let Err(e) = setup_tray(app.handle()) {
@@ -312,9 +354,7 @@ pub fn run() {
             if window.label() != "main" {
                 return;
             }
-            // 点 × 的行为跟随「关闭时最小化到托盘」开关:
-            //   开关开 → 不销毁窗口,隐藏到托盘(托盘「退出」才真正结束进程);
-            //   开关关 → 直接结束应用
+            // 点 × 的行为跟随「关闭时最小化到托盘」开关:开→隐藏到托盘(托盘「退出」才结束),关→直接退出。
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if settings::load().minimize_to_tray {
                     api.prevent_close();
@@ -328,8 +368,7 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|_app, event| {
-            // M3 §7.4:退出前回收所有 PTY,避免 shell 及子进程残留;
-            // 同时回收开发服务器(否则 cmd 被杀后 node 后代继续占端口)。
+            // M3 §7.4:退出前回收所有 PTY 与开发服务器,避免 shell 后代残留占端口。
             if let tauri::RunEvent::Exit = event {
                 commands::terminal::shell::shutdown_all_terminals();
                 commands::devserver::shutdown_all_dev_servers();

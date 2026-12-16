@@ -1,47 +1,78 @@
-/* ============ D3.3 版本列表 + diff ============ */
-/* ============ 设置(模板 06) ============ */
-/* 设置页根容器:灰底 + 圆角裁切;右侧主面板单独做成白色圆角卡,四角与会话页主面板同款弧边 */
+/* ============ 设置(模板 06) · 克制专业版 ============ */
+/* 设置页根容器:白底铺满,无外圆角裁切;视觉层级靠导航/内容的发丝分隔建立 */
 .pg-settings {
   flex: 1;
   min-width: 0;
   background: var(--bg-main);
-  border-radius: 12px;
-  overflow: hidden;
+  display: flex;
+  min-height: 0;
 }
 .set-nav {
-  width: calc(200px * var(--ui-scale)); flex-shrink: 0;
-  background: var(--bg-side); border-right: 1px solid var(--border);
-  padding: var(--space-3) var(--pad-x-narrow);
+  width: calc(220px * var(--ui-scale)); flex-shrink: 0;
+  background: transparent;
+  border-right: 1px solid var(--border);
+  padding: var(--space-5) var(--space-3) var(--space-3);
   overflow-y: auto;
 }
-.set-nav .grp {
-  font-size: var(--font-micro); color: var(--text-4);
-  padding: var(--space-3) var(--pad-x-narrow) var(--space-1);
-  letter-spacing: .5px; font-weight: 500;
+/* 分组可折叠:标题为可点击按钮;grid 0fr↔1fr 做高度过渡,折叠态保留 DOM 但不可聚焦 */
+.set-nav .grp-wrap { display: flex; flex-direction: column; gap: 1px; margin-bottom: var(--space-3); }
+.set-nav .grp-items {
+  display: grid; grid-template-rows: 1fr; overflow: hidden; opacity: 1; visibility: visible;
+  transition: grid-template-rows var(--motion-base) var(--ease-out),
+              opacity var(--motion-base) var(--ease-out), visibility 0s linear 0s;
 }
-.set-nav .grp:first-child { padding-top: 0; }
+.set-nav .grp-wrap.collapsed .grp-items {
+  grid-template-rows: 0fr; opacity: 0; visibility: hidden;
+  transition: grid-template-rows var(--motion-base) var(--ease-out),
+              opacity var(--motion-base) var(--ease-out), visibility 0s linear var(--motion-base);
+}
+.set-nav .grp-items-inner { display: flex; flex-direction: column; min-height: 0; }
+.set-nav .grp {
+  display: flex; align-items: center; gap: var(--space-1);
+  width: 100%; font: inherit; text-align: left; cursor: pointer;
+  background: transparent; border: none; border-radius: var(--radius-s);
+  font-size: var(--font-micro); color: var(--text-4);
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  letter-spacing: .6px; font-weight: 600; text-transform: uppercase;
+  transition: color var(--transition-ui);
+}
+.set-nav .grp:hover { color: var(--text-3); }
+.set-nav .grp .chev { color: var(--text-4); transition: transform var(--motion-base) var(--ease-out); }
+.set-nav .grp .chev.down { transform: rotate(90deg); }
+.set-nav .grp-wrap:first-child .grp { padding-top: 0; }
 .set-nav .it {
   display: flex; align-items: center; gap: var(--space-2);
-  padding: 8px var(--pad-x-narrow);
+  padding: 6px var(--space-2);
   border-radius: var(--radius-s);
   font-size: var(--font-caption); color: var(--text-2);
-  cursor: pointer; border-left: 2px solid transparent; transition: var(--transition-ui);
+  cursor: pointer; border-left: 2px solid transparent;
+  transition: background var(--transition-ui), color var(--transition-ui);
 }
+.set-nav .it svg { color: var(--text-3); flex-shrink: 0; }
 .set-nav .it:hover { background: var(--bg-hover); color: var(--text-1); }
-.set-nav .it.on { background: var(--bg-active); color: var(--text-1); border-left-color: var(--brand); font-weight: 600; }
+.set-nav .it:hover svg { color: var(--text-2); }
+.set-nav .it.on { background: transparent; color: var(--text-1); border-left-color: var(--brand); font-weight: 600; }
+.set-nav .it.on svg { color: var(--brand); }
 
 .set-content {
   flex: 1; overflow-y: auto; min-width: 0;
-  /* 与左侧导航同高:取消卡片外边距与自身圆角,四角由 .pg-settings 的圆角统一裁切 */
   margin: 0;
-  padding: var(--space-4) var(--pad-x);
-  background: var(--bg-surface);
-  min-height: 0; }
+  padding: var(--space-6) var(--space-8);
+  background: var(--bg-main);
+  min-height: 0;
+}
 
 /* 设置分区切换:复用主面板同一套抽屉动画(同一时长/缓动) */
 .set-view { animation: drawer-in-right var(--drawer-dur) var(--drawer-ease); }
-.set-content h2 { font-size: var(--font-h2); font-weight: 650; color: var(--text-1); line-height: 1.4; }
-.set-desc { font-size: var(--font-caption); color: var(--text-3); margin: var(--space-1) 0 var(--space-3); line-height: var(--lh-ui); }
+.set-content h2 {
+  font-size: var(--font-h1); font-weight: 600; color: var(--text-1);
+  line-height: 1.3; letter-spacing: -0.01em;
+}
+.set-desc {
+  font-size: var(--font-caption); color: var(--text-3);
+  margin: var(--space-2) 0 var(--space-5); line-height: 1.7;
+  max-width: 720px;
+}
 
 /* 关于页:产品标识区 + 条款文档(v1.9.0) */
 .set-product { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-5) var(--pad-x); }
@@ -79,18 +110,23 @@
   font-size: var(--font-caption); color: var(--text-4); line-height: var(--lh-ui);
 }
 
-/* 分区卡片统一边界:1px composer 线 + 静息阴影,圆角统一 radius-l */
+/* 分区卡片统一边界:1px 极细分隔 + 弱静息阴影,圆角收小,留白更从容 */
 .set-card {
-  border: 1px solid var(--composer-border); border-radius: var(--radius-l);
-  background: var(--bg-surface); box-shadow: var(--shadow-card);
-  margin-bottom: var(--space-3); overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+  background: var(--bg-surface);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+  margin-bottom: var(--space-4);
+  overflow: hidden;
 }
 .set-card-h {
-  padding: var(--space-3) var(--pad-x); border-bottom: 1px solid var(--border);
-  font-size: var(--font-h3); font-weight: 600; color: var(--text-1);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--font-sub); font-weight: 600; color: var(--text-1);
   display: flex; align-items: center; gap: var(--space-2);
   flex-wrap: wrap; row-gap: var(--space-2);
   line-height: 1.4;
+  background: var(--bg-surface);
 }
 .set-card-h .st {
   margin-left: auto; font-size: var(--font-micro); font-weight: 400;
@@ -98,7 +134,7 @@
 }
 .set-card-h .st.warn { color: var(--warn); }
 .set-card-h .st.date { color: var(--text-4); font-weight: 400; }
-.set-card-b { padding: var(--space-4) var(--pad-x); }
+.set-card-b { padding: var(--space-5); }
 .set-row {
   display: flex; gap: var(--space-3); align-items: center;
   flex-wrap: wrap; row-gap: var(--space-1);
@@ -147,6 +183,41 @@
 .set-actions { display: flex; gap: var(--space-2); row-gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .set-actions .sp { flex: 1 1 0; min-width: var(--space-2); }
 
+/* 弹窗内表单:复用 set-row 行间距,与设置主区观感一致 */
+.set-variant-form { display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* 操作反馈提示条(设置 · 智能体等):与 set-card 同视觉语言,浅底描边 */
+.set-msg {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-s);
+  background: var(--bg-side);
+  border: 1px solid var(--border);
+  color: var(--text-1);
+  font-size: var(--font-caption);
+  margin-bottom: var(--space-2);
+}
+
+/* 设置页顶部工具条:搜索框 + 主操作按钮,与 set-row 基线对齐 */
+.set-toolbar { margin-bottom: var(--space-3); align-items: center; }
+
+/* 原生记忆卡片:列表区上边距 + 操作按钮右对齐 */
+.native-memory-list { margin-top: var(--space-2); }
+.native-memory-actions { justify-content: flex-end; margin-top: var(--space-2); }
+
+/* 备份中心 / 写作偏好 · 统一布局助手:消除原内联 margin/marginLeft */
+/* 操作行:右对齐主按钮,与通用 set-actions 间距一致 */
+.backup-actions { margin-top: var(--space-3); }
+.backup-actions .set-desc { margin: 0; }
+/* 行内说明文字:贴在输入框右侧,与输入框基线对齐 */
+.backup-inline { margin-left: var(--space-2) !important; align-self: center; }
+/* 多 checkbox 横排:同行两个及以上时的间隙 */
+.backup-checklist { display: flex; gap: var(--space-4); flex-wrap: wrap; }
+.backup-inline-label { margin-left: var(--space-2); align-self: center; }
+/* 状态 tag(如"已加密") */
+.backup-tag { margin-left: var(--space-2); }
+/* 规划能力列表:用统一点号样式 */
+.planned-list { margin: var(--space-2) 0 0 var(--space-5); }
+
 /* 生成时长快捷档位(设置 · 能力 · 生成时长):胶囊按钮,窄窗自动换行 */
 .gen-presets { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 .gen-chip {
@@ -178,6 +249,43 @@
   padding-top: 0;
   padding-bottom: 0;
   line-height: var(--lh-ui);
+}
+
+/* 文本类输入框主题化:与设置卡片同一套圆角(--radius-m)、静息浅底、聚焦白底 + 品牌双环。
+   只覆盖可输入文本的控件;range / checkbox / radio / color / file 保持系统原生外观。 */
+.set-content input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]):not([type="submit"]):not([type="button"]),
+.set-content textarea,
+.set-content select,
+.set-content .pg-field {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-m);
+  background-color: var(--bg-main);
+  color: var(--text-1);
+  transition: var(--transition-ui);
+}
+.set-content input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]):not([type="submit"]):not([type="button"]):hover,
+.set-content textarea:hover,
+.set-content select:hover,
+.set-content .pg-field:hover {
+  border-color: var(--brand-line);
+}
+.set-content input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]):not([type="submit"]):not([type="button"]):focus,
+.set-content textarea:focus,
+.set-content select:focus,
+.set-content .pg-field:focus {
+  outline: none;
+  border-color: var(--brand);
+  background-color: var(--bg-surface);
+  box-shadow: 0 0 0 2px var(--brand-line);
+}
+.set-content input::placeholder,
+.set-content textarea::placeholder {
+  color: var(--text-4);
+}
+/* 多行输入保留上下留白(单行控件的上下内边距已被 --ctl-h 归零) */
+.set-content textarea {
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
 }
 /* 按钮 / chip:统一 --ctl-h,单行不换行,空间不足时整颗落行 */
 .set-content .btn,
@@ -217,7 +325,7 @@
     width: auto !important; flex-direction: row; flex-wrap: nowrap;
     overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain;
     border-right: none; border-bottom: 1px solid var(--border);
-    padding: var(--space-2) var(--pad-x-narrow);
+    padding: var(--space-2) var(--space-3);
   }
   .pg-settings > .set-nav > div {
     display: flex; align-items: center; gap: var(--space-1);
@@ -227,11 +335,14 @@
   .pg-settings > .set-nav > div:last-child {
     border-right: none; margin-right: 0; padding-right: 0;
   }
-  .pg-settings > .set-nav .grp { padding: 0 var(--space-1); white-space: nowrap; }
+  .pg-settings > .set-nav .grp { padding: 0 var(--space-1); white-space: nowrap; text-transform: none; letter-spacing: 0; }
+  /* 横向布局下禁用折叠:所有分组强制展开并隐藏箭头,避免入口被藏 */
+  .pg-settings > .set-nav .grp-wrap.collapsed .grp-items { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+  .pg-settings > .set-nav .grp .chev { display: none; }
   .pg-settings > .set-nav .it {
-    border-left: none; white-space: nowrap; padding: 8px var(--space-2);
+    border-left: none; white-space: nowrap; padding: 6px var(--space-2);
   }
-  .pg-settings > .set-content { padding: var(--space-4) var(--pad-x-narrow); }
+  .pg-settings > .set-content { padding: var(--space-4); }
 }
 @media (max-width: 600px) {
   /* 单标签行竖排,字段组内 label 落到控件上方 */

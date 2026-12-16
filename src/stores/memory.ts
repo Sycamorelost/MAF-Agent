@@ -21,6 +21,8 @@ export const useMemoryStore = create<MemoryState>((set, get) => ({
   watching: new Set<string>(),
 
   load: async (sessionId) => {
+    // 已有缓存则跳过,避免切会话时重复拉取 memory.md(write 后会强制刷新)
+    if (get().bySession[sessionId]) return;
     const dto = await ipc.readMemory(sessionId);
     set((s) => ({ bySession: { ...s.bySession, [sessionId]: dto } }));
   },

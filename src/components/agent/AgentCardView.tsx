@@ -11,6 +11,8 @@ interface CardProps {
   onCreateVariant: (t: ipc.AgentTemplate) => void;
   onEdit: (t: ipc.AgentTemplate) => void;
   onRemove: (agentId: string) => void;
+  /** M5:该 agent_id 与某个 skill 同名 → 展示「与 Skill 冲突」警告徽章 */
+  conflict?: boolean;
 }
 
 /** 智能体卡片:绑定 / 应用为提示词 / 创建变体 / 编辑 / 删除。 */
@@ -23,6 +25,7 @@ export function AgentCard({
   onCreateVariant,
   onEdit,
   onRemove,
+  conflict,
 }: CardProps) {
   const Icon = agentIconComponent(t.icon);
   return (
@@ -35,6 +38,15 @@ export function AgentCard({
         </div>
         {isActive && <span className="agent-card-badge" style={{ background: 'var(--ok)' }}>当前</span>}
         {t.base_agent && <span className="agent-card-badge">变体</span>}
+        {conflict && (
+          <span
+            className="agent-card-badge"
+            style={{ background: 'var(--warn, #b26a00)' }}
+            title="该 id 同时存在于 skill 索引,实际只会被后加载者使用,建议改名"
+          >
+            与 Skill 冲突
+          </span>
+        )}
       </div>
       <div className="agent-card-meta">
         <span>模型 {t.recommended_model}</span>

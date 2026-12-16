@@ -6,6 +6,7 @@ import type { AttachmentMeta } from '../../lib/ipc';
 import type { SkippedFile } from '../../lib/attachmentDrop';
 import * as ipc from '../../lib/ipc';
 import { mergeAttachmentDraft } from '../../lib/attachmentDraft';
+import { loadAttachmentImages } from './attachments';
 type DraftAttachments = { metas: AttachmentMeta[]; images: Record<string, string> };
 interface DraftHandoffParams {
   sessionId: string | undefined;
@@ -21,15 +22,32 @@ interface DraftHandoffParams {
 }
 /** 输入框(草稿)交接与附件操作:附件中心插入队列 / 预填文本 / 首页草稿直发 / 附件增删。 */
 export function useDraftHandoff({
-  sessionId, setComposerText, pendingAttachments, pendingImages,
-  setPendingAttachments, setPendingImages, onSend, onError, onNotice,
+  sessionId,
+  setComposerText,
+  pendingAttachments,
+  pendingImages,
+  setPendingAttachments,
+  setPendingImages,
+  onSend,
+  onError,
+  onNotice,
 }: DraftHandoffParams) {
-  // F7:消费附件中心「插入当前会话」队列,追加到输入框待发附件
+  // F7:消费附件中心「插入当前会话」队列,追加到输入框待发附件。
+  // 订阅而非只挂载消费:其他入口插入附件时「已在当前会话」也要立即出现。
+  // 图片附件要重读 data URL:队列里只有元数据,不补的话模型看不到图。
   useEffect(() => {
     if (!sessionId) return;
-    const items = useAttachmentInsertStore.getState().consume(sessionId);
-    if (items?.length) setPendingAttachments((prev) => mergeAttachmentDraft(prev, items));
-  }, [sessionId]);
+    const consume = () => {
+      const items = useAttachmentInsertStore.getState().consume(sessionId);
+      if (!items?.length) return;
+      setPendingAttachments((prev) => mergeAttachmentDraft(prev, items));
+      void loadAttachmentImages(items).then((imgs) => {
+        if (Object.keys(imgs).length > 0) setPendingImages((prev) => ({ ...prev, ...imgs }));
+      });
+    };
+    consume();
+    return useAttachmentInsertStore.subscribe(consume);
+  }, [sessionId, setPendingAttachments, setPendingImages]);
   // 预填文本:消费待填内容(如深入研究新建的会话跳转至此)
   useEffect(() => {
     if (!sessionId) return;
@@ -114,9 +132,7 @@ export function useDraftHandoff({
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         void ipc
-          .recordAttachmentRejects(sessionId, [
-            { name: f.name, reason: msg, source: 'save' as const },
-          ])
+          .recordAttachmentRejects(sessionId, [{ name: f.name, reason: msg, source: 'save' as const }])
           .catch(() => {});
         onError(`附件 ${f.name} 上传失败: ${msg}`);
       }

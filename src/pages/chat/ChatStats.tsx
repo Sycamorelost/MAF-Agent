@@ -103,10 +103,30 @@ export function ChatStats({ sessionId, modelName }: { sessionId: string; modelNa
   const cacheRows = cacheTokenRows(usage);
   const tokensText = [...cacheRows, ['合计', totalText]].map(([k, v]) => `${k} ${v}`).join(' · ');
 
+  // 顶栏直接平铺三态:命中 / 未命中 / 合计;未知态(厂商未上报缓存时)只显示合计
+  const hit = cacheRows.find(([k]) => k === '命中')?.[1];
+  const miss = cacheRows.find(([k]) => k === '未命中')?.[1];
+  const known = hit !== '未知' && miss !== '未知' && hit !== '—' && miss !== '—';
+
   return (
     <>
       <span className="hs-item hs-tokens" title={`本会话成功请求的 Token:${tokensText}`}>
-        Token {totalText}
+        {known ? (
+          <>
+            <span className="hs-t">
+              <span className="hs-t-k">命中</span>
+              <span className="hs-t-v">{hit}</span>
+            </span>
+            <span className="hs-t">
+              <span className="hs-t-k">未命中</span>
+              <span className="hs-t-v">{miss}</span>
+            </span>
+          </>
+        ) : null}
+        <span className="hs-t hs-t--total">
+          <span className="hs-t-k">合计</span>
+          <span className="hs-t-v">{totalText}</span>
+        </span>
       </span>
       <span className="hs-item hs-tools" title="本会话工具调用次数">
         工具 {toolCount}

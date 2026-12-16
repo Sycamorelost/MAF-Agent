@@ -307,3 +307,86 @@
   .tc-tabs { width: 100%; flex-wrap: wrap; overflow-x: visible; }
   .tc-tab { flex: 0 1 auto; }
 }
+
+/* ---------- 新建任务内联表单 ---------- */
+.tc-create {
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-m);
+  background: var(--bg-surface);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.tc-create-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.tc-create-head h2 {
+  margin: 0;
+  font-size: var(--font-body);
+  font-weight: 600;
+  color: var(--text-1);
+}
+.tc-create-close {
+  background: transparent;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-s);
+  width: calc(24px * var(--ui-scale));
+  height: calc(24px * var(--ui-scale));
+  color: var(--text-3);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color var(--transition-ui), border-color var(--transition-ui);
+}
+.tc-create-close:hover { color: var(--text-1); border-color: var(--brand-line); }
+.tc-create-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.tc-create-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.tc-create-lbl {
+  font-size: var(--font-caption);
+  color: var(--text-3);
+}
+.tc-create-field input,
+.tc-create-field textarea,
+.tc-create-field select {
+  font: inherit;
+  color: var(--text-1);
+  background: var(--bg-main);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-m);
+  padding: calc(6px * var(--ui-scale)) calc(8px * var(--ui-scale));
+  resize: vertical;
+}
+.tc-create-field input:focus,
+.tc-create-field textarea:focus,
+.tc-create-field select:focus {
+  outline: none;
+  border-color: var(--brand-line);
+  box-shadow: 0 0 0 2px var(--brand-line);
+}
+.tc-create-hint {
+  margin: 0;
+  font-size: var(--font-caption);
+  color: var(--text-3);
+}
+.tc-create-error {
+  font-size: var(--font-caption);
+  color: var(--warn);
+}
+.tc-create-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+

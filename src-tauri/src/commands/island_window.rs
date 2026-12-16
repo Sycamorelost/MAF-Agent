@@ -158,7 +158,8 @@ fn window_of(app: &AppHandle) -> Result<WebviewWindow, String> {
 }
 
 /// 当前横条原生窗口矩形、工作区、是否竖排(物理像素)。
-pub fn bar_geometry(app: &AppHandle) -> Option<((i32, i32, i32, i32), (i32, i32, i32, i32), bool)> {
+pub type Rect = (i32, i32, i32, i32);
+pub fn bar_geometry(app: &AppHandle) -> Option<(Rect, Rect, bool)> {
     let w = app.get_webview_window(super::island::ISLAND_LABEL)?;
     let pos = w.outer_position().ok()?;
     let size = w.outer_size().ok()?;

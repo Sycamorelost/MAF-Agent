@@ -23,6 +23,9 @@ pub(super) struct StreamOutcome {
     pub(super) todo_sync_pending: bool,
     /// 已改码但未成功验证:吞掉最终 Done,由主循环至多补一轮验证。
     pub(super) verification_sync_pending: bool,
+    /// M1:流在吐出任何正文/工具调用之前就以 Error chunk 结束,
+    /// 且错误可归类为瞬时(429 / 5xx / 网络)——主循环可在此窗口内退避重试一次。
+    pub(super) transient_preamble_err: bool,
 }
 
 /// 消费一条流直到结束。
@@ -59,6 +62,7 @@ where
         first_token_ms: None,
         todo_sync_pending: false,
         verification_sync_pending: false,
+        transient_preamble_err: false,
     };
 
     // P2:每个 chunk 只受「剩余总预算」约束(不按空闲时长打断长思考)
@@ -175,7 +179,20 @@ where
                     continue;
                 }
             }
-            StreamChunk::Error { message } => out.stream_err = Some(message.clone()),
+            // M1:流中途(已连接但 2xx 之后)的瞬时错误。此时若尚未吐出任何正文 / 工具调用,
+            // 不立即把 Error chunk 转发给前端,而是打标给主循环退避重试一次;
+            // 一旦已有正文(delta/toolcall),重试会导致内容重复,因此照常转发并终止。
+            StreamChunk::Error { message } => {
+                let emitted_content = !out.assistant_text.is_empty()
+                    || !out.reasoning_text.is_empty()
+                    || out.pending_calls.is_some();
+                if !emitted_content && is_transient_stream_error(message) {
+                    out.transient_preamble_err = true;
+                    out.stream_err = Some(message.clone());
+                    break; // 已收集错误语义;主循环负责 sleep 后重发请求
+                }
+                out.stream_err = Some(message.clone());
+            }
             // Phase 5e 新增的两个变体:不影响 token 采集,直接转发前端
             _ => {}
         }
@@ -184,4 +201,30 @@ where
         }
     }
     out
+}
+
+/// 判断流中途(2xx 之后)收到的 Error chunk 是否属于「首 chunk 前」的瞬时错误,
+/// 可以在不重复正文的前提下安全重试。
+///
+/// 服务端在流内报错时通常以 HTTP 状态码或固定文案出现:
+/// 429 限流、5xx 服务端错误、连接中断 / reset / broken pipe / epoch 重置等。
+fn is_transient_stream_error(message: &str) -> bool {
+    let m = message.to_ascii_lowercase();
+    m.contains("429")
+        || m.contains("rate limit")
+        || m.contains("too many requests")
+        || m.contains("500")
+        || m.contains("502")
+        || m.contains("503")
+        || m.contains("504")
+        || m.contains("service unavailable")
+        || m.contains("internal server error")
+        || m.contains("bad gateway")
+        || m.contains("gateway timeout")
+        || m.contains("connection reset")
+        || m.contains("broken pipe")
+        || m.contains("network is unreachable")
+        || m.contains("reset by peer")
+        || m.contains("unexpected eof")
+        || m.contains("early eof")
 }

@@ -88,7 +88,7 @@ pub(crate) fn scan(text: &str) -> SimilarityReport {
             });
         }
     }
-    matches.sort_by(|a, b| b.occurrences.cmp(&a.occurrences));
+    matches.sort_by_key(|m| std::cmp::Reverse(m.occurrences));
     matches.truncate(10);
     SimilarityReport {
         bigram_dice,

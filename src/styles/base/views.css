@@ -190,22 +190,55 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
   color: var(--text-3);
+  padding: 0 var(--space-6);
+  animation: drawer-in-right var(--drawer-dur) var(--drawer-ease);
 }
-/* 智能体开场白追问建议(v2 suggestions):点击填入输入框 */
-.main-empty-sugs { display: flex; flex-wrap: wrap; gap: calc(8px * var(--ui-scale)); justify-content: center; max-width: calc(520px * var(--ui-scale)); }
+/* 智能体开场白:与 pill 队列保持一致的居中排版,字号克制 */
+.main-empty > div:first-child {
+  font-size: var(--font-sub);
+  color: var(--text-2);
+  max-width: 560px;
+  text-align: center;
+  line-height: 1.6;
+}
+/* 默认空会话的小标题(Obsidian 风格) */
+.main-empty-title {
+  font-size: var(--font-h2);
+  font-weight: 600;
+  color: var(--text-1);
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+/* 智能体开场白追问建议(v2 suggestions):竖向 pill 队列,参考 Obsidian 新建标签页 */
+.main-empty-sugs {
+  display: flex;
+  flex-direction: column;
+  gap: calc(6px * var(--ui-scale));
+  align-items: stretch;
+  width: calc(280px * var(--ui-scale));
+  max-width: calc(80vw - 48px);
+}
 .main-empty-sug {
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: transparent;
+  background: var(--bg-surface);
   color: var(--text-2);
   font: inherit;
   font-size: var(--font-sub);
-  padding: var(--space-1) var(--space-3);
+  padding: calc(10px * var(--ui-scale)) calc(16px * var(--ui-scale));
   cursor: pointer;
+  text-align: left;
+  transition: border-color var(--motion-base) var(--ease-out),
+              background var(--motion-base) var(--ease-out),
+              color var(--motion-base) var(--ease-out);
 }
-.main-empty-sug:hover { border-color: var(--brand); color: var(--brand); }
+.main-empty-sug:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
 
 /* 消息滚动容器:滚动条隐藏,保证正文列宽与输入卡严格等宽(不再被滚动条占位挤窄) */
 .chat-scroll {

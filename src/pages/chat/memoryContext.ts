@@ -2,6 +2,7 @@ import * as ipc from '../../lib/ipc';
 import type { MemoryStrategy } from '../../lib/ipc';
 import { injectByStrategy, enforceBudget, MEMORY_BUDGET_TOKENS } from '../../lib/memoryInject';
 import { useMemoryStore } from '../../stores/memory';
+import { fenceUntrusted } from '../../lib/systemPrompt';
 
 /** 正在提炼的会话,避免并发重复提炼。 */
 const summarizing = new Set<string>();
@@ -43,7 +44,9 @@ export function composeSystemPrompt(
   if (!injected) return base;
   // D3.5 注入预算护栏:超限硬截断兜底(正常路径已在发送前自动压缩)
   const memText = enforceBudget(injected);
-  return `${base}\n\n以下是关于当前会话的记忆(memory.md),请在回答时参考:\n\n${memText}`;
+  // G3:memory.md 是外部写入的非可信内容,用围栏包裹防止提示注入
+  const fenced = fenceUntrusted(memText);
+  return `${base}\n\n以下是关于当前会话的记忆(memory.md),请在回答时参考:\n\n${fenced}`;
 }
 
 /** D3.5:记忆预算护栏(发送前检测,超限自动压缩),返回压缩提示(无提示时 null)。 */

@@ -1,6 +1,6 @@
-//! GUI 自动化 IPC —— 对应 Rust 侧 commands/gui.rs 与 gui 模块。
+﻿//! GUI 自动化 IPC —— 对应 Rust 侧 commands/gui.rs 与 gui 模块。
 
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from '@tauri-apps/api/core';
 
 /** GUI 自动化策略(持久化在 data/gui-policy.json)。 */
 export interface GuiPolicy {

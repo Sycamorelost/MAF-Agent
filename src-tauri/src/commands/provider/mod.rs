@@ -42,9 +42,7 @@ pub use usage::{
     usage_hourly, usage_key_health, usage_recalc, usage_summary,
 };
 
-pub(crate) use assembly::{
-    build_provider, build_provider_with_stream_options, validate_base_url_scheme,
-};
+pub(crate) use assembly::{build_provider, validate_base_url_scheme};
 pub(crate) use failover::is_stream_options_rejected;
 pub(crate) use keys::resolve_spec;
 

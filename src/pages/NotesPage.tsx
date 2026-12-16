@@ -6,15 +6,11 @@ import { rehypeHighlightLite } from '../lib/highlight';
 import * as ipc from '../lib/ipc';
 import { fmtDateTime } from '../lib/time';
 import { uiConfirm } from '../components/confirmService';
-import {
-  IconNote,
-  IconPlus,
-  IconTrash,
-  IconEdit,
-  IconDoc,
-  IconRefresh,
-  IconX,
-} from '../components/icons';
+import { IconTrash, IconEdit, IconDoc, IconRefresh, IconHistory } from '../components/icons';
+import { VersionPanel } from '../components/notes/VersionPanel';
+import { NotesImportReport } from '../components/notes/NotesImportReport';
+import { NotesLanding } from '../components/notes/NotesLanding';
+import { TemplatePanel } from '../components/notes/TemplatePanel';
 
 /** 广播知识库变更:侧栏笔记列表监听 notes_changed 后自行重载。 */
 const broadcastNotesChanged = () => window.dispatchEvent(new CustomEvent('notes_changed'));
@@ -36,6 +32,13 @@ export default function NotesPage() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [meta, setMeta] = useState<{ created: string; updated: string } | null>(null);
+  /** 当前笔记文件路径(版本历史快照用) */
+  const [notePath, setNotePath] = useState('');
+  const [versionOpen, setVersionOpen] = useState(false);
+  /** 模板面板(从模板新建 / 编辑模板 / 周期设置) */
+  const [tplOpen, setTplOpen] = useState(false);
+  /** 编辑器最近一次选中的文本(填充模板 {{selection}}) */
+  const selectionRef = useRef('');
   /** 预置导入报告(非空 = 弹窗展示) */
   const [report, setReport] = useState<ipc.ReimportReport | null>(null);
   const [importing, setImporting] = useState(false);
@@ -56,11 +59,13 @@ export default function NotesPage() {
       setTags(d.tags.join(', '));
       setBody(d.body);
       setMeta({ created: d.created, updated: d.updated });
+      setNotePath(d.path);
     } catch (e) {
       setTitle('');
       setTags('');
       setBody('');
       setMeta(null);
+      setNotePath('');
       setStatus('读取失败: ' + String(e));
     }
   }, []);
@@ -93,6 +98,7 @@ export default function NotesPage() {
       setTags(doc.tags.join(', '));
       setBody(doc.body);
       setMeta({ created: doc.created, updated: doc.updated });
+      setNotePath(doc.path);
       setDirty(false);
       if (selId !== doc.id) setParams({ id: doc.id }, { replace: true });
       broadcastNotesChanged();
@@ -122,6 +128,7 @@ export default function NotesPage() {
       setTags('');
       setBody('');
       setMeta({ created: doc.created, updated: doc.updated });
+      setNotePath(doc.path);
       setMode('edit');
       setDirty(false);
       setParams({ id: doc.id }, { replace: true });
@@ -154,6 +161,7 @@ export default function NotesPage() {
       setTitle('');
       setTags('');
       setBody('');
+      setNotePath('');
       setDirty(false);
       setParams({}, { replace: true });
       broadcastNotesChanged();
@@ -220,6 +228,15 @@ export default function NotesPage() {
               />
               <button
                 className="act"
+                onClick={() => setTplOpen(true)}
+                disabled={busy}
+                title="模板:从模板新建、编辑模板、周期笔记"
+              >
+                <IconDoc size={13} />
+                模板
+              </button>
+              <button
+                className="act"
                 onClick={importPresets}
                 disabled={busy || importing}
                 title="重新导入预置内容:恢复缺失、合并重复,不覆盖现有数据"
@@ -245,6 +262,15 @@ export default function NotesPage() {
                   预览
                 </button>
               </div>
+              <button
+                className="act"
+                onClick={() => setVersionOpen(true)}
+                disabled={busy || !notePath}
+                title="版本历史:快照、行级 diff、恢复"
+              >
+                <IconHistory size={13} />
+                版本
+              </button>
               <button className="act primary" onClick={save} disabled={busy || !dirty}>
                 保存
               </button>
@@ -275,6 +301,10 @@ export default function NotesPage() {
                     setBody(e.target.value);
                     setDirty(true);
                   }}
+                  onSelect={(e) => {
+                    const el = e.currentTarget;
+                    selectionRef.current = el.value.slice(el.selectionStart, el.selectionEnd);
+                  }}
                 />
               ) : (
                 <div className="notes-preview">
@@ -301,98 +331,47 @@ export default function NotesPage() {
             </div>
           </>
         ) : (
-          <div className="notes-landing">
-            <div className="notes-landing-inner">
-              <div className="notes-landing-hero">
-                <div className="notes-landing-icon">
-                  <IconNote size={26} strokeWidth={1.2} />
-                </div>
-                <h2>知识库</h2>
-                <p>从左侧列表选择一篇笔记,或新建一条开始记录</p>
-                <div className="notes-landing-actions">
-                  <button className="notes-cta primary" onClick={createNote} disabled={busy}>
-                    <IconPlus size={15} />
-                    新建笔记
-                  </button>
-                  <button
-                    className="notes-cta"
-                    onClick={importPresets}
-                    disabled={busy || importing}
-                    title="重新导入预置内容:恢复缺失、合并重复,不覆盖现有数据"
-                  >
-                    <IconRefresh size={14} />
-                    {importing ? '导入中…' : '导入预置'}
-                  </button>
-                </div>
-              </div>
-              <div className="notes-landing-tip">
-                支持 Markdown;笔记以文件形式保存在本机 data/notes/ 目录,可随时用其他编辑器打开。
-              </div>
-            </div>
-          </div>
+          <NotesLanding
+            busy={busy}
+            importing={importing}
+            onCreate={createNote}
+            onImport={importPresets}
+            onTemplates={() => setTplOpen(true)}
+          />
         )}
       </div>
 
-      {/* 预置导入报告弹窗:恢复 / 合并 / 完全重复 三组明细,可滚动翻阅 */}
-      {report && (
-        <div className="att-modal-mask" onClick={() => setReport(null)}>
-          <div className="att-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="att-modal-head">
-              <span className="t">预置内容导入结果</span>
-              <span className="att-modal-sub">
-                恢复 {report.added.length} · 合并 {report.merged.length} · 完全重复{' '}
-                {report.skipped.length}
-              </span>
-              <button onClick={() => setReport(null)} title="关闭">
-                <IconX size={14} />
-              </button>
-            </div>
-            <div className="att-modal-body notes-import-report">
-              {report.merged.length > 0 && (
-                <section>
-                  <h4>已合并({report.merged.length})——预置缺漏内容已并入,你的内容零改动</h4>
-                  <ul>
-                    {report.merged.map((it) => (
-                      <li key={it.id}>
-                        <span className="r-title">{it.title}</span>
-                        <span className="r-detail">{it.detail}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-              {report.added.length > 0 && (
-                <section>
-                  <h4>新恢复({report.added.length})</h4>
-                  <ul>
-                    {report.added.map((it) => (
-                      <li key={it.id}>
-                        <span className="r-title">{it.title}</span>
-                        <span className="r-detail">{it.detail}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-              {report.skipped.length > 0 && (
-                <section>
-                  <h4>完全重复({report.skipped.length})——未做任何改动</h4>
-                  <ul>
-                    {report.skipped.map((it) => (
-                      <li key={it.id}>
-                        <span className="r-title">{it.title}</span>
-                        <span className="r-detail">{it.detail}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-              {report.added.length === 0 &&
-                report.merged.length === 0 &&
-                report.skipped.length === 0 && <p>没有可导入的预置内容。</p>}
-            </div>
-          </div>
-        </div>
+      {versionOpen && selId && notePath && (
+        <VersionPanel
+          kind="note"
+          docId={selId}
+          path={notePath}
+          label={title || '未命名笔记'}
+          onClose={() => setVersionOpen(false)}
+          onRestored={() => void loadNote(selId)}
+        />
+      )}
+
+      {report && <NotesImportReport report={report} onClose={() => setReport(null)} />}
+
+      {tplOpen && (
+        <TemplatePanel
+          selection={selectionRef.current}
+          onClose={() => setTplOpen(false)}
+          onCreated={(doc) => {
+            loadedRef.current = doc.id;
+            setTitle(doc.title);
+            setTags(doc.tags.join(', '));
+            setBody(doc.body);
+            setMeta({ created: doc.created, updated: doc.updated });
+            setNotePath(doc.path);
+            setMode('edit');
+            setDirty(false);
+            setParams({ id: doc.id }, { replace: true });
+            broadcastNotesChanged();
+            flash('已从模板新建');
+          }}
+        />
       )}
     </div>
   );

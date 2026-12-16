@@ -1,4 +1,4 @@
-//! 桌面状态岛(S5)IPC:横条聚合数据 / 文件中转 / 快捷操作 / 快捷方式。
+﻿//! 桌面状态岛(S5)IPC:横条聚合数据 / 文件中转 / 快捷操作 / 快捷方式。
 //!
 //! 后端命令见 `src-tauri/src/commands/island*.rs`,数据层见 `island_store.rs`。
 import { invoke } from '@tauri-apps/api/core';

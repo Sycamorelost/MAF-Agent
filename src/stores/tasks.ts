@@ -1,4 +1,4 @@
-//! 任务共享缓存(V25 / D8 扩展):TaskPlanPanel、RunStatusBar(步数)、工具流水(按任务归集)、
+//! 任务共享缓存(V25 / D8 扩展):任务中心、RunStatusBar(步数)、工具流水(按任务归集)、
 //! StatusBar 共用同一份任务列表,避免四处各自 taskList。
 //! 只读缓存:写操作仍走 lib/ipc/task,完成后调 load(sessionId) 刷新。
 

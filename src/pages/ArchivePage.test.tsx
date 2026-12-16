@@ -42,6 +42,9 @@ function session(id: string, title: string, updated: string): SessionRow {
     project_id: null,
     archived: true,
     mode: '',
+    plan_mode: false,
+    pinned: false,
+    tags: '',
   };
 }
 

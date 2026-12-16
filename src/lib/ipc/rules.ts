@@ -1,4 +1,4 @@
-//! N5:项目规则来源 IPC —— 对应 Rust 侧 commands::rules。
+﻿//! N5:项目规则来源 IPC —— 对应 Rust 侧 commands::rules。
 
 import { invoke } from '@tauri-apps/api/core';
 

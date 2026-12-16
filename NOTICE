@@ -39,7 +39,7 @@ and src-tauri/Cargo.toml / Cargo.lock.
 -------------------------------------------------------------------------------
 3. Bundled desktop and frontend components
    - Tauri, @tauri-apps/api, tauri-plugin-log, tauri-plugin-dialog,
-     tauri-plugin-single-instance: Apache-2.0 OR MIT
+     tauri-plugin-single-instance, tauri-plugin-global-shortcut: Apache-2.0 OR MIT
      https://github.com/tauri-apps/tauri
    - React, React DOM, React Router, Zustand, Virtua, dnd-kit, xterm.js
      (@xterm/xterm and addons): MIT

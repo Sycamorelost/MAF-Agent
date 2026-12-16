@@ -14,6 +14,10 @@ vi.mock('../../lib/ipc/session', () => ({
   todosEvent: (sessionId: string) => `session-todos-${sessionId}`,
   chatNoticeEvent: (sessionId: string) => `chat-notice-${sessionId}`,
 }));
+vi.mock('../../stores/subagents', () => ({
+  useSubagentsStore: ((selector: (s: { bySession: Record<string, unknown> }) => unknown) =>
+    selector({ bySession: {} })) as never,
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

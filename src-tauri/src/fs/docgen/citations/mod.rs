@@ -3,6 +3,7 @@
 //! 本模块只实现两套内置样式，不引入完整 citeproc 引擎；正文采用 Pandoc 常见的
 //! `[@key]` / `[@a; @b]` 写法，编号按首次引用顺序确定。
 
+mod apa;
 mod import;
 mod model;
 mod render;
@@ -27,6 +28,8 @@ pub enum CitationStyle {
     None,
     Gb7714,
     Nature,
+    /// 作者-年份（APA 第 7 版风格），正文用 `(Smith, 2020)`，文献表按作者字母序。
+    Apa,
 }
 
 impl CitationStyle {
@@ -40,8 +43,9 @@ impl CitationStyle {
             "none" => Ok(Self::None),
             "gb7714" => Ok(Self::Gb7714),
             "nature" => Ok(Self::Nature),
+            "apa" => Ok(Self::Apa),
             other => Err(format!(
-                "citation_style 仅支持 auto / none / gb7714 / nature，收到 `{other}`"
+                "citation_style 仅支持 auto / none / gb7714 / nature / apa，收到 `{other}`"
             )),
         }
     }
@@ -57,6 +61,9 @@ pub fn transform(
         return (blocks.to_vec(), Vec::new());
     }
     let mut warnings = Vec::new();
+    // 内联 references 中的键参与编号与渲染。
+    let resolved = items.to_vec();
+    let items: &[CslItem] = &resolved;
     let mut by_id = HashMap::new();
     for item in items {
         let id = item.id.trim();
@@ -87,6 +94,10 @@ pub fn transform(
             }
         }
     }
+    if style == CitationStyle::Apa {
+        // APA 文献表按「首作者 + 年份」字母序，而不是正文出现顺序。
+        order.sort_by_key(|id| by_id.get(id).map(|item| apa_sort_key(item)));
+    }
     let numbers: HashMap<String, usize> = order
         .iter()
         .enumerate()
@@ -106,7 +117,7 @@ pub fn transform(
             .map(|(idx, item)| Block::Reference(render::render(item, idx + 1, style)))
             .collect();
         replace_reference_list(&mut out, refs);
-    } else if style == CitationStyle::Nature {
+    } else if matches!(style, CitationStyle::Nature | CitationStyle::Apa) {
         for block in &mut out {
             if let Block::Reference(text) = block {
                 *text = strip_numeric_prefix(text);
@@ -184,6 +195,34 @@ fn replace_citations(
     for group in groups(text) {
         out.extend(&chars[cursor..group.start]);
         let original: String = chars[group.start..group.end].iter().collect();
+        if style == CitationStyle::Apa {
+            // 纯数字组在作者-年份制里不是引用，原样保留。
+            if group.numeric {
+                out.push_str(&original);
+                cursor = group.end;
+                continue;
+            }
+            let mut parts = Vec::new();
+            let mut unknown = Vec::new();
+            for key in group.keys {
+                match by_id.get(&key) {
+                    Some(item) => parts.push(apa::inline(item)),
+                    None => unknown.push(key),
+                }
+            }
+            if unknown.is_empty() && !parts.is_empty() {
+                out.push_str(&format!("({})", parts.join("; ")));
+            } else {
+                for key in unknown {
+                    warnings.push(format!(
+                        "正文引用了未提供 CSL-JSON 数据的文献 `{key}`，已保留原文"
+                    ));
+                }
+                out.push_str(&original);
+            }
+            cursor = group.end;
+            continue;
+        }
         let mut values = Vec::new();
         let mut unknown = Vec::new();
         if group.numeric {
@@ -222,6 +261,22 @@ fn citation_text(value: &str, style: CitationStyle) -> String {
         CitationStyle::Nature => format!("[[CITATION:{}]]", value.replace(' ', "")),
         _ => format!("[{}]", value.replace('-', "–")),
     }
+}
+
+/// APA 文献表排序键：首作者（机构取 literal）+ 年份。
+fn apa_sort_key(item: &CslItem) -> (String, u32) {
+    let first = item
+        .author
+        .first()
+        .map(|n| {
+            if !n.literal.trim().is_empty() {
+                n.literal.trim().to_string()
+            } else {
+                n.family.trim().to_string()
+            }
+        })
+        .unwrap_or_default();
+    (first.to_lowercase(), item.year().unwrap_or(0))
 }
 
 fn compress(values: &[usize]) -> String {

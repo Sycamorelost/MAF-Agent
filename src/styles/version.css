@@ -1,0 +1,186 @@
+/* W6 D-01 版本历史面板(笔记 / 文本产物) */
+
+.docver-modal {
+  width: min(1040px, 94vw);
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+}
+.docver-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.docver-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.docver-hint {
+  color: var(--text-3);
+  font-size: var(--font-sub);
+}
+.docver-path {
+  margin-bottom: 6px;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: var(--font-caption);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.docver-confirm,
+.docver-inline-confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.docver-confirm {
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-s);
+  background: var(--bg-hover);
+  color: var(--text-2);
+  font-size: var(--font-sub);
+}
+.docver-split {
+  display: flex;
+  gap: 12px;
+  min-height: 0;
+  flex: 1;
+}
+.docver-list {
+  width: 268px;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+.docver-list li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius-s);
+}
+.docver-list li.on {
+  background: var(--brand-soft);
+}
+.docver-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 8px;
+  border: none;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-1);
+  text-align: left;
+  cursor: pointer;
+}
+.docver-item:hover {
+  background: var(--bg-hover);
+}
+.docver-time {
+  font-size: var(--font-sub);
+  color: var(--text-1);
+}
+.docver-note {
+  font-size: var(--font-caption);
+  color: var(--text-2);
+}
+.docver-size {
+  font-size: var(--font-caption);
+  color: var(--text-3);
+}
+.docver-empty {
+  padding: 10px 8px;
+  color: var(--text-3);
+  font-size: var(--font-sub);
+}
+.docver-detail {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  border-left: 1px solid var(--line-1);
+  padding-left: 12px;
+}
+.docver-placeholder {
+  padding: 18px 8px;
+  color: var(--text-3);
+  font-size: var(--font-sub);
+}
+.docver-diff-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line-1);
+}
+.docver-diff-vs {
+  font-size: var(--font-sub);
+  color: var(--text-2);
+}
+.docver-add {
+  color: var(--ok, #1a7f37);
+  font-size: var(--font-sub);
+}
+.docver-del {
+  color: var(--err, #cf222e);
+  font-size: var(--font-sub);
+}
+.docver-hunks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.docver-hunk {
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-s);
+  overflow: hidden;
+}
+.docver-hunk-head {
+  padding: 4px 8px;
+  background: var(--bg-hover);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--font-caption);
+}
+.docver-line {
+  display: flex;
+  gap: 6px;
+  padding: 1px 8px;
+  font-family: var(--font-mono);
+  font-size: var(--font-caption);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.docver-line .no {
+  width: 34px;
+  flex-shrink: 0;
+  color: var(--text-3);
+  text-align: right;
+  user-select: none;
+}
+.docver-line .mark {
+  width: 10px;
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+.docver-line .text {
+  flex: 1;
+  min-width: 0;
+}
+.docver-line.add {
+  background: rgba(26, 127, 55, 0.08);
+}
+.docver-line.del {
+  background: rgba(207, 34, 46, 0.08);
+}

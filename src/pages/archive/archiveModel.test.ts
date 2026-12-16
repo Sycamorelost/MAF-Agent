@@ -30,6 +30,9 @@ function session(id: string, title: string, updated: string, projectId: string |
     project_id: projectId,
     archived: true,
     mode: '',
+    plan_mode: false,
+    pinned: false,
+    tags: '',
   };
 }
 

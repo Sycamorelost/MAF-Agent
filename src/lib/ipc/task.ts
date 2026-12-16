@@ -1,4 +1,4 @@
-//! 任务(V25 / D8)IPC 封装 —— 对应 Rust 侧 commands::tasks。
+﻿//! 任务(V25 / D8)IPC 封装 —— 对应 Rust 侧 commands::tasks。
 //! 任务 = 目标级卡片(标题/目标/状态/优先级/计划);步骤级清单见 session.ts 的 todos。
 
 import { invoke } from '@tauri-apps/api/core';
@@ -28,11 +28,15 @@ export interface Task {
   deadline: string | null;
   /** 阻塞原因:approval / decision / error;null = 未阻塞 */
   blocked: string | null;
+  /** P1-3:重复规则 JSON;null/空 = 一次性任务 */
+  recurrence: string | null;
+  /** P1-3:阻塞任务 id JSON 数组;null/空 = 无依赖 */
+  blocked_by: string | null;
   created: string;
   updated: string;
 }
 
-/** 部分更新补丁:只传需要改的字段;phase / deadline / blocked 传空串表示清除。 */
+/** 部分更新补丁:只传需要改的字段;phase / deadline / blocked / recurrence / blocked_by 传空串表示清除。 */
 export interface TaskPatch {
   title?: string;
   goal?: string;
@@ -41,6 +45,10 @@ export interface TaskPatch {
   phase?: TaskPhase;
   deadline?: string;
   blocked?: string;
+  /** P1-3:重复规则 JSON;不传 = 不改,空串 = 清除 */
+  recurrence?: string;
+  /** P1-3:阻塞任务 id JSON 数组;不传 = 不改,空串 = 清除 */
+  blocked_by?: string;
 }
 
 /** 跨会话任务总览条目(N1)。 */
@@ -95,6 +103,27 @@ export function parseTaskPlan(plan: string | null): TaskStep[] {
 }
 
 export const taskList = (sessionId: string) => invoke<Task[]>('task_list', { sessionId });
+
+/** 新建目标级任务(归属指定会话,新建即进入执行阶段)。 */
+export const taskCreate = (
+  sessionId: string,
+  title: string,
+  goal = '',
+  priority: TaskPriority = 'normal',
+) => invoke<Task>('task_create', { sessionId, title, goal, priority });
+
+/** 删除任务;步骤清单的 task_id 关联不清空,仍按会话维度可用。 */
+export const taskDelete = (id: string) => invoke<void>('task_delete', { id });
+
+/** 把一组步骤清单(todos)提升为目标级任务(B3);后端回写 todos.task_id 并广播 session-todos 事件。 */
+export const taskPromoteTodos = (
+  sessionId: string,
+  title: string,
+  todoIds: string[],
+) =>
+  invoke<Task>('task_promote_todos', {
+    input: { session_id: sessionId, title, todo_ids: todoIds },
+  });
 
 /** 部分更新任务(只写 patch 中出现的字段)。 */
 export const taskUpdate = (id: string, patch: TaskPatch) =>

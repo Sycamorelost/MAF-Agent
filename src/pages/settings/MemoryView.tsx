@@ -6,6 +6,7 @@ import * as ipc from '../../lib/ipc';
 import { SummarizeCard } from './SummarizeCard';
 import { NativeMemoryCard } from './NativeMemoryCard';
 import { MemorySettingsCard } from './MemorySettingsCard';
+import { EncryptionCard } from './EncryptionCard';
 
 export interface MemoryViewProps {
   settings: ipc.AppSettings | null;
@@ -37,6 +38,7 @@ export function MemoryView(props: MemoryViewProps) {
       />
       <MemorySettingsCard />
       <NativeMemoryCard />
+      <EncryptionCard />
 
       <div className="set-card">
         <div className="set-card-h">长期记忆(知识图谱)</div>
@@ -46,7 +48,7 @@ export function MemoryView(props: MemoryViewProps) {
             原文件保留。关系图在记忆中心「知识图谱」视图查看与编辑。
           </p>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-2)' }}>
-            <button className="btn ghost" onClick={() => nav('/memory?tab=graph')}>
+            <button className="btn-ghost" onClick={() => nav('/memory?tab=graph')}>
               打开知识图谱
             </button>
           </div>

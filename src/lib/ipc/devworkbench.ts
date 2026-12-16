@@ -1,4 +1,4 @@
-//! M4 开发工作台 IPC 包装。
+﻿//! M4 开发工作台 IPC 包装。
 
 import { invoke } from '@tauri-apps/api/core';
 import type { ProjectProfile } from '../devworkbench/types';

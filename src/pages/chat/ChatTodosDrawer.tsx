@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { IconChevronDown, IconRefresh } from '../../components/icons';
+import * as ipc from '../../lib/ipc';
+import { IconChevronDown, IconRefresh, IconZap } from '../../components/icons';
 import type { TodoItem } from '../../lib/ipc/session';
 import { ChatTodoRow } from './ChatTodoRow';
 import { currentStep, todoProgress } from './chatTodosModel';
 
 /** 任务详情抽屉:非模态区域,与紧凑栏共享表面语言。 */
 export function ChatTodosDrawer({
+  sessionId,
   todos,
   startedAt,
   changedId,
@@ -14,7 +16,9 @@ export function ChatTodosDrawer({
   drawerId,
   onRefresh,
   onClose,
+  onPromoted,
 }: {
+  sessionId: string;
   todos: TodoItem[];
   startedAt: Record<string, number>;
   changedId: string | null;
@@ -23,12 +27,20 @@ export function ChatTodosDrawer({
   drawerId: string;
   onRefresh: () => void;
   onClose: () => void;
+  /** 提升成功后通知外层(用于 toast / 关闭抽屉)。 */
+  onPromoted?: (summary: { lifted: number }) => void;
 }) {
   const drawerRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
   const [entered, setEntered] = useState(false);
+  const [promoting, setPromoting] = useState(false);
+  const [promoteError, setPromoteError] = useState<string | null>(null);
   const progress = todoProgress(todos);
   const step = currentStep(todos);
+
+  /** 可提升的 todo:尚未关联目标级任务的条目。 */
+  const unlinked = todos.filter((t) => !t.task_id);
+  const canPromote = !promoting && unlinked.length > 0;
 
   // 入场过渡:下一帧再加 is-open,减少动效时由 CSS 直接静止。
   useEffect(() => {
@@ -75,6 +87,24 @@ export function ChatTodosDrawer({
     el?.scrollIntoView({ block: 'nearest' });
   }, [stepId]);
 
+  /** 提升未关联 todo 组为目标级任务:标题取当前第一条的内容截断。 */
+  const handlePromote = async () => {
+    if (!canPromote) return;
+    setPromoting(true);
+    setPromoteError(null);
+    const ids = unlinked.map((t) => t.id);
+    const first = unlinked[0]?.content.trim() ?? '';
+    const title = first.slice(0, 40) || '提升自会话清单';
+    try {
+      await ipc.taskPromoteTodos(sessionId, title, ids);
+      onPromoted?.({ lifted: ids.length });
+    } catch (e) {
+      setPromoteError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPromoting(false);
+    }
+  };
+
   return (
     <div
       ref={drawerRef}
@@ -96,6 +126,17 @@ export function ChatTodosDrawer({
           </span>
         )}
         <span className="chat-todos-drawer-spacer" />
+        <button
+          type="button"
+          className="chat-todos-promote"
+          title="把当前未关联的步骤提升为目标级任务(进任务中心)"
+          aria-label="提升为任务"
+          disabled={!canPromote}
+          onClick={() => void handlePromote()}
+        >
+          <IconZap size={13} />
+          {promoting ? '提升中…' : `提升为任务(${unlinked.length})`}
+        </button>
         <button
           type="button"
           className="chat-todos-refresh"
@@ -127,6 +168,11 @@ export function ChatTodosDrawer({
           />
         ))}
       </ul>
+      {promoteError && (
+        <div className="chat-todos-promote-error" role="alert">
+          {promoteError}
+        </div>
+      )}
     </div>
   );
 }

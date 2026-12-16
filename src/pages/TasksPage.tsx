@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import * as ipc from '../lib/ipc';
 import { sessionPath } from '../lib/workbench';
 import { TaskCard } from '../components/tasks/TaskCard';
+import { TaskCreateForm } from '../components/tasks/TaskCreateForm';
 import {
   FILTERS,
   bucketOf,
@@ -16,6 +17,7 @@ import {
   IconChat,
   IconChevronRight,
   IconClock,
+  IconPlus,
   IconRefresh,
   IconSearch,
   IconX,
@@ -43,11 +45,14 @@ interface TaskGroup {
  */
 export default function TasksPage() {
   const nav = useNavigate();
+  const [params] = useSearchParams();
+  const highlightId = params.get('task') ?? '';
   const [data, setData] = useState<ipc.BoardData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [filter, setFilter] = useState<TaskFilter>('all');
   const [query, setQuery] = useState('');
+  const [creating, setCreating] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -123,8 +128,7 @@ export default function TasksPage() {
     }
     // 有待处理任务的对话排前面,其余按最近更新
     return out.sort(
-      (a, b) =>
-        (a.counts.hold > 0 ? 0 : 1) - (b.counts.hold > 0 ? 0 : 1) || b.latest - a.latest,
+      (a, b) => (a.counts.hold > 0 ? 0 : 1) - (b.counts.hold > 0 ? 0 : 1) || b.latest - a.latest,
     );
   }, [data, filter, query]);
 
@@ -145,9 +149,21 @@ export default function TasksPage() {
           <button
             type="button"
             className="tc-refresh"
-            onClick={() => void load()}
-            title="重新拉取任务中心"
+            onClick={() => setCreating(true)}
+            title="为既有对话补建一条目标级任务"
           >
+            <IconPlus size={13} />
+            新建任务
+          </button>
+          <button
+            type="button"
+            className="tc-refresh"
+            onClick={() => nav('/settings?tab=automation')}
+            title="本地自动化计划与运行历史"
+          >
+            自动化
+          </button>
+          <button type="button" className="tc-refresh" onClick={() => void load()} title="重新拉取任务中心">
             <IconRefresh size={13} />
             刷新
           </button>
@@ -190,6 +206,16 @@ export default function TasksPage() {
           )}
         </div>
       </div>
+
+      {creating && (
+        <TaskCreateForm
+          onCancel={() => setCreating(false)}
+          onCreated={async () => {
+            setCreating(false);
+            await load();
+          }}
+        />
+      )}
 
       {error && (
         <div className="tc-error" role="alert">
@@ -245,11 +271,7 @@ export default function TasksPage() {
                 {g.counts.hold > 0 && <span className="tc-pill warn">待处理 {g.counts.hold}</span>}
                 {g.counts.doing > 0 && <span className="tc-pill">进行中 {g.counts.doing}</span>}
                 {g.counts.done > 0 && <span className="tc-pill done">已完成 {g.counts.done}</span>}
-                <button
-                  type="button"
-                  className="tc-group-open"
-                  onClick={() => nav(sessionPath(g.sessionId))}
-                >
+                <button type="button" className="tc-group-open" onClick={() => nav(sessionPath(g.sessionId))}>
                   打开对话
                   <IconChevronRight size={12} />
                 </button>
@@ -261,6 +283,7 @@ export default function TasksPage() {
                   key={t.id}
                   task={t}
                   busy={busy === t.id}
+                  highlighted={highlightId === t.id}
                   onOpen={() => nav(sessionPath(t.session_id))}
                   onPatch={(p) => void patch(t.id, p)}
                 />

@@ -8,6 +8,7 @@
 //! 两个实现取舍:
 //! - 放独立线程:`SHDoDragDrop` 内部是模态消息循环,会阻塞到松手为止,
 //!   在主线程(WebView 事件循环)里调会冻结整个界面;
+//!
 //! 拖放用 `SHDoDragDrop` 发起(不用 `DoDragDrop`),数据对象由 `SHCreateDataObject` 生成;
 //! 投放成功与否靠自实现的 `IDropSource` 判断——shell 数据对象在资源管理器上是异步
 //! 传输,系统最终返回值可能是 NONE,只能看拖动过程中目标给出过的效果位。

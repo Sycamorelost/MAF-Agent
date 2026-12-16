@@ -26,6 +26,10 @@ interface MessageListProps {
   onRestoreCheckpoint: (msg: BubbleMessage) => void;
   onSaveSources: (sources: ipc.SourceItem[]) => void;
   onPin: (content: string, section: string) => void;
+  /** P0-4:把消息正文落成笔记(带来源会话链接) */
+  onSaveAsNote: (msg: BubbleMessage) => void;
+  /** P0-4:把消息正文建为任务(归属当前会话) */
+  onCreateTask: (msg: BubbleMessage) => void;
 }
 
 /** 历史消息列表(memo + 虚拟滚动,P3):
@@ -46,6 +50,8 @@ export const MessageList = memo(function MessageList({
   onRestoreCheckpoint,
   onSaveSources,
   onPin,
+  onSaveAsNote,
+  onCreateTask,
 }: MessageListProps) {
   return (
     <Virtualizer
@@ -78,6 +84,8 @@ export const MessageList = memo(function MessageList({
             }
             onSaveSources={m.role === 'assistant' ? onSaveSources : undefined}
             onPin={onPin}
+            onSaveAsNote={onSaveAsNote}
+            onCreateTask={onCreateTask}
           />
         </div>
       )}

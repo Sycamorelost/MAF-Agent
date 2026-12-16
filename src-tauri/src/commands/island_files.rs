@@ -32,13 +32,12 @@ pub fn stash_dir() -> Result<PathBuf, String> {
 pub fn purge_orphans() {
     let Ok(dir) = stash_dir() else { return };
     let mut keep = std::collections::HashSet::new();
-    if let Ok(conn) = island_store::lock() {
-        if let Ok(mut stmt) = conn.prepare("SELECT path FROM island_stash") {
-            if let Ok(rows) = stmt.query_map([], |r| r.get::<_, String>(0)) {
-                for p in rows.flatten() {
-                    keep.insert(p);
-                }
-            }
+    if let Ok(conn) = island_store::lock()
+        && let Ok(mut stmt) = conn.prepare("SELECT path FROM island_stash")
+        && let Ok(rows) = stmt.query_map([], |r| r.get::<_, String>(0))
+    {
+        for p in rows.flatten() {
+            keep.insert(p);
         }
     }
     if let Ok(entries) = std::fs::read_dir(&dir) {
@@ -108,14 +107,13 @@ pub fn delete_copy(path: &str) {
 /// 与浮窗内容一致。
 pub fn prune_missing(conn: &Connection) -> usize {
     let mut missing = Vec::new();
-    if let Ok(mut stmt) = conn.prepare("SELECT id, path FROM island_stash") {
-        if let Ok(rows) = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))
-        {
-            for row in rows.flatten() {
-                let (id, path) = row;
-                if !Path::new(&path).exists() {
-                    missing.push(id);
-                }
+    if let Ok(mut stmt) = conn.prepare("SELECT id, path FROM island_stash")
+        && let Ok(rows) = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))
+    {
+        for row in rows.flatten() {
+            let (id, path) = row;
+            if !Path::new(&path).exists() {
+                missing.push(id);
             }
         }
     }

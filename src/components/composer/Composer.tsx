@@ -12,7 +12,7 @@ import { registerAtRef } from '../../lib/atRefs';
 import AtMenu, { findAtTrigger, type AtItem } from './AtMenu';
 import AttachTray from './AttachTray';
 import QuoteTray from './QuoteTray';
-import ToolBar, { type ModeControl } from './ToolBar';
+import ToolBar, { type ModeControl, type PlanControl } from './ToolBar';
 import { useComposerHeight } from './useComposerHeight';
 import type { QuoteRef } from '../../lib/quote';
 
@@ -34,7 +34,7 @@ interface Props {
    *  rejected 为逐文件拒绝明细,供调用方留存拒绝原因 */
   onPickFiles?: (files: File[], notice?: string, rejected?: SkippedFile[]) => void;
   onRemoveAttachment?: (index: number) => void;
-  /** 打开「从附件中心导入」选择器(附件按钮变为双来源菜单) */
+  /** 打开「从附件中心导入」选择器(附件按钮变为多来源菜单) */
   onOpenAttachmentCenter?: () => void;
   /** 待发送引用(完整原文存 state,输入框只显示摘要) */
   quotes?: QuoteRef[];
@@ -46,14 +46,16 @@ interface Props {
   onToggleWebSearch?: () => void;
   /** 运行模式控件(V50):Chat 不接触本机,Task 放开全量能力;null 不渲染。 */
   mode?: ModeControl | null;
-  /** Task 模式的工作区路径徽标;null 不渲染 */
-  workspace?: string | null;
+  /** 计划模式控件(D-05):开启后写/执行类工具被拒;null 不渲染 */
+  plan?: PlanControl | null;
   /** 本会话模型选择器(工具条右端,发送按钮前);full = `provider/model` */
   model?: { name: string; full: string; ready: boolean; onOpen: () => void } | null;
   /** 工具条芯片只保留图标(小窗紧凑模式) */
   iconOnlyTools?: boolean;
   /** 追加到工具条的自定义 chip(智能体 / 会话设置等) */
   children?: ReactNode;
+  /** 发送区前置槽(置于模型选择器左侧,如「回到最新进度」) */
+  leadingSlot?: ReactNode;
 }
 
 export default function Composer({
@@ -75,10 +77,11 @@ export default function Composer({
   webSearch,
   onToggleWebSearch,
   mode,
-  workspace,
+  plan,
   model,
   iconOnlyTools,
   children,
+  leadingSlot,
 }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const { boxH, resizing, onResizeDown, onResizeMove, onResizeUp } = useComposerHeight(ref);
@@ -132,7 +135,6 @@ export default function Composer({
       onPickFiles([], `读取拖入的文件失败:${err instanceof Error ? err.message : String(err)}`);
     }
   };
-
 
   // ---------- F9:@ 召回(记忆 + 知识库) ----------
   const [atState, setAtState] = useState<{ start: number; query: string } | null>(null);
@@ -245,12 +247,8 @@ export default function Composer({
           onPointerMove={onResizeMove}
           onPointerUp={onResizeUp}
         />
-        {quotes && quotes.length > 0 && (
-          <QuoteTray quotes={quotes} onRemoveQuote={onRemoveQuote} />
-        )}
-        {hasAttachments && (
-          <AttachTray attachments={attachments!} onRemoveAttachment={onRemoveAttachment} />
-        )}
+        {quotes && quotes.length > 0 && <QuoteTray quotes={quotes} onRemoveQuote={onRemoveQuote} />}
+        {hasAttachments && <AttachTray attachments={attachments!} onRemoveAttachment={onRemoveAttachment} />}
         <textarea
           ref={ref}
           rows={2}
@@ -322,7 +320,7 @@ export default function Composer({
           webSearch={webSearch}
           onToggleWebSearch={onToggleWebSearch}
           mode={mode}
-          workspace={workspace}
+          plan={plan}
           sending={sending}
           onStop={onStop}
           canSend={!disabled && (!!value.trim() || hasAttachments)}
@@ -330,6 +328,7 @@ export default function Composer({
           model={model}
           iconOnly={iconOnlyTools}
           onOpenAttachmentCenter={onOpenAttachmentCenter}
+          leadingSlot={leadingSlot}
         >
           {children}
         </ToolBar>

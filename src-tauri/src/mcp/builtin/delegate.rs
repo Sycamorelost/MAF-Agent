@@ -261,10 +261,21 @@ fn string_array(value: Option<&Value>) -> Vec<String> {
         .collect()
 }
 
+/// 旧 14 套模板被委派时映射到 7 角色;prompt 完整保留,工具边界按角色白名单。
+/// 映射原则:按模板"实际要做的事"对齐角色工具需求,不让只读模板被裁成无法跑代码,
+/// 也不让需要写文件的模板落到纯只读(否则旧能力被新工具边界阉割)。
 fn role_for(agent_id: &str) -> Role {
     match agent_id {
-        "coder" | "bug-hunter" => Role::Worker,
+        // dev 类:需要写代码 + 跑验证
+        "coder" | "bug-hunter" | "data-analyst" | "math-modeler" => Role::Worker,
+        // dev/ops 类:只读扫描 + 可跑 test
         "code-reviewer" | "compliance-check" => Role::Reviewer,
+        // academic/study 类:纯检索/解读,不写代码不跑 shell
+        "deep-researcher" | "paper-reader" | "exp-designer" | "feynman-coach" => Role::Researcher,
+        // doc/work 类:可写文件但不跑测试/shell
+        "report-writer" | "email-drafter" => Role::Writer,
+        // chat/meta 类:对话型,无工具需求
+        "product-assistant" | "bare-assistant" => Role::Explorer,
         _ => Role::Explorer,
     }
 }
@@ -275,6 +286,10 @@ fn role_of(query: &str) -> Option<Role> {
         "explorer" | "探索" | "探索者" => Some(Role::Explorer),
         "worker" | "执行" | "执行者" => Some(Role::Worker),
         "reviewer" | "审查" | "审查者" => Some(Role::Reviewer),
+        "planner" | "计划" | "计划师" => Some(Role::Planner),
+        "researcher" | "文献" | "检索" | "检索员" => Some(Role::Researcher),
+        "writer" | "写作" | "撰写" | "撰写员" => Some(Role::Writer),
+        "devops" | "运维" | "运维员" => Some(Role::DevOps),
         _ => None,
     }
 }
@@ -284,6 +299,10 @@ fn role_title(role: Role) -> &'static str {
         Role::Explorer => "探索",
         Role::Worker => "执行",
         Role::Reviewer => "审查",
+        Role::Planner => "计划",
+        Role::Researcher => "检索",
+        Role::Writer => "撰写",
+        Role::DevOps => "运维",
     }
 }
 
@@ -338,10 +357,21 @@ mod tests {
 
     #[test]
     fn legacy_agent_ids_map_to_constrained_roles() {
+        // 旧 14 套模板按"实际要做的事"映射,不再一刀切落到 Explorer。
         assert_eq!(role_for("coder"), Role::Worker);
         assert_eq!(role_for("bug-hunter"), Role::Worker);
+        assert_eq!(role_for("math-modeler"), Role::Worker, "建模需跑代码/写脚本");
+        assert_eq!(role_for("data-analyst"), Role::Worker, "数据处理需写清洗脚本");
         assert_eq!(role_for("code-reviewer"), Role::Reviewer);
-        assert_eq!(role_for("deep-researcher"), Role::Explorer);
+        assert_eq!(role_for("compliance-check"), Role::Reviewer);
+        assert_eq!(role_for("deep-researcher"), Role::Researcher, "检索模板不再被裁成只读");
+        assert_eq!(role_for("paper-reader"), Role::Researcher);
+        assert_eq!(role_for("exp-designer"), Role::Researcher);
+        assert_eq!(role_for("feynman-coach"), Role::Researcher);
+        assert_eq!(role_for("report-writer"), Role::Writer, "文档写作可写文件");
+        assert_eq!(role_for("email-drafter"), Role::Writer);
+        assert_eq!(role_for("product-assistant"), Role::Explorer);
+        assert_eq!(role_for("bare-assistant"), Role::Explorer);
     }
 
     #[test]

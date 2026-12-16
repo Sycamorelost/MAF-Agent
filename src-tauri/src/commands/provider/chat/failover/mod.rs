@@ -73,6 +73,8 @@ pub(super) fn spawn_chat_with_failover(
         // 工具调用轮次(模型每次要求调工具算一轮;上限 200 轮,支持长任务连续执行)
         const MAX_TOOL_ROUNDS: usize = 200;
         let mut round: usize = 0;
+        // M1:首 chunk 前瞬时错误的退避重试计数(最多 2 次;已有正文后失效)
+        let mut transient_retries: u32 = 0;
         // 任务清单同步:模型连续未回写 todo 的轮数(达阈值随下一轮顺带提醒,不额外耗轮)
         let mut todo_idle_rounds: u32 = 0;
         // 收尾同步:nudged=已补过一轮(至多一轮,防死循环);
@@ -176,6 +178,7 @@ pub(super) fn spawn_chat_with_failover(
                             first_token_ms,
                             todo_sync_pending,
                             verification_sync_pending,
+                            transient_preamble_err,
                         } = consume_stream(
                             &mut stream,
                             &sink,
@@ -187,6 +190,29 @@ pub(super) fn spawn_chat_with_failover(
                             defer_done,
                         )
                         .await;
+                        // M1:首 chunk 前的瞬时错误(429/5xx/网络)——尚未向用户渲染任何正文,
+                        // 可以在不重复内容的前提下退避重试同一轮,最多 2 次(1s, 3s)。
+                        // 已有任何正文/工具调用时该标记为 false,绝不会走这里。
+                        if transient_preamble_err && transient_retries < 2 && !sink.is_cancelled() {
+                            transient_retries += 1;
+                            let backoff = [Duration::from_secs(1), Duration::from_secs(3)]
+                                [transient_retries as usize - 1];
+                            log::warn!(
+                                "[chat-run] 首 chunk 前瞬时错误({:?});{backoff:?} 后第 {transient_retries} 次重试",
+                                stream_err
+                            );
+                            // 退避期间监听取消,避免用户点「停止」后还干等。
+                            tokio::select! {
+                                _ = tokio::time::sleep(backoff) => {}
+                                _ = cancel.cancelled() => {
+                                    return;
+                                }
+                            }
+                            if sink.is_cancelled() {
+                                return;
+                            }
+                            continue 'rounds;
+                        }
                         let timeout_error = timed_out.then(|| timeout_message(total_minutes));
                         let actual_cost = record_success(
                             &request_id,

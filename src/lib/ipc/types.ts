@@ -38,6 +38,12 @@ export interface SessionRow {
   archived: boolean;
   /** 运行模式(V50);空串 = 未显式选择,前端按是否绑定工作区推断 */
   mode: ChatMode | '';
+  /** 计划模式(D-05 / V56):true = 写/执行类工具被拒绝,只读工具照常可用 */
+  plan_mode: boolean;
+  /** 置顶(V64 / P1-5):true = 置顶,侧栏排最顶,重启保持 */
+  pinned: boolean;
+  /** 标签(V64 / P1-5):逗号分隔字符串;空 = 无标签 */
+  tags: string;
 }
 
 /** Agent 模板(迭代 B2,与后端 AgentTemplate 对齐)。 */
@@ -85,6 +91,42 @@ export interface AgentTemplate {
   tools_file?: string | null;
   /** 运行时标记:该自定义模板是否覆盖了同 id 的内置模板(用于 UI 显示「恢复内置」) */
   overrides_builtin?: boolean;
+}
+
+/** 当前工作区可见的 Skill（内置 / 全局 / 项目）。 */
+export interface SkillInfo {
+  name: string;
+  description: string;
+  triggers: string[];
+  /** 当前生效层：builtin / global / project */
+  source: string;
+  /** 磁盘路径；内置 Skill 为 null */
+  path: string | null;
+  /** 被当前条目覆盖的同名来源 */
+  overrides: string[];
+}
+
+/** M2:解析失败的 SKILL.md(设置页展示,引导用户修复)。 */
+export interface SkillParseError {
+  /** 出错 SKILL.md 的绝对路径 */
+  path: string;
+  /** 来源层:global / project */
+  source: string;
+  /** 失败原因(frontmatter 缺失 / name 非法 / YAML 错等) */
+  reason: string;
+}
+
+/** M5:与当前 agent_id 同名的 skill id 冲突。 */
+export interface SkillConflict {
+  id: string;
+  skill_source: string;
+}
+
+/** listSkills 返回的聚合结果:列表 + 解析失败 + id 冲突。 */
+export interface SkillListResult {
+  skills: SkillInfo[];
+  parse_errors: SkillParseError[];
+  conflicts: SkillConflict[];
 }
 
 /** 记忆注入策略(与后端 INJECTION_STRATEGIES 对齐)。 */
@@ -195,7 +237,7 @@ export interface SubagentReceipt {
 export interface SubagentEvent {
   task_id: string;
   parent_id: string | null;
-  role: 'explorer' | 'worker' | 'reviewer';
+  role: 'explorer' | 'worker' | 'reviewer' | 'planner' | 'researcher' | 'writer' | 'devops';
   title: string;
   status: 'queued' | 'running' | 'waiting' | 'completed' | 'partial' | 'failed' | 'cancelled';
   depth: number;

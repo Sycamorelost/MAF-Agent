@@ -1,4 +1,4 @@
-//! 设置 · 导航菜单可见性与顺序视图。
+//! 设置 · 导航与桌面:菜单可见性/顺序、主窗口托盘。
 //!
 //! 顺序通过整行拖拽调整(HTML5 Drag & Drop),放下即写盘并广播,
 //! 标题栏 ⋮ 菜单无需刷新即可重排;显示开关同样即时生效。
@@ -32,8 +32,7 @@ export function NavMenuView({
   const items = useMemo(() => {
     const rank = new Map(navOrder.map((k, i) => [k, i]));
     return [...NAV_VISIBILITY].sort(
-      (a, b) =>
-        (rank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.key) ?? Number.MAX_SAFE_INTEGER),
+      (a, b) => (rank.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.key) ?? Number.MAX_SAFE_INTEGER),
     );
   }, [navOrder]);
 
@@ -70,7 +69,7 @@ export function NavMenuView({
 
   return (
     <>
-      <h2>导航菜单</h2>
+      <h2>导航与桌面</h2>
       <p className="set-desc">
         控制标题栏 ⋮ 下拉菜单中显示的功能入口与排列顺序。拖住左侧手柄即可调整顺序;
         「对话」与「设置」固定保留,其余项可自行决定是否展示,隐藏后不影响功能本身。
@@ -136,6 +135,7 @@ export function NavMenuView({
           </div>
         </div>
       </div>
+
     </>
   );
 }

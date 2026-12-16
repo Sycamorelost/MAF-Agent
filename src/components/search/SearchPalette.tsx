@@ -5,12 +5,13 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 
 import { sessionPath } from '../../lib/workbench';
 import { sessionOpenPath } from '../../lib/workspace/openSession';
 import { useSessionsStore } from '../../stores/sessions';
 import type { SessionRow } from '../../lib/ipc';
+import { taskCreate } from '../../lib/ipc/task';
 import { IconSearch, IconX } from '../icons';
 import { useSearchAll } from './useSearchAll';
 import SearchResultList, { buildSearchItems, type SearchItem } from './SearchResultList';
@@ -27,9 +28,55 @@ export default function SearchPalette({
   query, onQuery, sessions, onClose, inputRef,
 }: SearchPaletteProps) {
   const nav = useNavigate();
+  const { id: routeSessionId } = useParams<{ id: string }>();
   const kw = query.trim();
   const { res, loading, error } = useSearchAll(query);
   const [activeIdx, setActiveIdx] = useState(0);
+
+  // P1-4②:命令面板动作项(空查询时展示)。新建会话/记待办/跳转页面。
+  const actions = useMemo(() => {
+    const list: { id: string; label: string; hint: string; run: () => void }[] = [
+      {
+        id: 'new-session',
+        label: '新建会话',
+        hint: '在当前 workspace 创建新对话',
+        run: () => {
+          onClose();
+          void useSessionsStore.getState().create('新会话', '').then((id) => {
+            void nav(sessionOpenPath(id));
+          });
+        },
+      },
+      {
+        id: 'new-task',
+        label: '记待办',
+        hint: '在当前会话下创建目标级任务',
+        run: () => {
+          onClose();
+          const sid = routeSessionId || sessions[0]?.id;
+          if (!sid) return;
+          const title = window.prompt('待办标题:');
+          if (!title?.trim()) return;
+          void taskCreate(sid, title.trim(), '', 'normal').then(() => {
+            void useSessionsStore.getState().refresh();
+          });
+        },
+      },
+      {
+        id: 'go-tasks',
+        label: '前往任务中心',
+        hint: '打开任务计划面板',
+        run: () => { onClose(); void nav('/tasks'); },
+      },
+      {
+        id: 'go-notes',
+        label: '前往记忆库',
+        hint: '打开笔记与模板',
+        run: () => { onClose(); void nav('/notes'); },
+      },
+    ];
+    return list;
+  }, [nav, onClose, routeSessionId, sessions]);
 
   const items = useMemo(() => (kw ? buildSearchItems(res) : []), [kw, res]);
   const recent = useMemo(() => sessions.slice(0, 20), [sessions]);
@@ -47,6 +94,22 @@ export default function SearchPalette({
     onClose();
     if (it.kind === 'note') {
       void nav(`/notes?id=${it.noteId}`);
+      return;
+    }
+    if (it.kind === 'task') {
+      // 任务中心按 id 锚定高亮:后端按 id 定位,前端 ?task= 参数由 TasksPage 读取
+      void nav(`/tasks?task=${encodeURIComponent(it.taskId)}`);
+      return;
+    }
+    if (it.kind === 'decision') {
+      // 决策跳回对应会话(decision panel 会按 decision_id 定位到该 run)
+      void nav(`${sessionOpenPath(it.sessionId)}?decision=${encodeURIComponent(it.decisionId)}`);
+      return;
+    }
+    if (it.kind === 'deliverable') {
+      // 产物跳回对应会话;若绑定了具体消息则锚定到该消息,否则只跳到会话
+      const base = sessionOpenPath(it.sessionId);
+      void nav(it.messageId ? `${base}?msg=${it.messageId}` : base);
       return;
     }
     if (it.kind === 'message' || it.kind === 'attachment') {
@@ -104,23 +167,41 @@ export default function SearchPalette({
               error={error}
               query={kw}
             />
-          ) : recent.length === 0 ? (
-            <div className="palette-empty">还没有会话</div>
           ) : (
-            recent.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                className="palette-item"
-                onClick={() => {
-                  onClose();
-                  void nav(sessionOpenPath(s.id));
-                }}
-              >
-                <span className="palette-item-title">{s.title || '(无标题)'}</span>
-                {s.agent_id && <span className="palette-item-tag">{s.agent_id}</span>}
-              </button>
-            ))
+            <>
+              {/* P1-4②:空查询时先展示动作项(新建会话/记待办/跳转) */}
+              <div className="palette-section">动作</div>
+              {actions.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  className="palette-item"
+                  onClick={a.run}
+                >
+                  <span className="palette-item-title">{a.label}</span>
+                  <span className="palette-item-tag">{a.hint}</span>
+                </button>
+              ))}
+              {recent.length > 0 && (
+                <>
+                  <div className="palette-section">最近会话</div>
+                  {recent.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className="palette-item"
+                      onClick={() => {
+                        onClose();
+                        void nav(sessionOpenPath(s.id));
+                      }}
+                    >
+                      <span className="palette-item-title">{s.title || '(无标题)'}</span>
+                      {s.agent_id && <span className="palette-item-tag">{s.agent_id}</span>}
+                    </button>
+                  ))}
+                </>
+              )}
+            </>
           )}
         </div>
       </div>

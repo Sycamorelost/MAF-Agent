@@ -96,9 +96,7 @@ pub(super) fn exec(args: &Value, session_id: Option<&str>) -> (String, bool) {
             let id = args.get("contest").and_then(Value::as_str).unwrap_or("");
             if id.trim().is_empty() {
                 return (
-                    format!(
-                        "[math_check] action=competition status=failed\n[error] 缺少 contest；可选：cse / mcm / grader"
-                    ),
+                    "[math_check] action=competition status=failed\n[error] 缺少 contest；可选：cse / mcm / grader".to_string(),
                     false,
                 );
             }

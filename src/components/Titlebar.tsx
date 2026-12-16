@@ -17,7 +17,11 @@ import { IconColumns, IconSearch } from './icons';
  * 右侧置顶/最小化/最大化/关闭;整条可拖拽移动窗口。
  */
 export default function Titlebar() {
-  const win = getCurrentWindow();
+  // 非 Tauri 环境(纯浏览器/测试)没有 __TAURI_INTERNALS__,守卫避免 getCurrentWindow 崩溃。
+  const tauriWin =
+    typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+      ? getCurrentWindow()
+      : null;
   const [pinned, setPinned] = useState(false);
 
   const nav = useNavigate();
@@ -42,19 +46,20 @@ export default function Titlebar() {
   }, [setSearchPaletteOpen]);
 
   useEffect(() => {
-    void win.isAlwaysOnTop().then(setPinned).catch(() => {});
+    if (tauriWin) void tauriWin.isAlwaysOnTop().then(setPinned).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const onMinimize = () => {
     // 普通最小化:窗口留在任务栏;只有「关闭」才按设置隐藏到托盘
-    void win.minimize();
+    if (tauriWin) void tauriWin.minimize();
   };
 
   const onTogglePin = () => {
+    if (!tauriWin) return;
     const next = !pinned;
     setPinned(next);
-    void win.setAlwaysOnTop(next).catch(() => setPinned(!next));
+    void tauriWin.setAlwaysOnTop(next).catch(() => setPinned(!next));
   };
 
   /** 新建分屏工作区:不足 2 个面板时先扩成双栏,避免触发单面板自动回会话页 */
@@ -137,7 +142,7 @@ export default function Titlebar() {
           <rect x="2.5" y="2.5" width="7" height="7" rx="1" />
         </svg>
       </button>
-      <button className="win-btn close" title="关闭" aria-label="关闭" onClick={() => void win.close()}>
+      <button className="win-btn close" title="关闭" aria-label="关闭" onClick={() => { if (tauriWin) void tauriWin.close(); }}>
         <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.2">
           <path d="M3 3l6 6M9 3l-6 6" />
         </svg>

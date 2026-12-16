@@ -79,3 +79,26 @@ fn scans_one_megabyte_fast() {
     assert!(findings.is_empty());
     assert!(elapsed.as_millis() < 50, "1 MB 扫描耗时 {elapsed:?}");
 }
+
+#[test]
+fn redact_keeps_plain_text() {
+    let text = "这是一个普通文档:host=localhost\nport=8080\n没有密钥。";
+    let (out, count) = redact(text);
+    assert_eq!(count, 0);
+    assert_eq!(out, text);
+}
+
+#[test]
+fn redact_masks_key_forms_and_counts() {
+    let secret = "sk-abcdefghijklmnopqrstuvwxyz0123";
+    let text = format!(
+        "Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123\nkey = {secret}\napi_key = abcdef123456"
+    );
+    let (out, count) = redact(&text);
+    assert!(!out.contains(secret), "{out}");
+    assert!(!out.contains("abcdefghijklmnopqrstuvwxyz0123"), "{out}");
+    assert!(!out.contains("abcdef123456"), "{out}");
+    assert!(out.contains("key = sk-a***"), "{out}");
+    assert!(out.contains("api_key = ***"), "{out}");
+    assert!(count >= 3, "替换次数 {count}");
+}

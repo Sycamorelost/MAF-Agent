@@ -48,7 +48,7 @@
   .usage-bar-row .nm { width: calc(108px * var(--ui-scale)); }
 }
 
-/* 会话头部:独立工具栏,视觉隔离 */
+/* 会话头部:独立工具栏,视觉隔离(Obsidian 克制版:发丝分隔) */
 .chat-head {
   flex-shrink: 0;
   display: flex;
@@ -57,7 +57,7 @@
   padding: 0 var(--pad-x);
   height: calc(46px * var(--ui-scale));
   background: var(--bg-surface);
-  border-bottom: none;
+  border-bottom: 1px solid var(--border);
 }
 .chat-title {
   flex: 0 1 auto;
@@ -91,6 +91,26 @@
   text-overflow: ellipsis;
 }
 .chat-head .hs-stop { color: var(--err); }
+/* Token 三态平铺:命中 / 未命中 / 合计 —— GitHub 风格小胶囊分组,字号保持 caption */
+.chat-head .hs-tokens {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(6px * var(--ui-scale));
+}
+.chat-head .hs-t {
+  display: inline-flex;
+  align-items: baseline;
+  gap: calc(2px * var(--ui-scale));
+  white-space: nowrap;
+}
+.chat-head .hs-t-k {
+  color: var(--text-4);
+}
+.chat-head .hs-t-v {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.chat-head .hs-t--total .hs-t-v { color: var(--text-1); font-weight: 600; }
 .hs-more-wrap { position: relative; display: none; flex: none; }
 /* 状态详情浮层:按内容扩宽,模型名优先一行;达到最大宽度后值再换行 */
 .hs-more-pop {

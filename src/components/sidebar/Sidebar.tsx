@@ -23,6 +23,7 @@ import { SidebarOverlays } from './SidebarOverlays';
 import { buildProjectMenu, buildSessionMenu, type SidebarMenuContext } from './sidebarMenuItems';
 import { useSessionBatch } from './useSessionBatch';
 import { useSidebarRename } from './useSidebarRename';
+import { useSessionTagFilter } from './useSessionTagFilter';
 
 /**
  * Sidebar 主容器(DeepSeek 风格):
@@ -74,6 +75,8 @@ export default function Sidebar() {
   const setSearchOpen = useUiStore((s) => s.setSearchPaletteOpen);
   const [searchQuery, setSearchQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  /** P1-5 / V64:侧栏标签筛选(状态与派生列表由 hook 统一管理) */
+  const tagFilterState = useSessionTagFilter(sessions);
 
   // P16:Esc 关闭搜索面板(Ctrl+K 由 Titlebar 监听)
   useEffect(() => {
@@ -149,9 +152,10 @@ export default function Sidebar() {
 
   // ====== 分组逻辑(纯计算) ======
   const grouped = useMemo(() => {
+    // P1-5 / V64:标签筛选生效时,hook 已过滤出 filtered;再按项目归组。
     const byProject = new Map<string, SessionRow[]>();
     const uncategorized: SessionRow[] = [];
-    for (const s of sessions) {
+    for (const s of tagFilterState.filtered) {
       if (s.project_id) {
         const arr = byProject.get(s.project_id) ?? [];
         arr.push(s);
@@ -168,7 +172,7 @@ export default function Sidebar() {
       }));
     const uncatItems = uncategorized.sort((a, b) => b.updated.localeCompare(a.updated));
     return { projectGroups, uncatItems };
-  }, [sessions, projects]);
+  }, [tagFilterState.filtered, projects]);
 
   /** 当前会话所属项目:用于高亮项目行(已归档会话同样保留其项目归属)。 */
   const activeProjectId = useMemo(
@@ -269,6 +273,19 @@ export default function Sidebar() {
         .then(() => showToast(s.archived ? '已恢复到会话列表' : '已归档,可在「已归档」中找回'))
         .catch((e) => showToast(`操作失败:${String(e)}`));
     },
+    onTogglePinned: (s) => {
+      void sessionsStore.setPinned(s.id, !s.pinned)
+        .then(() => showToast(!s.pinned ? '已置顶' : '已取消置顶'))
+        .catch((e) => showToast(`操作失败:${String(e)}`));
+    },
+    onEditSessionTags: (s) => {
+      // 用原生 prompt 收标签:逗号分隔;空输入 = 清空。避免为简单编辑引入弹窗组件。
+      const input = window.prompt('编辑标签(逗号分隔,留空清除):', s.tags);
+      if (input === null) return; // 用户取消
+      void sessionsStore.setTags(s.id, input)
+        .then(() => showToast('标签已更新'))
+        .catch((e) => showToast(`标签更新失败:${String(e)}`));
+    },
   };
 
   // ====== 删除确认 ======
@@ -318,6 +335,9 @@ export default function Sidebar() {
               activeNoteId={activeNoteId}
               editingSessionId={rename.editingSessionId}
               editingSessionText={rename.editingSessionText}
+              tagFilter={tagFilterState.tagFilter}
+              allTags={tagFilterState.allTags}
+              onTagFilterChange={tagFilterState.setTagFilter}
               onToggleProjects={() => setProjectsOpen((v) => !v)}
               onToggleSessions={() => setSessionsOpen((v) => !v)}
               onToggleProjectCollapsed={(pid) =>

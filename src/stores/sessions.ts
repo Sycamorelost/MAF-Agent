@@ -32,6 +32,12 @@ interface SessionsState {
   setPermissionMode: (id: string, mode: ipc.PermissionMode) => Promise<void>;
   /** 更新会话运行模式(V50):chat / task */
   setMode: (id: string, mode: ipc.ChatMode) => Promise<void>;
+  /** 更新会话计划模式(D-05):开启后写/执行类工具被拒 */
+  setPlanMode: (id: string, enabled: boolean) => Promise<void>;
+  /** 置顶/取消置顶(V64 / P1-5):置顶后侧栏排最顶,重启保持 */
+  setPinned: (id: string, pinned: boolean) => Promise<void>;
+  /** 更新会话标签(V64 / P1-5):tags 为逗号分隔原始字符串 */
+  setTags: (id: string, tags: string) => Promise<void>;
   /** 绑定/解绑会话的 Agent(B2;null 解绑,会同步记忆注入策略) */
   setAgent: (id: string, agentId: string | null) => Promise<void>;
   /** 切换会话激活分支(F4),并同步本地 sessions 状态 */
@@ -58,11 +64,21 @@ export const useSessionsStore = create<SessionsState>((set, get) => ({
   refresh: async () => {
     set({ loading: true });
     try {
-      const [sessions, archived] = await Promise.all([
-        ipc.listSessions(),
-        ipc.listArchivedSessions(),
-      ]);
+      const [sessions, archived] = await Promise.all([ipc.listSessions(), ipc.listArchivedSessions()]);
       set({ sessions, archived });
+      // 预热最近 5 个会话的消息(后台 fire-and-forget):
+      // 用户在侧栏点击前数据已在内存,切会话「无感」。仅预热未加载的会话,store 内部已去重。
+      setTimeout(() => {
+        void import('./messages').then(({ useMessagesStore }) => {
+          const msg = useMessagesStore.getState();
+          sessions.slice(0, 5).forEach((s) => {
+            const cached = msg.bySession[s.id];
+            if (!cached || cached.length === 0) {
+              void msg.load(s.id).catch(() => {});
+            }
+          });
+        });
+      }, 0);
     } finally {
       set({ loading: false, loaded: true });
     }
@@ -123,9 +139,7 @@ export const useSessionsStore = create<SessionsState>((set, get) => ({
   setMemoryStrategy: async (id, strategy) => {
     await ipc.setSessionMemoryStrategy(id, strategy);
     set((s) => ({
-      sessions: s.sessions.map((x) =>
-        x.id === id ? { ...x, memory_injection_strategy: strategy } : x,
-      ),
+      sessions: s.sessions.map((x) => (x.id === id ? { ...x, memory_injection_strategy: strategy } : x)),
     }));
   },
 
@@ -150,7 +164,35 @@ export const useSessionsStore = create<SessionsState>((set, get) => ({
     }));
   },
 
-  setAgent: async (id, agentId) => {    await ipc.setSessionAgent(id, agentId);
+  setPlanMode: async (id, enabled) => {
+    await ipc.setSessionPlanMode(id, enabled);
+    set((s) => ({
+      sessions: s.sessions.map((x) => (x.id === id ? { ...x, plan_mode: enabled } : x)),
+    }));
+  },
+
+  setPinned: async (id, pinned) => {
+    await ipc.setSessionPinned(id, pinned);
+    // 后端已按 pinned DESC 排序,前端整体重排:置顶项整体挪到列表顶部
+    set((s) => {
+      const updated = s.sessions.map((x) => (x.id === id ? { ...x, pinned } : x));
+      updated.sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return b.updated.localeCompare(a.updated);
+      });
+      return { sessions: updated };
+    });
+  },
+
+  setTags: async (id, tags) => {
+    await ipc.setSessionTags(id, tags);
+    set((s) => ({
+      sessions: s.sessions.map((x) => (x.id === id ? { ...x, tags } : x)),
+    }));
+  },
+
+  setAgent: async (id, agentId) => {
+    await ipc.setSessionAgent(id, agentId);
     await get().refresh();
   },
 

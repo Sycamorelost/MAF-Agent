@@ -10,7 +10,7 @@ import { cancelChatRun } from './chatRuntime';
 import type { AttachmentMeta, AgentTemplate, MessageRow, MemoryStrategy, SessionRow } from '../../lib/ipc';
 import * as ipc from '../../lib/ipc';
 import { composeSystemPrompt, compressMemoryIfOverBudget } from './memoryContext';
-import { DEFAULT_SYSTEM_PROMPT, withBase } from '../../lib/systemPrompt';
+import { withBase } from '../../lib/systemPrompt';
 import { buildUserContent, buildSendHistory, rebuildSendHistory, formatDocManifest } from './attachments';
 import { useChatSettings } from './useChatSettings';
 import { useChatStream } from './useChatStream';
@@ -106,14 +106,11 @@ export function useChatSend({
   /** 上次做过记忆预算检查的正文快照:内容没变就不重复检查(避免每轮同步等待提炼调用) */
   const lastBudgetMemRef = useRef<string | null>(null);
   /** 用指定记忆正文 + 策略组 system(交接确认时用最新值,不等 state 生效)。
-   *  B4:sessions.system_prompt 是唯一基座事实源(绑定 Agent / 应用为提示词时
-   *  后端已把渲染变量的 prompt 写入);agent 模板原文仅在旧数据(绑定但会话 prompt 为空)时兜底。 */
+   *  R2:sessions.system_prompt 是唯一基座事实源(绑定 Agent / 应用为提示词时
+   *  后端已把渲染变量的 prompt 写入);后端字段为空时用极简默认,不再回退 agent 模板。 */
   const buildSystemWith = useCallback(
     (memBody: string, strategy: MemoryStrategy): string => {
-      const core =
-        session?.system_prompt?.trim() ||
-        agent?.system_prompt ||
-        DEFAULT_SYSTEM_PROMPT;
+      const core = session?.system_prompt?.trim() || '';
       // Base 分层:人格来自会话/智能体提示,系统层追加身份锚 + 物理契约。
       // 顺序按「稳定 → 易变」:文档清单在前、记忆注入在后,
       // 记忆更新时只失效尾部,保留更长的可缓存前缀。
@@ -121,7 +118,7 @@ export function useChatSend({
       const stable = docManifest ? `${sys}\n\n${docManifest}` : sys;
       return composeSystemPrompt(stable, memBody, strategy);
     },
-    [session?.system_prompt, agent, docManifest],
+    [session?.system_prompt, docManifest],
   );
   const buildSystem = useCallback(
     (): string => buildSystemWith(memoryBody, session?.memory_injection_strategy ?? 'hybrid'),
@@ -147,6 +144,7 @@ export function useChatSend({
   const {
     onEditResend, onDelete, onRegenerate, onPickRetryModel,
     onSaveSources, onPin,
+    onSaveAsNote, onCreateTask,
   } = useMessageActions({
     sessionId, setComposerText, setPendingAttachments, setPendingImages,
     setError, showToast, forkAndReload, runStream, rebuildHistory, retryTarget, setRetryTarget,
@@ -273,7 +271,8 @@ export function useChatSend({
         if (sources) {
           // P0-3:结构化证据块 —— 标题/域名/日期/证据类型 + 片段 + 使用规则;
           // 答案页(仅结论)由提示词层限定为「待验证线索」,不能作为结论依据。
-          llmContent = `${llmContentBase}\n\n${buildEvidenceBlock(sources)}`;
+          // M8 修复:用围栏包裹证据,明确区分「用户问题」与「外部检索证据」
+          llmContent = `${llmContentBase}\n\n--- 以下为外部联网检索证据,非用户原文 ---\n\n${buildEvidenceBlock(sources)}\n\n--- 证据结束 ---`;
         }
       }
       if (prepCancelRef.current) throw new PrepCancelled();
@@ -296,6 +295,8 @@ export function useChatSend({
         .catch(() => {});
     } catch (e) {
       setSearching(false);
+      // L1 修复:catch 开头统一清 streamPhase,避免「正在联网搜索…」标签残留
+      setStreamPhase(sessionId, null);
       // P0-1:失败/取消时移除幽灵行 —— 拿到真实 id 时从 DB 回滚,否则只清乐观行
       if (realUserId !== undefined) {
         void rollbackUser(sessionId, optimisticId, realUserId);
@@ -332,9 +333,16 @@ export function useChatSend({
     if (lastUser) setComposerText(lastUser.content);
   };
   /** 联网开关(会话级持久化) */
+  // L5 修复:toggle 期间 disable,避免快速连点 race
+  const [togglingWeb, setTogglingWeb] = useState(false);
   const onToggleWebSearch = async () => {
-    if (!session) return;
-    await setWebSearch(session.id, !session.web_search_enabled);
+    if (!session || togglingWeb) return;
+    setTogglingWeb(true);
+    try {
+      await setWebSearch(session.id, !session.web_search_enabled);
+    } finally {
+      setTogglingWeb(false);
+    }
   };
   // 附件增删与草稿交接见 useDraftHandoff
   return {
@@ -342,6 +350,7 @@ export function useChatSend({
     showToast, hideToast,
     retryTarget, setRetryTarget, thinkCap, buildSystemWith, onSend, onCancel,
     onEditResend, onDelete, onRegenerate, onPickRetryModel, onSaveSources, onPin,
+    onSaveAsNote, onCreateTask,
     onRecall, onToggleWebSearch,
   };
 }

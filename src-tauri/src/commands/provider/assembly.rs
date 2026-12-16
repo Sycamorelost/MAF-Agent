@@ -7,24 +7,10 @@ use super::keys::{build_openai, own_candidates, resolve_spec};
 /// 根据参数构造 Provider(chat_stream / summarize_memory 等命令共用)。
 /// base_url / display_name 优先用显式入参,缺省回退到模板(base_url 为空则报错);
 /// api_key 一律从 keychain 按 provider_id 取。
+///
+/// R5:合并原 `build_provider` 与 `build_provider_with_stream_options`;
+/// `stream_options` 为 true 时开启 stream_options.include_usage(研究链路采集真实 Token 用量)。
 pub(crate) fn build_provider(
-    provider_id: &str,
-    model: &str,
-    custom_base_url: Option<&str>,
-    custom_display_name: Option<&str>,
-) -> Result<Box<dyn Provider>, String> {
-    build_provider_with_stream_options(
-        provider_id,
-        model,
-        custom_base_url,
-        custom_display_name,
-        false,
-    )
-}
-
-/// H3:build_provider 的可变体,允许开启 stream_options.include_usage(研究链路
-/// 采集真实 Token 用量;不兼容的中转站由调用方用 false 重建回退)。
-pub(crate) fn build_provider_with_stream_options(
     provider_id: &str,
     model: &str,
     custom_base_url: Option<&str>,

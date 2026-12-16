@@ -32,7 +32,7 @@ pub fn write_orchestration_tool_defs() -> Vec<ToolDef> {
                         "items":{
                             "type":"object",
                             "properties":{
-                                "role":{"type":"string","enum":["explorer","worker","reviewer"],"description":"内置角色；使用自定义 agent 时由定义与工具推导"},
+                                "role":{"type":"string","enum":["explorer","worker","reviewer","planner","researcher","writer","devops"],"description":"内置角色；使用自定义 agent 时由定义与工具推导"},
                                 "agent":{"type":"string","description":"工作区 .myagent/agents/<name>.md 的自定义子代理名称"},
                                 "title":{"type":"string","description":"前端任务树展示的简短标题；自定义代理可省略"},
                                 "task":{"type":"string","description":"完整、独立的子任务说明与验收标准"},

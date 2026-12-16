@@ -7,6 +7,7 @@
 //!   失败时标「未核验」，绝不自动瞎编。
 
 pub(crate) mod cache;
+mod crossref;
 pub(crate) mod sources;
 pub(crate) mod verify;
 

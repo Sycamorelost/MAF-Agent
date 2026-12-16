@@ -31,6 +31,8 @@ pub fn create(conn: &Connection, input: EntryInput) -> Result<Entry, String> {
     validate_status(&status)?;
     let key = dedupe_key(&input.kind, &input.title, content);
     let ts = now();
+    // W2.5:开关关闭时原样写入;开启时落盘为 `enc:` 密文。
+    let stored = crate::field_crypt::protect(content)?;
     conn.execute(
         "INSERT INTO memory_entries(scope, owner_id, kind, title, content, source, status, \
          pinned, confidence, dedupe_key, source_session, source_msg_id, created, updated) \
@@ -40,7 +42,7 @@ pub fn create(conn: &Connection, input: EntryInput) -> Result<Entry, String> {
             input.owner_id,
             input.kind,
             input.title.trim(),
-            content,
+            stored,
             input.source,
             status,
             input.pinned as i64,
@@ -132,13 +134,14 @@ pub fn update(conn: &Connection, patch: EntryPatch, note: &str) -> Result<Entry,
         return Ok(old);
     }
     snapshot_version(conn, &old, note)?;
+    let stored = crate::field_crypt::protect(&entry.content)?;
     conn.execute(
         "UPDATE memory_entries SET kind=?1, title=?2, content=?3, status=?4, pinned=?5, \
          dedupe_key=?6, updated=?7 WHERE id=?8",
         params![
             entry.kind,
             entry.title,
-            entry.content,
+            stored,
             entry.status,
             entry.pinned as i64,
             entry.dedupe_key,
@@ -181,6 +184,7 @@ pub fn promote(conn: &Connection, id: i64, scope: &str, owner_id: &str) -> Resul
     ensure_owner(conn, scope, owner_id)?;
     let key = dedupe_key(&old.kind, &old.title, &old.content);
     let ts = now();
+    let stored = crate::field_crypt::protect(&old.content)?;
     conn.execute(
         "INSERT INTO memory_entries(scope, owner_id, kind, title, content, source, status, \
          pinned, confidence, dedupe_key, source_session, source_msg_id, created, updated) \
@@ -190,7 +194,7 @@ pub fn promote(conn: &Connection, id: i64, scope: &str, owner_id: &str) -> Resul
             owner_id,
             old.kind,
             old.title,
-            old.content,
+            stored,
             old.pinned as i64,
             old.confidence,
             key,

@@ -4,7 +4,7 @@ use super::Role;
 use super::manager::{
     MAX_DEPTH, MAX_TASKS_PER_ROOT, depth_allowed, within_task_budget, within_token_budget,
 };
-use super::runner::{tool_allowed, tools_for};
+use super::registry::{tool_allowed, tools_for};
 use super::scheduler::{READ_LIMIT, WRITE_LIMIT};
 use super::scope::{normalize as normalize_scope, overlap as scope_overlap};
 

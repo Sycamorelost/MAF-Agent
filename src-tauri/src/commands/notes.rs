@@ -8,13 +8,17 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::path::PathBuf;
+use std::path::Path;
 
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
 
 use crate::db;
 use crate::memory::new_session_id;
+
+#[path = "notes_format.rs"]
+mod notes_format;
+pub(crate) use notes_format::{excerpt_of, notes_dir, parse_note, render_note, tags_to_db};
 
 /// 笔记元数据(列表项,不含正文)。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -37,6 +41,7 @@ pub struct NoteDoc {
     pub created: String,
     pub updated: String,
     pub body: String,
+    pub path: String,
 }
 
 /// 笔记文件的 YAML front-matter。
@@ -53,99 +58,6 @@ pub(crate) struct NoteFrontmatter {
     pub(crate) created: String,
     #[serde(default)]
     pub(crate) updated: String,
-}
-
-/// 笔记目录:`<repo>/data/notes`。
-pub(crate) fn notes_dir() -> PathBuf {
-    db::data_dir().join("notes")
-}
-
-/// 标签序列化(逗号分隔,存储友好)。
-pub(crate) fn tags_to_db(tags: &[String]) -> String {
-    tags.iter()
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>()
-        .join(",")
-}
-
-/// 正文摘要:剥掉 Markdown 结构符号(标题 # / 引用 > / 列表 - * + / 表格竖线),
-/// 跳过表格分隔行,取前 120 字符并折叠换行——列表预览不再出现原始标记。
-fn excerpt_of(body: &str) -> String {
-    let mut out = String::new();
-    for raw in body.lines() {
-        let mut line = raw.trim();
-        // 标题/引用标记(可叠加,如 "> ## ")
-        loop {
-            let l = line.trim_start_matches(['#', '>']).trim_start();
-            if l.len() == line.len() {
-                break;
-            }
-            line = l;
-        }
-        // 列表标记
-        for m in ["- ", "* ", "+ "] {
-            if let Some(rest) = line.strip_prefix(m) {
-                line = rest.trim_start();
-                break;
-            }
-        }
-        if line.is_empty() {
-            continue;
-        }
-        // 表格行:竖线折成空格;分隔行(| --- | :-: |)整行跳过
-        if line.starts_with('|') {
-            let cells: Vec<&str> = line
-                .split('|')
-                .map(|c| c.trim())
-                .filter(|c| !c.is_empty())
-                .collect();
-            if !cells.is_empty()
-                && cells
-                    .iter()
-                    .all(|c| c.chars().all(|ch| ch == '-' || ch == ':'))
-            {
-                continue;
-            }
-            out.push_str(&cells.join(" "));
-        } else {
-            out.push_str(line);
-        }
-        if out.chars().count() >= 120 {
-            break;
-        }
-        out.push(' ');
-    }
-    let collapsed = out.split_whitespace().collect::<Vec<_>>().join(" ");
-    collapsed.chars().take(120).collect()
-}
-
-/// 解析 md 文本 → (front-matter, body)。无 front-matter 时给默认元数据。
-pub(crate) fn parse_note(text: &str) -> (NoteFrontmatter, String) {
-    let t = text.trim_start_matches('\u{feff}');
-    if !t.starts_with("---") {
-        return (NoteFrontmatter::default(), text.to_string());
-    }
-    let rest = &t[3..];
-    let Some(end) = rest.find("\n---") else {
-        return (NoteFrontmatter::default(), text.to_string());
-    };
-    let fm: NoteFrontmatter = serde_yaml::from_str(&rest[..end]).unwrap_or_default();
-    // render_note 末尾固定追加一个 `\n`,这里去掉落盘格式引入的尾随换行,
-    // 保证 save→get 往返严格相等(FUNC-4 修复)。
-    let body = rest[end + 4..]
-        .trim_start_matches(['\r', '\n'])
-        .trim_end_matches(['\r', '\n'])
-        .to_string();
-    (fm, body)
-}
-
-/// 序列化 front-matter + body 为完整 md 文本。
-pub(crate) fn render_note(fm: &NoteFrontmatter, body: &str) -> String {
-    let yaml = serde_yaml::to_string(fm).unwrap_or_default();
-    let yaml = yaml.trim_end();
-    let yaml = yaml.strip_suffix("---").unwrap_or(yaml).trim_end();
-    format!("---\n{}\n---\n\n{}\n", yaml, body.trim_start().trim_end())
 }
 
 /// 按 id 写入/更新 DB 元数据 + 刷新 FTS(幂等 upsert,rid 稳定)。
@@ -189,7 +101,7 @@ pub(crate) fn index_note(
 }
 
 /// 从文件路径读取一条笔记(外部编辑即时生效);文件缺失返回 None。
-fn read_note_file(path: &PathBuf) -> Option<(NoteFrontmatter, String)> {
+fn read_note_file(path: &Path) -> Option<(NoteFrontmatter, String)> {
     let raw = fs::read_to_string(path).ok()?;
     Some(parse_note(&raw))
 }
@@ -297,12 +209,23 @@ pub async fn notes_get(id: String) -> Result<NoteDoc, String> {
         created: fm.created,
         updated: fm.updated,
         body,
+        path: path.to_string_lossy().to_string(),
     })
 }
 
 /// 新建或覆盖保存笔记(id 为空 = 新建)。返回保存后的完整内容。
 #[tauri::command]
 pub async fn notes_save(
+    id: Option<String>,
+    title: String,
+    tags: Vec<String>,
+    body: String,
+) -> Result<NoteDoc, String> {
+    save_note_sync(id, title, tags, body)
+}
+
+/// 保存核心(同步):命令与「文献摘录转笔记」共用,避免第二套落盘逻辑。
+pub(crate) fn save_note_sync(
     id: Option<String>,
     title: String,
     tags: Vec<String>,
@@ -344,7 +267,7 @@ pub async fn notes_save(
         updated: now.clone(),
     };
     let text = render_note(&fm, &body);
-    fs::write(&path, text).map_err(|e| format!("write {} failed: {e}", path.display()))?;
+    fs::write(&path, &text).map_err(|e| format!("write {} failed: {e}", path.display()))?;
 
     index_note(
         &note_id,
@@ -355,6 +278,8 @@ pub async fn notes_save(
         &now,
         &body,
     )?;
+    // W6 D-01:自动快照默认关闭;开启后按时间/体积节流,失败不影响保存。
+    crate::doc_versions::auto_after_save(&note_id, &path, &fm.title, &text);
 
     Ok(NoteDoc {
         id: note_id,
@@ -363,6 +288,7 @@ pub async fn notes_save(
         created,
         updated: now,
         body,
+        path: path.to_string_lossy().to_string(),
     })
 }
 

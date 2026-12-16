@@ -15,7 +15,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import PopoutApp from './components/popout/PopoutApp';
 import { useSessionsStore } from './stores/sessions';
 import { useProvidersStore } from './stores/providers';
-import { useThemeStore } from './stores/theme';
+import { useUiStore } from './stores/ui';
+import { initTheme } from './lib/theme';
 import { sessionPath } from './lib/workbench';
 import './styles/base.css';
 import './styles/dialog.css';
@@ -33,6 +34,9 @@ import './styles/docwin.css';
 import './styles/dropdown.css';
 import './styles/select.css';
 import './styles/workspace.css';
+import './styles/version.css';
+import './styles/templates.css';
+import './styles/ui.css';
 import 'katex/dist/katex.min.css';
 
 // PERF-4:页面按路由懒加载,首屏只加载布局与当前页,避免 8 MB+ 单包一次性解析。
@@ -64,8 +68,7 @@ function SessionGate() {
   const loaded = useSessionsStore((s) => s.loaded);
   if (!id) return <Navigate to="/" replace />;
   // 已归档会话仍可通过链接/已归档分组打开,不能视为「不存在」
-  const session =
-    sessions.find((s) => s.id === id) ?? archived.find((s) => s.id === id);
+  const session = sessions.find((s) => s.id === id) ?? archived.find((s) => s.id === id);
   // 会话不存在且列表已加载完成(如删除后从历史栈返回):回首页,避免落在空白会话页
   if (!session && loaded) return <Navigate to="/" replace />;
   return <ChatPage />;
@@ -120,10 +123,15 @@ function MainApp() {
     const unlistenRenamed = listen('session_renamed', () => {
       void useSessionsStore.getState().refresh();
     });
+    // P1-4 / B9:后端 Ctrl+Alt+Space 唤起主窗口后广播此事件,前端打开搜索/命令面板
+    const unlistenPalette = listen('open-command-palette', () => {
+      useUiStore.getState().setSearchPaletteOpen(true);
+    });
     return () => {
       void unlistenSession.then((f) => f());
       void unlistenSettings.then((f) => f());
       void unlistenRenamed.then((f) => f());
+      void unlistenPalette.then((f) => f());
     };
   }, [nav]);
 
@@ -140,7 +148,7 @@ function MainApp() {
 
   /** 启动时挂载 data-theme(从 localStorage 读取的初始主题),保证首屏即应用主题色。 */
   useEffect(() => {
-    useThemeStore.getState().applyTheme(useThemeStore.getState().theme);
+    initTheme();
   }, []);
 
   return (
@@ -220,20 +228,26 @@ function BootstrapHint() {
 export default function App() {
   const refreshSessions = useSessionsStore((s) => s.refresh);
   const loadProviders = useProvidersStore((s) => s.load);
-  const label = getCurrentWindow().label;
+  // 非 Tauri 环境(纯浏览器/测试)没有 __TAURI_INTERNALS__,守卫避免 getCurrentWindow 崩溃。
+  const label =
+    typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+      ? getCurrentWindow().label
+      : 'main';
 
   useEffect(() => {
-    // 托盘菜单 / 状态岛窗口只需要自身样式,不做会话/Provider 初始化
+    // 托盘菜单 / 状态岛只需要自身样式,不做会话/Provider 初始化
     if (label === 'tray-menu' || label === 'island') return;
     // 应用名称固定为 myAgent;显式同步原生标题栏,避免任务栏/Alt-Tab 显示 dev server 地址
     // 文档窗/多会话窗用各自的原生标题,不能被主窗名称覆盖
     if (label === 'main') {
       document.title = 'myAgent';
-      void getCurrentWindow().setTitle('myAgent');
+      if ('__TAURI_INTERNALS__' in window) {
+        void getCurrentWindow().setTitle('myAgent');
+      }
     }
 
     // 主窗口启动时清掉遗留空会话(5 分钟宽限,避免误删刚创建还没发消息的会话)
-    if (label === 'main') void useSessionsStore.getState().pruneEmpty(300);
+    // M4 修复:启动时不自动 prune,改为 Titlebar 手动触发,避免误删正在 prep 的会话草稿
     void refreshSessions();
     // 启动即加载 Provider 模板与 Key 状态:漏掉这步会让全部模型选择器显示「未配置」
     void loadProviders();
@@ -301,9 +315,7 @@ export default function App() {
       <OnboardingGate />
       {/* 启动提示只属于主窗口:小窗晚于 bootstrap 创建,收不到 bootstrap_done,会永久卡住 */}
       {label !== 'popout' && <BootstrapHint />}
-      <ErrorBoundary>
-        {label === 'popout' ? <PopoutApp /> : <MainApp />}
-      </ErrorBoundary>
+      <ErrorBoundary>{label === 'popout' ? <PopoutApp /> : <MainApp />}</ErrorBoundary>
       <McpApprovalDialog />
       <ConfirmHost />
     </HashRouter>

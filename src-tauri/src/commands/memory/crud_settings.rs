@@ -35,3 +35,15 @@ pub async fn set_session_workbench_mode(id: String, mode: String) -> Result<(), 
 pub async fn set_session_mode(id: String, mode: String) -> Result<(), String> {
     sessions::set_mode(&id, &mode)
 }
+
+/// 置顶/取消置顶(V64 / P1-5)。置顶后会话在侧栏排最顶,重启仍保持。
+#[tauri::command]
+pub async fn set_session_pinned(id: String, pinned: bool) -> Result<(), String> {
+    sessions::set_pinned(&id, pinned)
+}
+
+/// 更新会话标签(V64 / P1-5)。tags 为逗号分隔原始字符串;后端统一 trim 去空。
+#[tauri::command]
+pub async fn set_session_tags(id: String, tags: String) -> Result<(), String> {
+    sessions::set_tags(&id, &tags)
+}

@@ -48,7 +48,9 @@ let root: Root;
 
 async function flush(rounds = 4) {
   for (let i = 0; i < rounds; i++) {
-    await act(async () => { await Promise.resolve(); });
+    await act(async () => {
+      await Promise.resolve();
+    });
   }
 }
 
@@ -80,6 +82,7 @@ afterEach(() => {
 });
 
 describe('DocPane Markdown 预览', () => {
+  // 全量套件并发时,mermaid 懒加载 + KaTeX 首次渲染可能超过默认 5s;显式放宽而不是 skip
   it('标题 / 表格 / 代码块 / 公式都渲染成真实 DOM', async () => {
     await mount();
 
@@ -102,7 +105,7 @@ describe('DocPane Markdown 预览', () => {
     const katex = container.querySelectorAll('.katex');
     expect(katex.length).toBeGreaterThan(0);
     expect(container.querySelector('.katex-display')).not.toBeNull();
-  });
+  }, 20000);
 
   it('面板文本里不残留 $$ 与 \\( 这类裸露定界符', async () => {
     await mount();
@@ -113,7 +116,7 @@ describe('DocPane Markdown 预览', () => {
     // 围栏也没被原样输出
     expect(text).not.toContain('```');
     expect(text).not.toContain('|:---|');
-  });
+  }, 20000);
 
   it('mermaid 走图表容器分流,不落成普通代码块', async () => {
     await mount();
@@ -124,5 +127,5 @@ describe('DocPane Markdown 预览', () => {
     expect(block!.querySelector('svg, .mermaid-loading, .mermaid-error')).not.toBeNull();
     // mermaid 源码不能退回成 CodeBlock 的深色代码块
     expect(container.querySelectorAll('.codeblock').length).toBe(1);
-  });
+  }, 20000);
 });

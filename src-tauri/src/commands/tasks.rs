@@ -51,6 +51,10 @@ pub struct TaskPatchInput {
     pub phase: Option<String>,
     pub deadline: Option<String>,
     pub blocked: Option<String>,
+    /// P1-3:重复规则 JSON;None 不改,Some("") = 清除。
+    pub recurrence: Option<String>,
+    /// P1-3:阻塞任务 id JSON 数组;None 不改,Some("") = 清除。
+    pub blocked_by: Option<String>,
 }
 
 /// 部分更新任务字段(只写 patch 中出现的字段)。
@@ -70,6 +74,9 @@ pub async fn task_update(app: AppHandle, id: String, patch: TaskPatchInput) -> R
             phase: patch.phase.as_deref(),
             deadline: patch.deadline.as_deref(),
             blocked: patch.blocked.as_deref(),
+            // P1-3:recurrence / blocked_by 由 patch 字段透传,缺省不改。
+            recurrence: patch.recurrence.as_deref(),
+            blocked_by: patch.blocked_by.as_deref(),
         },
     )?;
     drop(conn);
@@ -99,4 +106,39 @@ pub async fn task_delete(app: AppHandle, id: String) -> Result<(), String> {
     drop(conn);
     super::island::emit_update(&app);
     Ok(())
+}
+
+/// 提升 todo 组为目标级任务(B3):选中若干步骤清单条目,封装成一个任务并回写 task_id。
+#[derive(serde::Deserialize)]
+pub struct TaskPromoteIn {
+    pub session_id: String,
+    pub title: String,
+    pub todo_ids: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn task_promote_todos(
+    app: AppHandle,
+    input: TaskPromoteIn,
+) -> Result<Task, String> {
+    let items: Vec<crate::db::todos::TodoItem>;
+    let task: Task;
+    {
+        let conn = db::conn()
+            .lock()
+            .map_err(|e| format!("db lock 失败: {e}"))?;
+        let (t, _lifted, _skipped) = tasks::promote_todos(
+            &conn,
+            &input.session_id,
+            &input.title,
+            &input.todo_ids,
+        )?;
+        task = t;
+        items = crate::db::todos::list(&conn, &input.session_id).unwrap_or_default();
+    }
+    // 提升即任务建成,状态岛计数即时刷新
+    super::island::emit_update(&app);
+    // 同时把 todos 快照推给对话页,避免用户看不到「已关联」的视觉反馈
+    crate::diagnostics::safe_emit(&app, &format!("session-todos-{}", input.session_id), &items);
+    Ok(task)
 }

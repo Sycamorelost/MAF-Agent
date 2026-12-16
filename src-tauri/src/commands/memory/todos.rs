@@ -40,6 +40,7 @@ pub async fn todo_append(
                 .task_id
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty()),
+            subagent_id: None,
         });
     }
     {

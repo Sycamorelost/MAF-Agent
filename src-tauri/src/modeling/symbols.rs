@@ -66,8 +66,7 @@ fn parse_rows(lines: &[&str], range: (usize, usize)) -> (Vec<SymbolRow>, Option<
     let mut unit_col: Option<usize> = None;
     let mut rows = Vec::new();
     let mut header_seen = false;
-    for idx in range.0 + 1..range.1 {
-        let line = lines[idx];
+    for (idx, line) in lines.iter().enumerate().take(range.1).skip(range.0 + 1) {
         let trimmed = line.trim();
         if !trimmed.starts_with('|') {
             continue;

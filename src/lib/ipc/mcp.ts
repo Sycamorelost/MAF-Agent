@@ -1,6 +1,6 @@
-//! MCP 工具相关 IPC 封装 —— 对应 Rust 侧 commands::mcp.rs。
+﻿//! MCP 工具相关 IPC 封装 —— 对应 Rust 侧 commands::mcp.rs。
 
-import { invoke } from "@tauri-apps/api/core";
+import { invoke } from '@tauri-apps/api/core';
 import type { ToolDef } from "./provider";
 
 // ------- 类型定义(与 Rust 侧 serde 结构体镜像) -------
@@ -180,3 +180,88 @@ export interface McpDoctorResult {
 
 /** C2:批量诊断所有 MCP server(无参数)。 */
 export const mcpDoctor = () => invoke<McpDoctorResult[]>("mcp_doctor");
+
+// ------- W2.2 工具元数据审计(只读) -------
+
+/** 描述里的可疑模式命中;只提示,不阻断调用。 */
+export interface ToolRiskHit {
+  tool: string;
+  /** 规则 id:ignore-previous / system-override / hide-from-user / secret-access / shell-pipe / hidden-markup / hidden-char */
+  rule: string;
+  /** 命中上下文片段(已截断为单行) */
+  snippet: string;
+}
+
+export interface ToolWatchTool {
+  name: string;
+  description: string;
+  /** 描述 + schema 的合并指纹(SHA-256) */
+  hash: string;
+  risks: ToolRiskHit[];
+}
+
+export interface ToolWatchServer {
+  server: string;
+  /** 快照更新时间(RFC3339);旧快照可能为空 */
+  updated_at: string;
+  tools: ToolWatchTool[];
+}
+
+/** 最近一次写入审计日志的变更/可疑模式记录。 */
+export interface ToolWatchEvent {
+  ts: string;
+  server: string;
+  detail: string;
+}
+
+export interface ToolWatchView {
+  servers: ToolWatchServer[];
+  events: ToolWatchEvent[];
+}
+
+/** W2.2:读取工具指纹快照、可疑模式与最近变更(只读)。 */
+export const mcpToolWatch = () => invoke<ToolWatchView>("mcp_tool_watch");
+
+// ------- W2.3 本地 MCP 二进制登记(只读/显式检测) -------
+
+export type BinaryStatus = "ok" | "missing" | "unreadable" | "hash_changed";
+
+export interface BinaryEntry {
+  server: string;
+  command: string;
+  /** 解析到的完整路径;命令缺失时为空 */
+  path: string;
+  /** 命令自身版本(`--version` 首行) */
+  version: string;
+  /** 版本读取失败原因 */
+  version_error: string;
+  sha256: string;
+  /** 变化前的哈希 */
+  previous_sha256: string;
+  hash_changed: boolean;
+  status: BinaryStatus;
+  /** npx 包名(仅 npx 启动时有值) */
+  package: string;
+  /** npx 参数原始规格,如 agent-search-mcp@latest */
+  package_spec: string;
+  /** 本地 npm 缓存中的已安装版本(不联网) */
+  package_version: string;
+  /** 是否已写死精确版本 */
+  pinned: boolean;
+  message: string;
+  updated_at: string;
+}
+
+export interface BinaryRegistryView {
+  servers: BinaryEntry[];
+}
+
+/** W2.3:读取已落盘的二进制登记(不执行任何命令)。 */
+export const mcpBinaryRegistry = () => invoke<BinaryRegistryView>("mcp_binary_registry");
+
+/** W2.3:重新检测命令路径/版本/哈希(手动触发;不下载、不安装)。 */
+export const mcpScanBinaries = () => invoke<BinaryRegistryView>("mcp_scan_binaries");
+
+/** W2.3:用本地 npm 缓存版本锁定 npx 包(不联网查询;缓存缺失时报错)。 */
+export const mcpPinNpx = (server: string) =>
+  invoke<BinaryRegistryView>("mcp_pin_npx", { server });

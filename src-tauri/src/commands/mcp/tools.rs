@@ -170,6 +170,15 @@ pub async fn mcp_collect_tools(
         }
     }))
     .await;
+    // W2.2:记录工具描述 / schema 指纹与可疑模式；只做可见性，失败不影响本轮下发。
+    for (server_cfg, tools) in servers.iter().zip(&per_server) {
+        if tools.is_empty() {
+            continue;
+        }
+        if let Err(e) = mcp::tool_watch::observe(&dir, &server_cfg.name, tools) {
+            log::warn!("MCP 工具元数据审计失败 `{}`: {e}", server_cfg.name);
+        }
+    }
     // 会话级「按工具」激活状态(P1-4):
     //   - `mcp:{server}`  → 整台 server 已由 tool_load 加载;
     //   - `mcp__{server}__{tool}` → 单个工具已加载;

@@ -48,7 +48,6 @@ function baseName(path: string): string {
 export default function WorkspacePage() {
   const nav = useNavigate();
   const tree = useWorkspaceStore((s) => s.tree);
-  const tabOrder = useWorkspaceStore((s) => s.tabOrder);
   const activeId = useWorkspaceStore((s) => s.activeId);
   const setPreset = useWorkspaceStore((s) => s.setPreset);
   const activate = useWorkspaceStore((s) => s.activate);
@@ -88,9 +87,8 @@ export default function WorkspacePage() {
 
   const leaves = useMemo(() => leavesOf(tree), [tree]);
   const paneCount = leaves.length;
-  const { paneMap, inspectorSessionIds, inspectorItems, tabs } = useWorkspaceDerived(
+  const { paneMap, inspectorSessionIds, inspectorItems } = useWorkspaceDerived(
     leaves,
-    tabOrder,
     sessions,
   );
   /** 侧栏会话拖入工作区的指针高亮状态 */
@@ -303,13 +301,9 @@ export default function WorkspacePage() {
   return (
     <div className="wsp">
       <TabStrip
-        tabs={tabs}
-        activeId={activeId}
         layout={null}
         sessions={tabSessions}
         projects={projects}
-        onActivate={activate}
-        onClose={(id) => void closePaneGuarded(id)}
         onOpenFromCenter={() => setAttPickerOpen(true)}
         onOpenFromComputer={() => void onOpenFile()}
         onNewSession={() => void onNewSession()}

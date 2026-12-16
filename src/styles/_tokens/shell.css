@@ -48,10 +48,11 @@
 .side-bottom{flex:none;padding:var(--space-2) 0 0 0}
 /* 关闭时整栏向左滑出,与容器收窄同步 → 真正的抽屉推出/拉回 */
 .side-drawer.closed .sidebar{transform:translateX(-100%)}
-/* 抽屉统一动效:主面板切换与侧栏同源(同一时长/缓动) */
+/* 抽屉统一动效:主面板切换与侧栏同源(同一时长/缓动)
+   Obsidian 克制专业化版:fade + scale(0.96→1),替代原 slide */
 @keyframes drawer-in-right{
-  from{opacity:0;transform:translateX(10px)}
-  to{opacity:1;transform:none}
+  from{opacity:0;transform:scale(0.96)}
+  to{opacity:1;transform:scale(1)}
 }
 /* 展开态右缘拖拽把手(200–320px,双击复位) */
 .side-resize{
@@ -104,6 +105,14 @@
   background:var(--bg-hover);color:var(--text-4);
   font-size:var(--font-mini);font-weight:600;line-height:calc(16px * var(--ui-scale));text-align:center;
 }
+/* P1-5 / V64:侧栏会话标签筛选下拉(会话分组标题右侧) */
+.side-tag-filter{
+  flex:none;max-width:calc(96px * var(--ui-scale));
+  padding:0 calc(4px * var(--ui-scale));border:1px solid var(--border);border-radius:calc(6px * var(--ui-scale));
+  background:var(--bg);color:var(--text-3);
+  font-size:var(--font-mini);line-height:calc(18px * var(--ui-scale));
+}
+.side-tag-filter:hover{border-color:var(--text-4);color:var(--text-2)}
 /* 项目区块:与下方会话区共用一个滚动容器,不再单独限高/内部滚动 */
 .side-proj-sec{
   display:flex;flex-direction:column;

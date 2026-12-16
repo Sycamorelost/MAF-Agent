@@ -74,6 +74,43 @@ pub fn readonly_tool_defs() -> Vec<ToolDef> {
             "读取本会话任务清单。",
             json!({ "type": "object", "properties": {} }),
         ),
+        // 目标级任务:用户可见的卡片(任务中心按对话归集);todo_* 仍是模型执行的步骤级清单
+        tool(
+            "task_create",
+            "创建本会话的目标级任务(用户可见,任务中心按对话归集)。仅在用户要求跟踪一个可验收目标时使用;单步操作、简单问答不要建。创建后用 task_update 推进状态与阶段,步骤清单仍用 todo_write 并通过 task_id 关联。",
+            json!({
+                "type": "object",
+                "properties": {
+                    "title": { "type": "string", "description": "任务标题(可执行、可验收)" },
+                    "goal": { "type": "string", "description": "任务目标或验收标准(可选)" },
+                    "priority": { "type": "string", "enum": ["low", "normal", "high"], "description": "优先级,默认 normal" }
+                },
+                "required": ["title"]
+            }),
+        ),
+        tool(
+            "task_update",
+            "更新本会话目标级任务的字段(只改传入的字段)。phase 传空串表示退出阶段控制;deadline 用 RFC3339,空串清除。",
+            json!({
+                "type": "object",
+                "properties": {
+                    "id": { "type": "string", "description": "任务 id" },
+                    "title": { "type": "string" },
+                    "goal": { "type": "string" },
+                    "status": { "type": "string", "enum": ["pending", "running", "paused", "done", "failed", "cancelled"] },
+                    "priority": { "type": "string", "enum": ["low", "normal", "high"] },
+                    "phase": { "type": "string", "enum": ["", "planning", "executing", "verifying"] },
+                    "deadline": { "type": "string", "description": "截止时间(RFC3339);空串清除" },
+                    "blocked": { "type": "string", "enum": ["", "approval", "decision", "error"], "description": "阻塞原因;空串清除" }
+                },
+                "required": ["id"]
+            }),
+        ),
+        tool(
+            "task_list",
+            "列出本会话目标级任务(状态 / 阶段 / 截止时间 / 步骤进度)。",
+            json!({ "type": "object", "properties": {} }),
+        ),
         tool(
             "design_check",
             "UI 验收聚合检查(只读):静态扫描 CSS/组件源码,报告设计令牌违规(颜色/字号/间距/圆角)、四态缺口;\
@@ -90,11 +127,11 @@ pub fn readonly_tool_defs() -> Vec<ToolDef> {
         ),
         tool(
             "delegate",
-            "兼容入口:把独立子任务委派给专项智能体并等待结构化回执。按模板映射 Explorer/Worker/Reviewer 并开放对应白名单工具;子智能体不可再委派。复杂批量任务优先使用 spawn_agents。",
+            "兼容入口:把独立子任务委派给专项智能体并等待结构化回执。按模板映射内置角色(explorer/worker/reviewer/planner/researcher/writer/devops)并开放对应白名单工具;子智能体不可再委派。复杂批量任务优先使用 spawn_agents。",
             json!({
                 "type": "object",
                 "properties": {
-                    "agent": { "type": "string", "description": "内置角色 explorer / worker / reviewer,或智能体模板名称 / id" },
+                    "agent": { "type": "string", "description": "内置角色 explorer / worker / reviewer / planner / researcher / writer / devops,或智能体模板名称 / id" },
                     "task": { "type": "string", "description": "子任务描述(子智能体看不到当前对话)" },
                     "scope": { "type": "array", "items": { "type": "string" }, "description": "Worker 可写文件/目录;缺省为当前工作区,建议使用 spawn_agents 显式声明" }
                 },

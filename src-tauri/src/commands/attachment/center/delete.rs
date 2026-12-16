@@ -174,7 +174,8 @@ pub(crate) fn delete_with_file_on(
 }
 
 pub(crate) async fn delete_attachment(message_id: i64, path: String) -> Result<(), String> {
-    super::super::meta::ensure_in_attachments_dir(std::path::Path::new(&path))?;
+    let p = std::path::Path::new(&path);
+    super::super::meta::ensure_in_attachments_dir(p)?;
     let conn = crate::db::conn().lock().map_err(|e| e.to_string())?;
     delete_with_file_on(&conn, message_id, &path)?;
     Ok(())

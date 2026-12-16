@@ -18,6 +18,8 @@ use versions::prune_versions;
 
 pub mod budget;
 pub mod compose;
+/// W2.5 可选字段加密执行器(默认关闭)。
+pub mod crypt;
 pub mod entries;
 mod entries_meta;
 #[cfg(test)]

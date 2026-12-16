@@ -30,6 +30,11 @@ pub struct BatchDeleteOutcome {
 /// 单次批量清理的条目上限(防御一次 IPC 删除过多)
 const MAX_BATCH_DELETE: usize = 500;
 
+/// 附件路径校验：只允许 `attachments/` 内的文件。
+fn allow_path(p: &Path) -> Result<(), String> {
+    ensure_in_attachments_dir(p)
+}
+
 /// 批量删除附件:逐条执行,单条失败不影响其他条目;磁盘文件仅在全库无引用时清理。
 #[tauri::command]
 pub async fn delete_attachments_batch(
@@ -48,7 +53,7 @@ pub async fn delete_attachments_batch(
         if !seen.insert((item.message_id, item.path.clone())) {
             continue;
         }
-        let result = ensure_in_attachments_dir(Path::new(&item.path))
+        let result = allow_path(Path::new(&item.path))
             .and_then(|_| delete_with_file_on(&conn, item.message_id, &item.path));
         match result {
             Ok(_) => outcomes.push(BatchDeleteOutcome {
@@ -117,7 +122,7 @@ pub async fn retry_attachment_extract(
     path: String,
 ) -> Result<AttachmentMeta, String> {
     let p = Path::new(&path);
-    ensure_in_attachments_dir(p)?;
+    allow_path(p)?;
     let fs_meta = std::fs::metadata(p).map_err(|e| format!("附件文件已丢失或不可读: {e}"))?;
     if fs_meta.len() > MAX_ATTACHMENT_BYTES {
         return Err("附件超过 20MB 上限".into());

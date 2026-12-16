@@ -1,4 +1,4 @@
-//! M5 开发服务器监管器 IPC 包装。
+﻿//! M5 开发服务器监管器 IPC 包装。
 
 import { invoke } from '@tauri-apps/api/core';
 

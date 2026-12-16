@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+﻿import { invoke } from '@tauri-apps/api/core';
 
 // ============ 通用导出(P1 自 ipc/research 迁出,IPC 名不变) ============
 

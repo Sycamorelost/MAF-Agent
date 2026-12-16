@@ -1,5 +1,6 @@
-//! `fs::impact` 单元测试:解析与一跳反向推导。
+//! `fs::impact` 单元测试:解析、多跳反向推导与置信度降级。
 
+use super::parse::{rs_candidates, ts_specifiers};
 use super::*;
 
 fn tmp_ws() -> PathBuf {
@@ -49,7 +50,7 @@ fn analyze_finds_one_hop_dependents_and_tests() {
         "import { a } from './a';\nexport const b = a;\n",
     );
     write(&root, "src/a.test.ts", "import { a } from './a';\n");
-    let impact = analyze_at(&root, &["src/a.ts".to_string()]).unwrap();
+    let impact = analyze_at(&root, &["src/a.ts".to_string()], None).unwrap();
     assert_eq!(impact.confidence, "high");
     assert!(
         impact
@@ -62,18 +63,73 @@ fn analyze_finds_one_hop_dependents_and_tests() {
 }
 
 #[test]
-fn analyze_degrades_confidence_for_missing_path() {
+fn analyze_two_hop_marks_depth() {
     let root = tmp_ws();
     write(&root, "src/a.ts", "export const a = 1;\n");
-    let impact = analyze_at(&root, &["src/missing.ts".to_string()]).unwrap();
+    write(&root, "src/b.ts", "import { a } from './a';\n");
+    write(&root, "src/c.ts", "import { b } from './b';\n");
+    let impact = analyze_at(&root, &["src/a.ts".to_string()], None).unwrap();
+    let b = impact.dependents.iter().find(|d| d.path == "src/b.ts");
+    let c = impact.dependents.iter().find(|d| d.path == "src/c.ts");
+    assert_eq!(b.map(|d| d.depth), Some(1), "直接依赖必须是第 1 跳");
+    assert_eq!(c.map(|d| d.depth), Some(2), "间接依赖必须是第 2 跳");
+    assert_eq!(impact.max_depth, 2);
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn analyze_depth_limit_one_skips_second_hop() {
+    let root = tmp_ws();
+    write(&root, "src/a.ts", "export const a = 1;\n");
+    write(&root, "src/b.ts", "import { a } from './a';\n");
+    write(&root, "src/c.ts", "import { b } from './b';\n");
+    let impact = analyze_at(&root, &["src/a.ts".to_string()], Some(1)).unwrap();
+    assert!(impact.dependents.iter().any(|d| d.path == "src/b.ts"));
+    assert!(
+        !impact.dependents.iter().any(|d| d.path == "src/c.ts"),
+        "限定 1 跳时不得出现两跳依赖"
+    );
+    assert_eq!(impact.max_depth, 1);
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn analyze_cycle_terminates() {
+    let root = tmp_ws();
+    write(
+        &root,
+        "src/a.ts",
+        "import { b } from './b';\nexport const a = b;\n",
+    );
+    write(
+        &root,
+        "src/b.ts",
+        "import { a } from './a';\nexport const b = a;\n",
+    );
+    let impact = analyze_at(&root, &["src/a.ts".to_string()], Some(3)).unwrap();
+    let hits = impact
+        .dependents
+        .iter()
+        .filter(|d| d.path == "src/b.ts")
+        .count();
+    assert_eq!(hits, 1, "环形依赖只能记一次,不能发散");
+    std::fs::remove_dir_all(&root).ok();
+}
+
+#[test]
+fn analyze_reports_unresolved_paths() {
+    let root = tmp_ws();
+    write(&root, "src/a.ts", "export const a = 1;\n");
+    let impact = analyze_at(&root, &["src/missing.ts".to_string()], None).unwrap();
     assert_eq!(impact.confidence, "medium");
+    assert!(impact.unresolved.iter().any(|p| p == "src/missing.ts"));
     std::fs::remove_dir_all(&root).ok();
 }
 
 #[test]
 fn analyze_requires_paths() {
     let root = tmp_ws();
-    assert!(analyze_at(&root, &[]).is_err());
+    assert!(analyze_at(&root, &[], None).is_err());
     std::fs::remove_dir_all(&root).ok();
 }
 
@@ -91,7 +147,7 @@ fn analyze_rust_mod_edges() {
         "src/db/sessions_tests.rs",
         "use crate::db::sessions::get;\n",
     );
-    let impact = analyze_at(&root, &["src/db/sessions.rs".to_string()]).unwrap();
+    let impact = analyze_at(&root, &["src/db/sessions.rs".to_string()], None).unwrap();
     assert!(
         impact
             .dependents

@@ -29,6 +29,10 @@ export interface SidebarMenuContext {
   onBeginSelect: (id: string) => void;
   /** 归档 / 恢复(按 session.archived 决定语义) */
   onToggleArchive: (s: SessionRow) => void;
+  /** P1-5 / V64:置顶 / 取消置顶(按 session.pinned 决定语义) */
+  onTogglePinned: (s: SessionRow) => void;
+  /** P1-5 / V64:编辑标签(弹出输入框,逗号分隔) */
+  onEditSessionTags: (s: SessionRow) => void;
 }
 
 export function buildProjectMenu(p: ProjectRow, ctx: SidebarMenuContext): MenuItem[] {
@@ -82,6 +86,10 @@ export function buildSessionMenu(s: SessionRow, ctx: SidebarMenuContext): MenuIt
       children: moveTo.length > 0
         ? moveTo
         : [{ key: 'no-proj', label: '(没有其他项目)', disabled: true }] },
+    { key: 'pin', label: s.pinned ? '取消置顶' : '置顶',
+      onClick: () => ctx.onTogglePinned(s) },
+    { key: 'tags', label: '编辑标签…',
+      onClick: () => ctx.onEditSessionTags(s) },
     { key: 'archive', label: s.archived ? '恢复到会话列表' : '归档会话',
       onClick: () => ctx.onToggleArchive(s) },
     { divider: true, key: 's1' },

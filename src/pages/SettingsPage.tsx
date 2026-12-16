@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getVersion } from '@tauri-apps/api/app';
 
+import { IconChevronRight } from '../components/icons';
 import { NAV } from './settings/constants';
 import { useUsageData } from './settings/useUsageData';
 import { useProviderAdmin } from './settings/useProviderAdmin';
@@ -17,6 +18,13 @@ import { NavMenuView } from './settings/NavMenuView';
 import { AppearanceView } from './settings/AppearanceView';
 import { McpView } from './settings/McpView';
 import { AgentsView } from './settings/AgentsView';
+import { SubagentRegistryView } from './settings/SubagentRegistryView';
+import { SkillsView } from './settings/SkillsView';
+import { AutomationCard } from './settings/AutomationCard';
+import { WritingView } from './settings/WritingView';
+import { NotesView } from './settings/NotesView';
+import { DiagnosticsView } from './settings/DiagnosticsView';
+import { TestCoverageView } from './settings/TestCoverageView';
 
 export default function SettingsPage() {
   const [searchParams] = useSearchParams();
@@ -35,6 +43,17 @@ export default function SettingsPage() {
     const tab = searchParams.get('tab');
     if (tab) setNav(tab);
   }, [searchParams]);
+
+  // 左栏分组折叠:默认只展开当前项所在组,其余收起,消除多组同时展开的冗余。
+  // 只在本次停留期间记住手动展开/收起(不落盘):每次重新进入设置页都回到"只开当前组"的干净状态。
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const activeGrp = NAV.find((g) => g.items.some((it) => it.id === nav))?.grp;
+  // 激活项所在组恒展开;其余组未手动展开即视为折叠。
+  const isGrpCollapsed = (grp: string) => grp !== activeGrp && !expanded[grp];
+  const toggleGrp = (grp: string) => {
+    if (grp === activeGrp) return; // 激活项所在组恒展开,点击不改状态
+    setExpanded((prev) => ({ ...prev, [grp]: !prev[grp] }));
+  };
 
   const {
     templates,
@@ -138,7 +157,8 @@ export default function SettingsPage() {
     />
   );
 
-  const memoryView = (    <MemoryView
+  const memoryView = (
+    <MemoryView
       settings={settings}
       keyedTemplates={keyedTemplates}
       settingsSaved={settingsSaved}
@@ -210,37 +230,60 @@ export default function SettingsPage() {
     memory: memoryView,
     search: searchView,
     media: mediaView,
+    automation: <AutomationCard />,
     appearance: <AppearanceView />,
     navmenu: navmenuView,
     usage: usageView,
     storage: storageView,
     mcp: <McpView />,
+    skills: <SkillsView />,
     agents: <AgentsView />,
+    subagents: <SubagentRegistryView />,
+    writing: <WritingView />,
+    notes: <NotesView />,
+    diagnostics: <DiagnosticsView />,
+    testcov: <TestCoverageView />,
     about: aboutView,
   };
 
   return (
     <div className="pg pg-settings">
-      {/* 左:设置分区导航(常驻列,随窗口缩放) */}
+      {/* 左:设置分区导航(常驻列,随窗口缩放);分组可折叠,默认只展开当前项所在组 */}
       <nav className="set-nav">
-        {NAV.map((g) => (
-          <div key={g.grp}>
-            <div className="grp">{g.grp}</div>
-            {g.items.map((it) => {
-              const Icon = it.icon;
-              return (
-                <div
-                  key={it.id}
-                  className={`it${nav === it.id ? ' on' : ''}`}
-                  onClick={() => setNav(it.id)}
-                >
-                  <Icon size={15} />
-                  {it.label}
+        {NAV.map((g) => {
+          const isCollapsed = isGrpCollapsed(g.grp);
+          return (
+            <div key={g.grp} className={`grp-wrap${isCollapsed ? ' collapsed' : ''}`}>
+              <button
+                type="button"
+                className="grp"
+                aria-expanded={!isCollapsed}
+                onClick={() => toggleGrp(g.grp)}
+              >
+                <IconChevronRight className={`chev${isCollapsed ? '' : ' down'}`} size={12} />
+                {g.grp}
+              </button>
+              {/* 始终渲染:折叠靠 grid 0fr 过渡做动画;窄屏(横向布局)靠 CSS 强制展开 */}
+              <div className="grp-items">
+                <div className="grp-items-inner">
+                  {g.items.map((it) => {
+                    const Icon = it.icon;
+                    return (
+                      <div
+                        key={it.id}
+                        className={`it${nav === it.id ? ' on' : ''}`}
+                        onClick={() => setNav(it.id)}
+                      >
+                        <Icon size={15} />
+                        {it.label}
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
-        ))}
+              </div>
+            </div>
+          );
+        })}
       </nav>
 
       {/* 右:分区内容;切换分区时复用主面板抽屉动画 */}

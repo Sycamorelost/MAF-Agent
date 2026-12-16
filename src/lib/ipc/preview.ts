@@ -1,4 +1,4 @@
-//! 预览读取 IPC —— PreviewHost 内容链唯一允许直接 invoke 的模块。
+﻿//! 预览读取 IPC —— PreviewHost 内容链唯一允许直接 invoke 的模块。
 //!
 //! 附件元信息、附件文本分页、Office 结构化解析、ZIP 目录共用这里的封装;
 //! 业务层(components/lib/preview)只消费函数与 DTO,不直接调 Tauri。

@@ -94,23 +94,22 @@ fn audit_timeline(proj: &NovelProject) -> Vec<Conflict> {
     let mut out = Vec::new();
     let mut prev: Option<&Chapter> = None;
     for ch in &proj.chapters {
-        if let Some(p) = prev {
-            if !p.timeline.is_empty()
-                && !ch.timeline.is_empty()
-                && timeline_key(&ch.timeline) < timeline_key(&p.timeline)
-            {
-                out.push(
-                    Conflict::new(
-                        ch.index,
-                        ConflictKind::TimelineReversed,
-                        format!(
-                            "第 {} 章 timeline=`{}`，上一章=`{}`（序位倒退）",
-                            ch.index, ch.timeline, p.timeline
-                        ),
-                    )
-                    .with_suggestion("检查世界线顺序，或在章节间插入过渡事件说明时间回退的原因。"),
-                );
-            }
+        if let Some(p) = prev
+            && !p.timeline.is_empty()
+            && !ch.timeline.is_empty()
+            && timeline_key(&ch.timeline) < timeline_key(&p.timeline)
+        {
+            out.push(
+                Conflict::new(
+                    ch.index,
+                    ConflictKind::TimelineReversed,
+                    format!(
+                        "第 {} 章 timeline=`{}`，上一章=`{}`（序位倒退）",
+                        ch.index, ch.timeline, p.timeline
+                    ),
+                )
+                .with_suggestion("检查世界线顺序，或在章节间插入过渡事件说明时间回退的原因。"),
+            );
         }
         prev = Some(ch);
     }

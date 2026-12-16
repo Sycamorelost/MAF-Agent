@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { SubagentEvent } from '../lib/ipc';
+import { TERMINAL_SUBAGENT_SET } from '../lib/subagentTerminals';
 
 export interface SubagentTask extends SubagentEvent {
   /** 前端首次收到该任务的顺序,仅用于稳定排序,不进入后端契约。 */
@@ -10,8 +11,8 @@ export interface SubagentTask extends SubagentEvent {
 
 let sequence = 0;
 
-/** 后端 AgentStatus 的终态字符串集合 —— 进入终态后前端不再接收后续事件,避免无意义重渲染。 */
-const TERMINAL_STATUSES = new Set(['completed', 'failed', 'cancelled', 'partial']);
+/** R4:终态集合已迁移到 `lib/subagentTerminals.ts`,此处仅作别名避免大范围改引用。 */
+const TERMINAL_STATUSES = TERMINAL_SUBAGENT_SET;
 
 interface SubagentState {
   bySession: Record<string, Record<string, SubagentTask> | undefined>;

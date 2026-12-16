@@ -189,14 +189,14 @@ pub fn write_tool_defs() -> Vec<ToolDef> {
                     },
                     "citation_style": {
                         "type": "string",
-                        "enum": ["auto", "none", "gb7714", "nature"],
-                        "description": "引用样式;auto 按用途选择,显式值优先;none 不处理引用"
+                        "enum": ["auto", "none", "gb7714", "nature", "apa"],
+                        "description": "引用样式;auto 按用途选择,显式值优先;none 不处理引用;apa 为作者-年份制(正文 (Smith, 2020),文献表按字母序)"
                     },
                     "strict_academic": { "type": "boolean", "description": "额外启用 Nature 结构与质量检查;不改变中文字体" },
                     "official_strict": { "type": "boolean", "description": "启用正式公文结构件并强制 official 版式:版头红线、主送、落款、版记与奇偶页码;默认 false,不影响普通 official" },
                     "references": {
                         "type": "array",
-                        "description": "CSL-JSON 文献数组;正文用 [@id] 或 [@a; @b] 引用,按首次出现顺序编号并自动生成 References/参考文献",
+                        "description": "CSL-JSON 文献数组;可留空,由文献库按引用键供给;正文用 [@id] 或 [@a; @b] 引用,按首次出现顺序编号并自动生成 References/参考文献",
                         "items": references_items_schema()
                     },
                     "toc": { "type": "boolean", "description": "是否生成自动目录;省略时按文体默认" },
@@ -260,14 +260,14 @@ pub fn write_tool_defs() -> Vec<ToolDef> {
                     },
                     "citation_style": {
                         "type": "string",
-                        "enum": ["auto", "none", "gb7714", "nature"],
-                        "description": "引用样式;auto 按用途选择,显式值优先;none 不处理引用"
+                        "enum": ["auto", "none", "gb7714", "nature", "apa"],
+                        "description": "引用样式;auto 按用途选择,显式值优先;none 不处理引用;apa 为作者-年份制(正文 (Smith, 2020),文献表按字母序)"
                     },
                     "strict_academic": { "type": "boolean", "description": "额外启用 Nature 结构与质量检查;不改变中文字体" },
                     "official_strict": { "type": "boolean", "description": "启用正式公文结构件并强制 official 版式:版头红线、主送、落款、版记与奇偶页码;默认 false,不影响普通 official" },
                     "references": {
                         "type": "array",
-                        "description": "CSL-JSON 文献数组;正文用 [@id] 或 [@a; @b] 引用,按首次出现顺序编号并自动生成 References/参考文献",
+                        "description": "CSL-JSON 文献数组;可留空,由文献库按引用键供给;正文用 [@id] 或 [@a; @b] 引用,按首次出现顺序编号并自动生成 References/参考文献",
                         "items": references_items_schema()
                     },
                     "toc": { "type": "boolean", "description": "是否生成自动目录;省略时学术类默认开启" },

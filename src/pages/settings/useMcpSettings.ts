@@ -13,8 +13,6 @@ import {
 } from '../../lib/ipc/mcp';
 import * as ipc from '../../lib/ipc';
 import {
-  fsBackupList,
-  fsOpenBackups,
   fsOpenWorkspace,
   fsPickWorkspaceDir,
   fsWorkspaceInfo,
@@ -32,9 +30,8 @@ export function useMcpSettings() {
   const [showAdd, setShowAdd] = useState(false);
   const [policy, setPolicy] = useState<ApprovalPolicy>({ mode: "ask", allow: [] });
   const [allowText, setAllowText] = useState("");
-  /** 文件工作区根目录与备份数量(内置 fs 工具的输出位置) */
+  /** 文件工作区根目录(内置 fs 工具的输出位置) */
   const [wsRoot, setWsRoot] = useState("");
-  const [backupCount, setBackupCount] = useState(0);
   /** 应用设置(工作区根目录等,读取+单字段保存) */
   const [settings, setSettings] = useState<ipc.AppSettings | null>(null);
 
@@ -45,9 +42,6 @@ export function useMcpSettings() {
   useEffect(() => {
     fsWorkspaceInfo()
       .then((i) => setWsRoot(i.root.replace(/^\\\\\?\\/, "")))
-      .catch(() => {});
-    fsBackupList()
-      .then((b) => setBackupCount(b.length))
       .catch(() => {});
   }, []);
 
@@ -219,8 +213,6 @@ export function useMcpSettings() {
 
   const onOpenWorkspace = () => fsOpenWorkspace().catch((e) => setMsg(`失败: 打开工作区失败: ${e}`));
 
-  const onOpenBackups = () => fsOpenBackups().catch((e) => setMsg(`失败: 打开备份目录失败: ${e}`));
-
   /** N6 密钥扫描策略:off / warn(默认) / block,仅 Task 模式生效。 */
   const onSecretScan = async (value: 'off' | 'warn' | 'block') => {
     if (!settings) return;
@@ -251,7 +243,6 @@ export function useMcpSettings() {
     allowText,
     setAllowText,
     wsRoot,
-    backupCount,
     settings,
     onToggleMirror,
     onToggleTools,
@@ -262,7 +253,6 @@ export function useMcpSettings() {
     onPickWorkspace,
     onResetWorkspace,
     onOpenWorkspace,
-    onOpenBackups,
     onSecretScan,
     onDiagnose,
     ...serverActions,

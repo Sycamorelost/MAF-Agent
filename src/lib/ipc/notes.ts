@@ -1,6 +1,5 @@
 ﻿import { invoke } from '@tauri-apps/api/core';
 
-
 // ============ 全局搜索 ============
 
 export interface SessionHit {
@@ -52,6 +51,46 @@ export interface SearchResults {
   memory: MemoryHit[];
   notes: NoteHit[];
   attachments: AttachmentHit[];
+  /** 任务命中(P0-3):点击跳转任务中心并按 id 高亮。 */
+  tasks?: TaskHit[];
+  /** 决策命中(P0-3):点击跳回对应会话并滚动到该 run。 */
+  decisions?: DecisionHit[];
+  /** 产物命中(P0-3):点击在会话中定位产物卡片。 */
+  deliverables?: DeliverableHit[];
+}
+
+/** 任务命中(P0-3 / B8)。 */
+export interface TaskHit {
+  id: string;
+  session_id: string;
+  session_title: string;
+  title: string;
+  snippet: string;
+  status: string;
+  updated: string;
+}
+
+/** 决策命中(P0-3 / B8)。 */
+export interface DecisionHit {
+  decision_id: string;
+  session_id: string;
+  session_title: string;
+  topic: string;
+  snippet: string;
+  status: string;
+  created: string;
+}
+
+/** 产物命中(P0-3 / B8)。 */
+export interface DeliverableHit {
+  id: number;
+  session_id: string;
+  session_title: string;
+  message_id: number | null;
+  name: string;
+  path: string;
+  note: string;
+  created: string;
 }
 
 export const searchAll = (query: string) => invoke<SearchResults>('search_all', { query });
@@ -75,6 +114,8 @@ export interface NoteDoc {
   created: string;
   updated: string;
   body: string;
+  /** 笔记文件绝对路径(data/notes/{id}.md),版本历史按此路径快照 */
+  path: string;
 }
 
 export const notesList = () => invoke<NoteMeta[]>('notes_list');
@@ -106,5 +147,3 @@ export interface ReimportReport {
 
 /** 一键重新导入预置内容:恢复缺失 + 合并不覆盖,返回报告。 */
 export const notesReimportPresets = () => invoke<ReimportReport>('notes_reimport_presets');
-
-

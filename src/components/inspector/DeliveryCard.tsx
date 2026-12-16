@@ -13,6 +13,7 @@ import { findScenario } from '../../lib/scenarios/presets';
 import { useDeliverablesStore } from '../../stores/deliverables';
 import { useScenarioStore } from '../../stores/scenario';
 import { useEvidenceStore } from '../../stores/evidence';
+import { VersionPanel } from '../notes/VersionPanel';
 
 const EMPTY: DeliverableDto[] = [];
 const TEXT_DOC = /\.(md|markdown|html?|txt)$/i;
@@ -42,6 +43,7 @@ export function DeliveryCard({ sessionId }: { sessionId: string }) {
   const [issues, setIssues] = useState<DocIssue[] | null>(null);
   const [auditErr, setAuditErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [versionOpen, setVersionOpen] = useState(false);
   // ui_screenshot 是只读工具,内置工具开启(或完全信任)时随对话下发;仅 Windows 可用。
   // 不可用时截图项降级为建议,避免逼模型编造路径。
   const [screenshotTool, setScreenshotTool] = useState(false);
@@ -156,6 +158,15 @@ export function DeliveryCard({ sessionId }: { sessionId: string }) {
             >
               {busy ? '验收中…' : '验收'}
             </button>
+            <button
+              type="button"
+              className="btn xs"
+              disabled={!docPath || busy}
+              onClick={() => setVersionOpen(true)}
+              title="文本产物版本历史:快照、行级 diff、恢复"
+            >
+              版本
+            </button>
           </div>
           {auditErr ? (
             <div className="dwb-err" role="alert">
@@ -180,6 +191,16 @@ export function DeliveryCard({ sessionId }: { sessionId: string }) {
             )
           ) : null}
         </>
+      )}
+      {versionOpen && docPath && (
+        <VersionPanel
+          kind="deliverable"
+          docId={docPath}
+          path={docPath}
+          label={docs.find((d) => d.path === docPath)?.name || docPath}
+          sessionId={sessionId}
+          onClose={() => setVersionOpen(false)}
+        />
       )}
     </div>
   );

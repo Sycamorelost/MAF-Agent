@@ -42,6 +42,12 @@ pub struct SessionRow {
     pub archived: bool,
     /// 会话运行模式(V50):'chat' / 'task' / ''(空 = 按工作区推断)
     pub mode: String,
+    /// 会话级计划模式(V56 / D-05):true = 写/执行类工具被闸门拒绝
+    pub plan_mode: bool,
+    /// 置顶(V64 / P1-5):1 = 置顶,列表排序 pinned DESC, updated DESC
+    pub pinned: bool,
+    /// 标签(V64 / P1-5):逗号分隔字符串;空 = 无标签
+    pub tags: String,
 }
 
 pub(crate) fn row_to_session(r: &rusqlite::Row) -> rusqlite::Result<SessionRow> {
@@ -63,10 +69,13 @@ pub(crate) fn row_to_session(r: &rusqlite::Row) -> rusqlite::Result<SessionRow> 
         project_id: r.get(14)?,
         archived: r.get::<_, i64>(15)? != 0,
         mode: r.get(16)?,
+        plan_mode: r.get::<_, i64>(17)? != 0,
+        pinned: r.get::<_, i64>(18)? != 0,
+        tags: r.get(19)?,
     })
 }
 
-pub(crate) const SELECT_COLS: &str = "id, title, created, updated, model_id, memory_version, system_prompt, max_context_messages, web_search_enabled, memory_injection_strategy, agent_id, active_branch, workbench_mode, permission_mode, project_id, archived, mode";
+pub(crate) const SELECT_COLS: &str = "id, title, created, updated, model_id, memory_version, system_prompt, max_context_messages, web_search_enabled, memory_injection_strategy, agent_id, active_branch, workbench_mode, permission_mode, project_id, archived, mode, plan_mode, pinned, tags";
 
 pub fn get(id: &str) -> Result<Option<SessionRow>, String> {
     let conn = db::conn().lock().map_err(|e| e.to_string())?;
@@ -85,9 +94,10 @@ pub fn get(id: &str) -> Result<Option<SessionRow>, String> {
 
 pub fn list() -> Result<Vec<SessionRow>, String> {
     let conn = db::conn().lock().map_err(|e| e.to_string())?;
+    // V64 / P1-5:置顶优先(pinned DESC),其次按最近更新(updated DESC)。
     let mut stmt = conn
         .prepare(&format!(
-            "SELECT {} FROM sessions WHERE archived=0 ORDER BY updated DESC",
+            "SELECT {} FROM sessions WHERE archived=0 ORDER BY pinned DESC, updated DESC",
             SELECT_COLS
         ))
         .map_err(|e| e.to_string())?;
@@ -166,6 +176,34 @@ pub fn set_web_search(id: &str, enabled: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// 置顶/取消置顶(V64 / P1-5)。不刷新 updated(避免置顶操作打乱时间序)。
+pub fn set_pinned(id: &str, pinned: bool) -> Result<(), String> {
+    let conn = db::conn().lock().map_err(|e| e.to_string())?;
+    conn.execute(
+        "UPDATE sessions SET pinned=?1 WHERE id=?2",
+        rusqlite::params![if pinned { 1 } else { 0 }, id],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// 更新标签(V64 / P1-5)。输入为原始逗号分隔字符串;统一 trim 并去空。
+pub fn set_tags(id: &str, tags: &str) -> Result<(), String> {
+    let normalized: String = tags
+        .split(',')
+        .map(|t| t.trim())
+        .filter(|t| !t.is_empty())
+        .collect::<Vec<_>>()
+        .join(",");
+    let conn = db::conn().lock().map_err(|e| e.to_string())?;
+    conn.execute(
+        "UPDATE sessions SET tags=?1 WHERE id=?2",
+        rusqlite::params![normalized, id],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 /// 合法的记忆注入策略(迭代 D3.1)。
 pub const INJECTION_STRATEGIES: [&str; 4] = ["full", "summary", "hybrid", "none"];
 
@@ -192,6 +230,33 @@ pub fn set_agent(id: &str, agent_id: Option<&str>) -> Result<(), String> {
     conn.execute(
         "UPDATE sessions SET agent_id=?1 WHERE id=?2",
         rusqlite::params![agent_id, id],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// 列出所有绑定到指定 agent_id 的会话 id(用于 Agent 模板编辑/删除后的级联刷新)。
+pub fn ids_with_agent(agent_id: &str) -> Result<Vec<String>, String> {
+    let conn = db::conn().lock().map_err(|e| e.to_string())?;
+    let mut stmt = conn
+        .prepare("SELECT id FROM sessions WHERE agent_id=?1")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([agent_id], |r| r.get::<_, String>(0))
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r.map_err(|e| e.to_string())?);
+    }
+    Ok(out)
+}
+
+/// 批量解除对指定 agent_id 的绑定(用于 Agent 模板删除后清理孤儿引用)。
+pub fn unbind_agent(agent_id: &str) -> Result<(), String> {
+    let conn = db::conn().lock().map_err(|e| e.to_string())?;
+    conn.execute(
+        "UPDATE sessions SET agent_id=NULL WHERE agent_id=?1",
+        rusqlite::params![agent_id],
     )
     .map_err(|e| e.to_string())?;
     Ok(())

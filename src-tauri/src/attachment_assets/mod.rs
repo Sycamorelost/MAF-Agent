@@ -2,9 +2,9 @@
 
 mod migrate;
 
-pub(crate) use migrate::migrate_legacy;
 #[cfg(test)]
 pub(crate) use migrate::migrate_legacy_from;
+pub(crate) use migrate::{adopt_literature_files, migrate_legacy};
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -113,7 +113,21 @@ pub(crate) fn find_asset_by_path_on(
     Ok(None)
 }
 
-pub(crate) fn insert_asset_on(conn: &Connection, asset: &AssetRecord) -> Result<(), String> {
+/// 同一内容散列复用（按字节去重，不区分来源）。
+fn find_asset_by_digest_on(conn: &Connection, digest: &str) -> Result<Option<AssetRecord>, String> {
+    conn.query_row(
+        &format!(
+            "SELECT {ASSET_COLUMNS} FROM attachment_assets \
+             WHERE sha256=?1 ORDER BY created LIMIT 1"
+        ),
+        rusqlite::params![digest],
+        asset_from_row,
+    )
+    .optional()
+    .map_err(|e| e.to_string())
+}
+
+fn insert_asset_on(conn: &Connection, asset: &AssetRecord) -> Result<(), String> {
     conn.execute(
         "INSERT INTO attachment_assets(id,sha256,stored_path,display_name,kind,mime,size,created,last_verified,available)
          VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
@@ -142,8 +156,18 @@ pub(crate) fn store_bytes_on(
     kind: AttachmentKind,
     bytes: &[u8],
 ) -> Result<AssetRecord, String> {
-    let id = sha256_bytes(bytes);
-    if let Some(asset) = find_asset_on(conn, &id)? {
+    store_in(conn, &root.join("assets"), name, kind, bytes)
+}
+
+fn store_in(
+    conn: &Connection,
+    base: &Path,
+    name: &str,
+    kind: AttachmentKind,
+    bytes: &[u8],
+) -> Result<AssetRecord, String> {
+    let digest = sha256_bytes(bytes);
+    if let Some(asset) = find_asset_by_digest_on(conn, &digest)? {
         let path = PathBuf::from(&asset.stored_path);
         if path.exists() {
             verify_asset_on(conn, &asset)?;
@@ -154,26 +178,27 @@ pub(crate) fn store_bytes_on(
             std::fs::write(&path, bytes).map_err(|e| format!("恢复附件资产失败: {e}"))?;
             conn.execute(
                 "UPDATE attachment_assets SET available=1,last_verified=?2 WHERE id=?1",
-                rusqlite::params![id, chrono::Local::now().to_rfc3339()],
+                rusqlite::params![asset.id, chrono::Local::now().to_rfc3339()],
             )
             .map_err(|e| e.to_string())?;
         }
-        return get_asset_on(conn, &id);
+        return get_asset_on(conn, &asset.id);
     }
 
-    let dir = root.join("assets").join(&id[..2]);
+    let id = digest.clone();
+    let dir = base.join(&digest[..2]);
     std::fs::create_dir_all(&dir).map_err(|e| format!("创建附件资产目录失败: {e}"))?;
-    let path = dir.join(format!("{id}_{}", sanitize_name(name)));
+    let path = dir.join(format!("{digest}_{}", sanitize_name(name)));
     if !path.exists() {
         std::fs::write(&path, bytes).map_err(|e| format!("写入附件资产失败: {e}"))?;
     }
-    if sha256_file(&path)? != id {
+    if sha256_file(&path)? != digest {
         return Err("附件写入后完整性校验失败".into());
     }
     let now = chrono::Local::now().to_rfc3339();
     let asset = AssetRecord {
         id: id.clone(),
-        sha256: Some(id),
+        sha256: Some(digest),
         stored_path: path
             .canonicalize()
             .unwrap_or(path)

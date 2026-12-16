@@ -1,4 +1,4 @@
-//! N2:会话文件检查点 IPC —— 对应 Rust 侧 commands::checkpoints。
+﻿//! N2:会话文件检查点 IPC —— 对应 Rust 侧 commands::checkpoints。
 
 import { invoke } from '@tauri-apps/api/core';
 

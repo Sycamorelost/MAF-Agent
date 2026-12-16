@@ -6,7 +6,7 @@ import {
   IconAttach,
   IconChat,
   IconChevronDown,
-  IconFolder,
+  IconDoc,
   IconGlobe,
   IconPlus,
   IconSend,
@@ -25,6 +25,12 @@ export interface ModeControl {
   onChange: (mode: ChatMode) => void;
 }
 
+/** 计划模式控件(D-05):开启后写/执行类工具被拒绝。 */
+export interface PlanControl {
+  value: boolean;
+  onChange: (enabled: boolean) => void;
+}
+
 interface Props {
   disabled?: boolean;
   onPickFiles?: (files: File[]) => void;
@@ -32,8 +38,8 @@ interface Props {
   onToggleWebSearch?: () => void;
   /** 运行模式(Chat / Task);null 不渲染 */
   mode?: ModeControl | null;
-  /** Task 模式的工作区路径;null 不渲染徽标 */
-  workspace?: string | null;
+  /** 计划模式(D-05);仅在 Task 下渲染 */
+  plan?: PlanControl | null;
   sending?: boolean;
   onStop?: () => void;
   /** 发送按钮是否可用(原文非空或有附件,且未 disabled) */
@@ -47,12 +53,8 @@ interface Props {
   children?: ReactNode;
   /** 打开「从附件中心导入」选择器;未提供时附件按钮保持直接选文件 */
   onOpenAttachmentCenter?: () => void;
-}
-
-/** 工作区徽标只显示目录名,完整路径放在 title 里。 */
-export function workspaceName(path: string): string {
-  const parts = path.split(/[\\/]/).filter(Boolean);
-  return parts[parts.length - 1] ?? path;
+  /** 发送区前置槽(置于模型选择器左侧,如「回到最新进度」) */
+  leadingSlot?: ReactNode;
 }
 
 /** 输入框底部工具条:附件 / 联网 / 运行模式 / 自定义 chip / 发送或停止。 */
@@ -62,7 +64,7 @@ export default function ToolBar({
   webSearch,
   onToggleWebSearch,
   mode,
-  workspace,
+  plan,
   sending,
   onStop,
   canSend,
@@ -71,9 +73,10 @@ export default function ToolBar({
   iconOnly,
   children,
   onOpenAttachmentCenter,
+  leadingSlot,
 }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
-  /** 附件来源浮层:本地上传 / 从附件中心导入 */
+  /** 附件来源浮层:本地上传 / 附件中心 */
   const [srcMenu, setSrcMenu] = useState(false);
   /**
    * 浮层定位:实测锚点矩形,换算 fixed 坐标与可用高度(见 usePinMenu)。
@@ -104,10 +107,7 @@ export default function ToolBar({
     const bar = barRef.current;
     const chips = chipsRef.current;
     if (!bar || !chips) return;
-    const scale =
-      Number.parseFloat(
-        getComputedStyle(bar).getPropertyValue('--ui-scale').trim() || '1',
-      ) || 1;
+    const scale = Number.parseFloat(getComputedStyle(bar).getPropertyValue('--ui-scale').trim() || '1') || 1;
     const gap = Number.parseFloat(getComputedStyle(chips).columnGap) || 0;
     let need = gap * Math.max(0, chips.children.length - 1);
     for (const el of Array.from(chips.children)) need += (el as HTMLElement).offsetWidth;
@@ -126,171 +126,189 @@ export default function ToolBar({
   return (
     <div ref={barRef} className={`composer-bar${compact ? ' compact' : ''}`}>
       <div className="toolbar-chips" ref={chipsRef}>
-      {onPickFiles && (
-        <>
-          <span className="attach-src-wrap">
-            <button
-              ref={srcBtnRef}
-              type="button"
-              className="tool-plus"
-              onClick={() => {
-                // 提供了附件中心入口才展开来源选择;否则保持原有直接选文件行为
-                if (onOpenAttachmentCenter) setSrcMenu((v) => !v);
-                else fileRef.current?.click();
+        {onPickFiles && (
+          <>
+            <span className="attach-src-wrap">
+              <button
+                ref={srcBtnRef}
+                type="button"
+                className="tool-plus"
+                onClick={() => {
+                  // 提供了来源入口才展开来源选择;否则保持原有直接选文件行为
+                  if (onOpenAttachmentCenter) setSrcMenu((v) => !v);
+                  else fileRef.current?.click();
+                }}
+                disabled={disabled}
+                title="添加附件(docx / xlsx / pdf / 图片 / 附件中心)"
+                aria-label="添加附件"
+              >
+                <IconPlus size={15} />
+              </button>
+              {srcMenu &&
+                onOpenAttachmentCenter &&
+                createPortal(
+                  <>
+                    <div className="pin-backdrop" onClick={() => setSrcMenu(false)} />
+                    <div
+                      ref={srcMenuRef}
+                      className={`pin-menu pin-menu-portal attach-src-menu ${src.pos.placement}`}
+                      style={{
+                        top: src.pos.top,
+                        bottom: src.pos.bottom,
+                        left: src.pos.left,
+                        maxHeight: src.pos.maxHeight,
+                      }}
+                    >
+                      <div className="pin-menu-title">添加附件</div>
+                      <button
+                        type="button"
+                        className="attach-src-item"
+                        onClick={() => {
+                          setSrcMenu(false);
+                          fileRef.current?.click();
+                        }}
+                      >
+                        <IconUpload size={14} />
+                        <span>从电脑上传</span>
+                      </button>
+                      {onOpenAttachmentCenter && (
+                        <button
+                          type="button"
+                          className="attach-src-item"
+                          onClick={() => {
+                            setSrcMenu(false);
+                            onOpenAttachmentCenter();
+                          }}
+                        >
+                          <IconAttach size={14} />
+                          <span>从附件中心导入</span>
+                        </button>
+                      )}
+                    </div>
+                  </>,
+                  document.body,
+                )}
+            </span>
+            <input
+              ref={fileRef}
+              type="file"
+              multiple
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const list = e.target.files;
+                if (list?.length) onPickFiles(Array.from(list));
+                e.target.value = '';
               }}
+            />
+          </>
+        )}
+        {onToggleWebSearch && (
+          <button
+            type="button"
+            className={`tool-chip ${webSearch ? 'on' : ''}`}
+            onClick={onToggleWebSearch}
+            disabled={disabled}
+            title={webSearch ? '联网搜索已开启(点击关闭)' : '开启联网搜索'}
+          >
+            <IconGlobe size={13} />
+            {!iconOnly && <span>联网</span>}
+          </button>
+        )}
+        {mode && !iconOnly && (
+          <span
+            className="mode-switch"
+            role="group"
+            aria-label="运行模式"
+            title={
+              mode.value === 'task'
+                ? 'Task 模式:可读写本机文件、执行命令'
+                : 'Chat 模式:只对话与联网,不接触本机文件与命令'
+            }
+          >
+            <button
+              type="button"
+              className={`mode-btn ${mode.value === 'chat' ? 'active' : ''}`}
+              onClick={() => mode.onChange('chat')}
               disabled={disabled}
-              title="添加附件(docx / xlsx / pdf / 图片 / 附件中心)"
-              aria-label="添加附件"
+              title="Chat 模式:只对话与联网,不接触本机"
             >
-              <IconPlus size={15} />
+              <IconChat size={13} />
+              <span>Chat</span>
             </button>
-            {srcMenu && onOpenAttachmentCenter && createPortal(
-              <>
-                <div className="pin-backdrop" onClick={() => setSrcMenu(false)} />
-                <div
-                  ref={srcMenuRef}
-                  className={`pin-menu pin-menu-portal attach-src-menu ${src.pos.placement}`}
-                  style={{
-                    top: src.pos.top,
-                    bottom: src.pos.bottom,
-                    left: src.pos.left,
-                    maxHeight: src.pos.maxHeight,
-                  }}
-                >
-                  <div className="pin-menu-title">添加附件</div>
-                  <button
-                    type="button"
-                    className="attach-src-item"
-                    onClick={() => {
-                      setSrcMenu(false);
-                      fileRef.current?.click();
-                    }}
-                  >
-                    <IconUpload size={14} />
-                    <span>从电脑上传</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="attach-src-item"
-                    onClick={() => {
-                      setSrcMenu(false);
-                      onOpenAttachmentCenter();
-                    }}
-                  >
-                    <IconAttach size={14} />
-                    <span>从附件中心导入</span>
-                  </button>
-                </div>
-              </>,
-              document.body,
-            )}
+            <button
+              type="button"
+              className={`mode-btn ${mode.value === 'task' ? 'active' : ''}`}
+              onClick={() => mode.onChange('task')}
+              disabled={disabled}
+              title="Task 模式:可读写工作区文件、执行命令、调用子代理"
+            >
+              <IconTerminal size={13} />
+              <span>Task</span>
+            </button>
           </span>
-          <input
-            ref={fileRef}
-            type="file"
-            multiple
-            style={{ display: 'none' }}
-            onChange={(e) => {
-              const list = e.target.files;
-              if (list?.length) onPickFiles(Array.from(list));
-              e.target.value = '';
-            }}
-          />
-        </>
-      )}
-      {onToggleWebSearch && (
-        <button
-          type="button"
-          className={`tool-chip ${webSearch ? 'on' : ''}`}
-          onClick={onToggleWebSearch}
-          disabled={disabled}
-          title={webSearch ? '联网搜索已开启(点击关闭)' : '开启联网搜索'}
-        >
-          <IconGlobe size={13} />
-          {!iconOnly && <span>联网</span>}
-        </button>
-      )}
-      {mode && !iconOnly && (
-        <span
-          className="mode-switch"
-          role="group"
-          aria-label="运行模式"
-          title={
-            mode.value === 'task'
-              ? 'Task 模式:可读写本机文件、执行命令'
-              : 'Chat 模式:只对话与联网,不接触本机文件与命令'
-          }
-        >
+        )}
+        {plan && mode?.value === 'task' && (
           <button
             type="button"
-            className={`mode-btn ${mode.value === 'chat' ? 'active' : ''}`}
-            onClick={() => mode.onChange('chat')}
+            className={`tool-chip ${plan.value ? 'on' : ''}`}
+            onClick={() => plan.onChange(!plan.value)}
             disabled={disabled}
-            title="Chat 模式:只对话与联网,不接触本机"
+            aria-pressed={plan.value}
+            title={
+              plan.value
+                ? '计划模式:只读调研,写文件/执行命令会被拒绝(点击转为执行)'
+                : '开启计划模式:只读调研,不改文件、不执行命令'
+            }
           >
-            <IconChat size={13} />
-            <span>Chat</span>
+            <IconDoc size={13} />
+            {!iconOnly && <span>计划</span>}
           </button>
+        )}
+        {mode && iconOnly && (
+          // 紧凑态(小窗)只留一个模式徽标,点击在本会话内切换模式
           <button
             type="button"
-            className={`mode-btn ${mode.value === 'task' ? 'active' : ''}`}
-            onClick={() => mode.onChange('task')}
+            className={`mode-btn mode-badge ${mode.value}`}
+            onClick={() => mode.onChange(mode.value === 'task' ? 'chat' : 'task')}
             disabled={disabled}
-            title="Task 模式:可读写工作区文件、执行命令、调用子代理"
+            aria-label={
+              mode.value === 'task' ? '当前 Task 模式,点击切到 Chat' : '当前 Chat 模式,点击切到 Task'
+            }
+            title={
+              mode.value === 'task'
+                ? 'Task 模式(点击切回 Chat):可读写工作区文件、执行命令'
+                : 'Chat 模式(点击切到 Task):只对话与联网,不接触本机'
+            }
           >
-            <IconTerminal size={13} />
-            <span>Task</span>
+            {mode.value === 'task' ? <IconTerminal size={13} /> : <IconChat size={13} />}
           </button>
-        </span>
-      )}
-      {mode && iconOnly && (
-        // 紧凑态(小窗)只留一个模式徽标,点击在本会话内切换模式
-        <button
-          type="button"
-          className={`mode-btn mode-badge ${mode.value}`}
-          onClick={() => mode.onChange(mode.value === 'task' ? 'chat' : 'task')}
-          disabled={disabled}
-          aria-label={mode.value === 'task' ? '当前 Task 模式,点击切到 Chat' : '当前 Chat 模式,点击切到 Task'}
-          title={
-            mode.value === 'task'
-              ? 'Task 模式(点击切回 Chat):可读写工作区文件、执行命令'
-              : 'Chat 模式(点击切到 Task):只对话与联网,不接触本机'
-          }
-        >
-          {mode.value === 'task' ? <IconTerminal size={13} /> : <IconChat size={13} />}
-        </button>
-      )}
-      {mode?.value === 'task' && workspace && (
-        <span className="ws-badge" title={`Task 模式工作区:${workspace}`}>
-          <IconFolder size={13} />
-          {!iconOnly && <span>{workspaceName(workspace)}</span>}
-        </span>
-      )}
-      {children}
+        )}
+        {children}
       </div>
       <div className="toolbar-actions">
-      {model && (
-        <button
-          type="button"
-          className="composer-model"
-          onClick={model.onOpen}
-          disabled={disabled}
-          title={`切换本会话使用的模型（${model.full}${model.ready ? '' : '，未就绪'}）`}
-        >
-          <span className={`stat-dot ${model.ready ? 'ok' : 'warn'}`} />
-          <span className="model-name">{model.name}</span>
-          <IconChevronDown size={12} />
-        </button>
-      )}
-      {sending && onStop ? (
-        <button type="button" className="stop-btn" onClick={onStop} title="停止">
-          <IconStop size={14} />
-        </button>
-      ) : (
-        <button className="send" onClick={onSend} disabled={!canSend} title="发送">
-          <IconSend size={18} />
-        </button>
-      )}
+        {leadingSlot}
+        {model && (
+          <button
+            type="button"
+            className="composer-model"
+            onClick={model.onOpen}
+            disabled={disabled}
+            title={`切换本会话使用的模型（${model.full}${model.ready ? '' : '，未就绪'}）`}
+          >
+            <span className={`stat-dot ${model.ready ? 'ok' : 'warn'}`} />
+            <span className="model-name">{model.name}</span>
+            <IconChevronDown size={12} />
+          </button>
+        )}
+        {sending && onStop ? (
+          <button type="button" className="stop-btn" onClick={onStop} title="停止">
+            <IconStop size={14} />
+          </button>
+        ) : (
+          <button className="send" onClick={onSend} disabled={!canSend} title="发送">
+            <IconSend size={18} />
+          </button>
+        )}
       </div>
     </div>
   );

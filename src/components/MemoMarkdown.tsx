@@ -186,6 +186,39 @@ function normalizeMathDelimiters(src: string): string {
 }
 
 /**
+ * 在 URL 与中文全角标点之间插入零宽空格 (U+200B),迫使 remark-gfm 自动链接在
+ * 中文句号/逗号/分号处截断 —— 避免 `https://mafer.icu。当前目录` 被识别为一个链接。
+ *
+ * 范围:只处理 http(s):// 开头的裸 URL;显式 Markdown 链接 [text](url) 与代码块/行内 code
+ * 先占位保护,避免误改用户代码与已声明链接的 URL。
+ */
+function normalizeAutoLinks(src: string): string {
+  // 快速路径:没有 http(s):// 就跳过(绝大多数消息不会触发)
+  if (!/https?:\/\//i.test(src)) return src;
+
+  // 占位保护:代码围栏 + 行内 code + 显式 [text](url) / <url>
+  const stashed: string[] = [];
+  const hide = (m: string) => {
+    stashed.push(m);
+    return `\u0000${stashed.length - 1}\u0000`;
+  };
+  let s = src
+    .replace(/```[\s\S]*?```/g, hide)
+    .replace(/`[^`\n]*`/g, hide)
+    .replace(/\[[^\]\n]*\]\([^)\n]*\)/g, hide)
+    .replace(/<(?:https?:|ftp:|mailto:)[^>\n]+>/gi, hide);
+
+  // 关键步骤:裸 URL 后面紧跟全角标点时,在 URL 与标点之间插入零宽空格截断。
+  // 全角标点覆盖:。，、；：！？「」『』（）《》—… 等中文标点
+  s = s.replace(
+    /\b(https?:\/\/[^\s\u3000-\u303f\uff00-\uffef]*?)([\u3000-\u303f\uff00-\uffef])/gi,
+    (_m, url: string, punct: string) => `${url}\u200B${punct}`,
+  );
+
+  return s.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => stashed[Number(i)] ?? '');
+}
+
+/**
  * 缓存 Markdown 解析结果:content 不变时不重新解析。
  * 用于消息气泡 / 记忆面板等高频渲染场景,避免流式刷新导致历史内容重复解析。
  *
@@ -211,7 +244,8 @@ export const MemoMarkdown = React.memo(
       ? false
       : /```(?:mermaid|echarts)[\s\S]*?```/.test(content);
     // 公式:流式期间跳过解析(与 mermaid 一致),流式结束后由完整渲染接管
-    const body = streaming ? content : normalizeMathDelimiters(content);
+    // URL 截断:对裸 URL 与中文全角标点之间插入零宽空格,避免 `https://xxx。当前目录` 被识别为链接
+    const body = streaming ? content : normalizeAutoLinks(normalizeMathDelimiters(content));
     const remark: React.ComponentProps<typeof ReactMarkdown>['remarkPlugins'] = streaming
       ? [remarkGfm]
       : [remarkGfm, remarkMath];
@@ -268,7 +302,7 @@ export const MemoMarkdown = React.memo(
     // 慢路径:pre 层分流 —— mermaid/echarts 直接渲染图表,maf-tool 走工具痕迹,其余走 CodeBlock
     const components: React.ComponentProps<typeof ReactMarkdown>['components'] = {
       ...baseComponents,
-      pre({ children }) {
+      pre({ children }: { children?: React.ReactNode }) {
         const info = extractCode(children);
         if (info?.lang === 'maf-tool') {
           return null;

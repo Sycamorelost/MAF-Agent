@@ -14,15 +14,53 @@ pub async fn list_agent_templates() -> Vec<AgentTemplate> {
 }
 
 /// 保存自定义模板或变体(upsert;允许与内置同 id 以覆盖内置 prompt)。
+/// 级联刷新:模板 prompt 变更后,所有绑定到该 agent_id 的会话会同步重渲染 system_prompt,
+/// 避免会话内残留旧快照。
 #[tauri::command]
 pub async fn save_agent_template(agent: AgentTemplate) -> Result<(), String> {
-    agents::upsert_custom(agent)
+    let agent_id = agent.agent_id.clone();
+    agents::upsert_custom(agent)?;
+    cascade_refresh_bound_sessions(&agent_id);
+    Ok(())
 }
 
 /// 删除模板:默认助手不可删;内置(非默认助手)记入删除清单并消失;自定义直接移除。
+/// 级联清理:删除后所有绑定到该 agent_id 的会话解除绑定,并清空其 system_prompt,
+/// 避免孤儿引用与失效快照。
 #[tauri::command]
 pub async fn delete_agent_template(agent_id: String) -> Result<(), String> {
-    agents::remove_template(&agent_id)
+    agents::remove_template(&agent_id)?;
+    cascade_unbind_sessions(&agent_id);
+    Ok(())
+}
+
+/// 级联刷新绑定会话:按 agent_id 重渲染 system_prompt。
+/// 若模板已删除/不可见,由调用方(delete 路径)先调用 unbind 再清 prompt,
+/// 此处仅在模板仍存在时执行。
+fn cascade_refresh_bound_sessions(agent_id: &str) {
+    let Some(tpl) = agents::find(agent_id) else {
+        return;
+    };
+    let Ok(ids) = sessions::ids_with_agent(agent_id) else {
+        return;
+    };
+    for id in ids {
+        let model = sessions::get(&id).ok().flatten().and_then(|s| s.model_id).unwrap_or_default();
+        let rendered = agents::render_prompt(&tpl.system_prompt, &model);
+        // 忽略单会话失败,继续处理其他会话
+        let _ = sessions::set_system_prompt(&id, Some(&rendered));
+    }
+}
+
+/// 级联解绑并清理 prompt:删除 Agent 后调用。
+fn cascade_unbind_sessions(agent_id: &str) {
+    let Ok(ids) = sessions::ids_with_agent(agent_id) else {
+        return;
+    };
+    for id in ids {
+        let _ = sessions::set_system_prompt(&id, None);
+    }
+    let _ = sessions::unbind_agent(agent_id);
 }
 
 /// 恢复所有被用户删除的内置智能体。

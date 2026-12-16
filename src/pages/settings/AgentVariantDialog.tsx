@@ -36,21 +36,21 @@ export function AgentVariantDialog({
       >
         <div className="dialog-head">创建变体</div>
         <div className="dialog-body">
-          <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
-            <div>
+          <form onSubmit={onSubmit} className="set-variant-form">
+            <div className="set-row">
               <label className="lbl">名称</label>
               <input
-                className="input"
+                className="pg-field"
                 value={variant.name}
                 onChange={(e) => onChange({ ...variant, name: e.target.value })}
                 placeholder="如:产品助手-深度版"
               />
             </div>
-            <div>
+            <div className="set-row">
               <label className="lbl">推荐模型</label>
               {availableModels.length > 0 ? (
                 <select
-                  className="input"
+                  className="pg-field"
                   value={variant.model}
                   onChange={(e) => onChange({ ...variant, model: e.target.value })}
                 >
@@ -63,17 +63,17 @@ export function AgentVariantDialog({
                 </select>
               ) : (
                 <input
-                  className="input"
+                  className="pg-field"
                   value={variant.model}
                   onChange={(e) => onChange({ ...variant, model: e.target.value })}
                   placeholder="如 gpt-5.2"
                 />
               )}
             </div>
-            <div>
+            <div className="set-row">
               <label className="lbl">记忆注入策略</label>
               <select
-                className="input"
+                className="pg-field"
                 value={variant.strategy}
                 onChange={(e) =>
                   onChange({ ...variant, strategy: e.target.value as ipc.AgentTemplate['memory_strategy'] })
@@ -84,21 +84,25 @@ export function AgentVariantDialog({
                 <option value="none">none — 不注入记忆</option>
               </select>
             </div>
-            <div>
-              <label className="lbl">system_prompt 追加后缀</label>
+            <div className="set-row" style={{ alignItems: 'flex-start' }}>
+              <label className="lbl" style={{ paddingTop: 6 }}>
+                system_prompt 追加后缀
+              </label>
               <textarea
-                className="input"
+                className="pg-field"
                 rows={3}
                 value={variant.suffix}
                 onChange={(e) => onChange({ ...variant, suffix: e.target.value })}
                 placeholder="追加到原 system prompt 末尾的约束/风格…"
+                style={{ resize: 'vertical' }}
               />
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-2)' }}>
-              <button type="button" className="btn ghost" onClick={onClose}>
+            <div className="set-actions" style={{ marginTop: 'var(--space-3)' }}>
+              <span className="sp" />
+              <button type="button" className="btn-ghost" onClick={onClose}>
                 取消
               </button>
-              <button type="submit" className="btn primary" disabled={saving}>
+              <button type="submit" className="btn-primary" disabled={saving}>
                 {saving ? '保存中…' : '保存变体'}
               </button>
             </div>

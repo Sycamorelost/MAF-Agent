@@ -81,7 +81,7 @@ export function NativeMemoryCard() {
                   </option>
                 ))}
               </select>
-              <div style={{ marginTop: 'var(--space-2)' }}>
+              <div className="native-memory-list">
                 <EntryList
                   entries={entries}
                   selectedId={null}
@@ -92,10 +92,10 @@ export function NativeMemoryCard() {
                   emptyText="该会话还没有记忆条目"
                 />
               </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 'var(--space-2)' }}>
+              <div className="set-actions native-memory-actions">
                 <button
                   type="button"
-                  className="btn ghost"
+                  className="btn-ghost"
                   onClick={() => nav(`/memory?tab=session&session=${selected ?? ''}`)}
                 >
                   在记忆中心编辑

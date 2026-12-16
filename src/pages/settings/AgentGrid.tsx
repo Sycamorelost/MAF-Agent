@@ -23,7 +23,7 @@ interface AgentGridProps {
 export function AgentGrid({ groups, onExport, onEdit, onCreateVariant, onRemove }: AgentGridProps) {
   if (groups.length === 0) {
     return (
-      <div style={{ textAlign: 'center', color: 'var(--text-4)', padding: 'var(--space-6)' }}>
+      <div className="agent-empty">
         未找到匹配的智能体
       </div>
     );
@@ -32,7 +32,7 @@ export function AgentGrid({ groups, onExport, onEdit, onCreateVariant, onRemove 
   return (
     <>
       {groups.map((g) => (
-        <div key={g.cat} style={{ marginBottom: 'var(--space-4)' }}>
+        <div key={g.cat} className="agent-group">
           <div className="agent-cat">{g.label}</div>
           <div className="agent-grid">
             {g.items.map((t) => {
@@ -41,7 +41,7 @@ export function AgentGrid({ groups, onExport, onEdit, onCreateVariant, onRemove 
                 <div key={t.agent_id} className="agent-card">
                   <div className="agent-card-head">
                     <Icon size={18} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="agent-card-head-text">
                       <div className="agent-card-name">{t.name}</div>
                       <div className="agent-card-desc">{t.description}</div>
                     </div>

@@ -1,4 +1,4 @@
-//! 设置 · 存储位置视图(从 SettingsPage 搬出,纯搬家:视觉与行为不变)。
+//! 设置 · 存储位置视图（P4：只留数据目录与附件阈值）。
 
 import * as ipc from '../../lib/ipc';
 import { AttachmentSettingsCard } from './AttachmentSettingsCard';
@@ -38,9 +38,7 @@ export function StorageView({
         </div>
       )}
       <h2>存储位置</h2>
-      <p className="set-desc">
-        无账号体系,数据只存本机,统一落在下方所示的本地数据目录下(可自定义位置)。
-      </p>
+      <p className="set-desc">无账号体系,数据只存本机,统一落在下方所示的本地数据目录下(可自定义位置)。</p>
 
       <div className="set-card">
         <div className="set-card-h">当前数据目录</div>
@@ -60,10 +58,7 @@ export function StorageView({
           </div>
           <div className="set-row">
             <label className="lbl">引导配置</label>
-            <span
-              className="set-hint"
-              style={{ fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}
-            >
+            <span className="set-hint" style={{ fontFamily: 'var(--font-mono)', wordBreak: 'break-all' }}>
               {dataDir?.config_path ?? '—'}
             </span>
           </div>

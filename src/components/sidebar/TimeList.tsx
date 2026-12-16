@@ -33,7 +33,11 @@ export function TimeListView({
   onCancelRename,
   onSessionContextMenu,
 }: Props) {
-  const flat = [...sessions].sort((a, b) => b.updated.localeCompare(a.updated));
+  // P1-5 / V64:置顶优先(pinned),其次按更新时间倒序。与后端 list() 排序保持一致。
+  const flat = [...sessions].sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    return b.updated.localeCompare(a.updated);
+  });
 
   if (flat.length === 0) {
     return <div className="side-empty">{emptyText}</div>;

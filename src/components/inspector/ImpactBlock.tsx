@@ -8,11 +8,11 @@ const CONF_LABEL: Record<ipc.Impact['confidence'], string> = {
 };
 
 /**
- * N3:影响面区块(检查器「验证」卡)。
+ * N3/P7:影响面区块(检查器「运行」页签的验证卡)。
  *
- * 数据源:最近一个会话检查点的变更文件 → 一跳反向依赖与建议测试。
- * 口径:建议测试仅作参考,验证步骤仍执行全量命令(失败不会被静默跳过);
- * 解析不完整时直接标注 confidence,不假装精确。
+ * 数据源:最近一个会话检查点的变更文件 → 反向依赖(默认两跳)与建议测试。
+ * 口径:直接依赖与间接依赖分开计数;未纳入扫描的文件显式列出,不假装精确;
+ * 建议测试仅作参考,验证步骤仍执行全量命令(失败不会被静默跳过)。
  */
 export function ImpactBlock({ sessionId }: { sessionId?: string | null }) {
   const [impact, setImpact] = useState<ipc.Impact | null>(null);
@@ -46,6 +46,9 @@ export function ImpactBlock({ sessionId }: { sessionId?: string | null }) {
   if (!impact) return null;
   const tests = impact.tests.slice(0, 8);
   const extraTests = impact.tests.length - tests.length;
+  const direct = impact.dependents.filter((d) => d.depth <= 1).length;
+  const indirect = impact.dependents.length - direct;
+  const unresolved = impact.unresolved.slice(0, 4);
   return (
     <div className="dwb-impact">
       <div className="dwb-impact-head">
@@ -53,11 +56,24 @@ export function ImpactBlock({ sessionId }: { sessionId?: string | null }) {
         <span className="dwb-chip">{CONF_LABEL[impact.confidence]}</span>
         <span className="sp" />
         <span className="dwb-muted">
-          变更 {changed} · 受影响 {impact.dependents.length} · 建议测试 {impact.tests.length}
+          变更 {changed} · 直接 {direct} · 间接 {indirect} · 建议测试 {impact.tests.length}
         </span>
       </div>
+      {impact.unresolved.length > 0 && (
+        <div className="dwb-impact-unresolved">
+          <span className="dwb-muted">未纳入扫描 {impact.unresolved.length} 个:</span>
+          {unresolved.map((p) => (
+            <span className="dwb-chip" key={p} title={p}>
+              {p}
+            </span>
+          ))}
+          {impact.unresolved.length > unresolved.length && (
+            <span className="dwb-muted">等 {impact.unresolved.length - unresolved.length} 个</span>
+          )}
+        </div>
+      )}
       {impact.dependents.length === 0 && impact.tests.length === 0 ? (
-        <div className="dwb-muted">未发现一跳依赖,可直接按全量步骤验证。</div>
+        <div className="dwb-muted">未发现依赖,可直接按全量步骤验证。</div>
       ) : (
         <>
           {tests.length > 0 && (
@@ -81,7 +97,9 @@ export function ImpactBlock({ sessionId }: { sessionId?: string | null }) {
                   {impact.dependents.map((d) => (
                     <li key={d.path}>
                       <span title={d.via.join('、')}>{d.path}</span>
-                      <span className="dwb-muted">← {d.via.join('、')}</span>
+                      <span className="dwb-muted">
+                        {d.depth > 1 ? `第 ${d.depth} 跳` : '直接'} ← {d.via.join('、')}
+                      </span>
                     </li>
                   ))}
                 </ul>

@@ -1,4 +1,4 @@
-//! M5 本机 HTTP 健康探测 IPC 包装(对应 Rust dev_http_probe)。
+﻿//! M5 本机 HTTP 健康探测 IPC 包装(对应 Rust dev_http_probe)。
 
 import { invoke } from '@tauri-apps/api/core';
 

@@ -61,6 +61,12 @@ interface Props {
   activeNoteId: string | null;
   editingSessionId: string | null;
   editingSessionText: string;
+  /** P1-5 / V64:当前选中的标签筛选(null = 不筛选) */
+  tagFilter: string | null;
+  /** P1-5 / V64:所有可用标签去重列表 */
+  allTags: string[];
+  /** P1-5 / V64:切换标签筛选(null = 清除) */
+  onTagFilterChange: (tag: string | null) => void;
   onToggleProjects: () => void;
   onToggleSessions: () => void;
   onToggleProjectCollapsed: (projectId: string) => void;
@@ -97,6 +103,9 @@ export function SidebarSections({
   activeNoteId,
   editingSessionId,
   editingSessionText,
+  tagFilter,
+  allTags,
+  onTagFilterChange,
   onToggleProjects,
   onToggleSessions,
   onToggleProjectCollapsed,
@@ -218,6 +227,21 @@ export function SidebarSections({
                 <span className="side-sec-count">{uncatItems.length}</span>
               )}
             </button>
+            {/* P1-5 / V64:标签筛选下拉;无标签时不渲染,避免占空间 */}
+            {allTags.length > 0 && (
+              <select
+                className="side-tag-filter"
+                value={tagFilter ?? ''}
+                onChange={(e) => onTagFilterChange(e.target.value || null)}
+                title="按标签筛选会话"
+                aria-label="按标签筛选会话"
+              >
+                <option value="">全部标签</option>
+                {allTags.map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+            )}
           </div>
           {sessionsOpen && (
             <div className="side-list">

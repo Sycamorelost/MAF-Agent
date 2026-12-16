@@ -36,6 +36,7 @@ mod paper_search;
 mod roundtrip_tests;
 mod shell;
 mod sys_web;
+mod tasks_tool;
 mod test_run;
 
 /// 内置工具白名单。工具名从 schema 定义单源派生(见 `ALL_BUILTIN_TOOL_NAMES`),
@@ -193,6 +194,20 @@ pub(crate) async fn execute_builtin_with(
         {
             Ok(r) => r,
             Err(e) => (format!("会话工具执行线程异常:{e}"), false),
+        };
+    }
+    // 目标级任务:与 todo 同属会话内状态,同步 SQLite 读写,同样隔离到阻塞线程池
+    if tasks_tool::handles(name) {
+        let tool = name.to_string();
+        let a = args.clone();
+        let sid = session_id.map(|s| s.to_string());
+        return match tokio::task::spawn_blocking(move || {
+            tasks_tool::exec(&tool, &a, sid.as_deref())
+        })
+        .await
+        {
+            Ok(r) => r,
+            Err(e) => (format!("任务工具执行线程异常:{e}"), false),
         };
     }
     if sys_web::handles(name) {

@@ -1,4 +1,4 @@
-//! 会话需求决策 IPC(与后端 `decision` 模块字段一致,使用 snake_case)。
+﻿//! 会话需求决策 IPC(与后端 `decision` 模块字段一致,使用 snake_case)。
 
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';

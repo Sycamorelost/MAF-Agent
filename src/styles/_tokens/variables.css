@@ -110,18 +110,18 @@
   --brand-soft: #eaf3fa;
   --brand-line: #cbe0ef;
 
-  /* ---- 中性 ---- */
-  --bg-frame: #ffffff;
-  --bg-main: #f5f5f5;
-  --bg-main-rgb: 245, 245, 245; /* 数字组,供 rgba(var(--bg-main-rgb), alpha) 拼接 */
+  /* ---- 中性(Obsidian 克制专业化:极暖中性灰,非纯冷灰) ---- */
+  --bg-frame: #fbfbfa;
+  --bg-main: #f5f5f3;
+  --bg-main-rgb: 245, 245, 243;
   --bg-surface: #ffffff; /* 卡片/composer/dialog/pill/tool-chip/md 等表面底 */
-  --bg-surface-rgb: 255, 255, 255; /* 表面色数字组,供顶层弹窗拼 solid 背景(避免与壁纸透明变量叠加) */
-  --bg-side: #f5f5f5; /* 侧栏/左抽屉等非主对话区域 */
-  --bg-hover: #e8e8e8;
-  --bg-active: #dadada;
+  --bg-surface-rgb: 255, 255, 255;
+  --bg-side: #f5f5f3; /* 侧栏/左抽屉等非主对话区域 */
+  --bg-hover: #efefed;
+  --bg-active: #e6e6e4;
 
-  --border: #e0e0e0;
-  --border-strong: #c0c0c0;
+  --border: #e7e5e2;
+  --border-strong: #d6d3cf;
 
   /* ---- 玻璃面板透明度（sidebar/nav-pop/tb-pill，每主题可覆盖） ---- */
   --bg-glass-alpha: 0.86;
@@ -131,11 +131,11 @@
   /* ---- 阴影环境色数字组（供 rgba(var(--shadow-ambient), alpha) 拼阴影） ---- */
   --shadow-ambient: 40, 50, 80;
 
-  /* ---- 文字 ---- */
-  --text-1: #0d0d12;
-  --text-2: #565869;
-  --text-3: #8e8ea0;
-  --text-4: #b4b4c0;
+  /* ---- 文字(Obsidian 克制专业:略暖深灰,非纯黑) ---- */
+  --text-1: #1e1e1c;
+  --text-2: #3a3a38;
+  --text-3: #696966;
+  --text-4: #9a9a97;
 
   /* ---- 深色底（ink） ---- */
   --ink: #141416;

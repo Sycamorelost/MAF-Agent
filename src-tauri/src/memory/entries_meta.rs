@@ -53,10 +53,11 @@ pub fn expire_candidates(conn: &Connection, days: i64) -> Result<usize, String> 
 
 /// 更新前快照:写入版本并清理超出 10 份的旧版。
 pub(super) fn snapshot_version(conn: &Connection, entry: &Entry, note: &str) -> Result<(), String> {
+    let stored = crate::field_crypt::protect(&entry.content)?;
     conn.execute(
         "INSERT INTO memory_entry_versions(entry_id, title, content, note, created) \
          VALUES(?1,?2,?3,?4,?5)",
-        params![entry.id, entry.title, entry.content, note, now()],
+        params![entry.id, entry.title, stored, note, now()],
     )
     .map_err(|e| e.to_string())?;
     conn.execute(
@@ -87,8 +88,13 @@ pub fn list_versions(conn: &Connection, entry_id: i64) -> Result<Vec<EntryVersio
             })
         })
         .map_err(|e| e.to_string())?;
-    rows.collect::<rusqlite::Result<Vec<_>>>()
-        .map_err(|e| e.to_string())
+    let mut out: Vec<EntryVersion> = rows
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(|e| e.to_string())?;
+    for v in &mut out {
+        v.content = crate::field_crypt::reveal(&v.content)?;
+    }
+    Ok(out)
 }
 
 pub fn rollback_version(conn: &Connection, version_id: i64) -> Result<Entry, String> {
@@ -108,12 +114,14 @@ pub fn rollback_version(conn: &Connection, version_id: i64) -> Result<Entry, Str
             },
         )
         .map_err(|e| format!("版本不存在: {e}"))?;
+    // 版本正文可能是 `enc:` 密文:先还原为明文,再由 update 按当前开关重新落盘。
+    let content = crate::field_crypt::reveal(&v.content)?;
     super::entries_write::update(
         conn,
         super::entries::EntryPatch {
             id: v.entry_id,
             title: Some(v.title),
-            content: Some(v.content),
+            content: Some(content),
             kind: None,
             pinned: None,
             status: None,

@@ -334,7 +334,7 @@ mod tests {
         assert!(out.contains("AI 辅助工具"));
     }
 
-    fn session(root: &std::path::PathBuf) -> Option<&'static str> {
+    fn session(root: &std::path::Path) -> Option<&'static str> {
         // 直接走 resolve_workspace_root 需要会话存在；为了测试走默认根
         unsafe {
             std::env::set_var("MYAGENT_WORKSPACE", root.to_string_lossy().as_ref());

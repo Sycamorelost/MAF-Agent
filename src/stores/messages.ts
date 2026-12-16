@@ -24,6 +24,8 @@ interface MessagesState {
   streamStartedAt: Record<string, number>;
   /** 会话是否还有更早的消息未加载(分页) */
   hasMore: Record<string, boolean>;
+  /** 正在加载消息的会话 id 集合(用于 UI 区分「加载中」vs「真空会话」,避免切会话闪空态)。 */
+  loadingSessions: Record<string, true>;
   /** 加载会话消息;force=false 时已缓存且非空则跳过(页面切换回会话不重复拉取) */
   load: (sessionId: string, force?: boolean) => Promise<void>;
   /** 加载更早一页(前置拼接,保持当前内容不变) */
@@ -105,6 +107,7 @@ export const useMessagesStore = create<MessagesState>((set, get) => {
   bySession: {},
   quotesByMessageId: {},
   hasMore: {},
+  loadingSessions: {},
   streaming: {},
   streamingToken: {},
   streamingReasoning: {},
@@ -115,11 +118,22 @@ export const useMessagesStore = create<MessagesState>((set, get) => {
   load: async (sessionId, force = false) => {
     const cached = get().bySession[sessionId];
     if (!force && cached && cached.length > 0) return;
-    const page = await ipc.listMessagesPage(sessionId, undefined, PAGE_SIZE);
-    set((s) => ({
-      bySession: { ...s.bySession, [sessionId]: page.messages },
-      hasMore: { ...s.hasMore, [sessionId]: page.has_more },
-    }));
+    // 已在加载中则直接复用:同会话快速切换不重复请求
+    if (get().loadingSessions[sessionId]) return;
+    set((s) => ({ loadingSessions: { ...s.loadingSessions, [sessionId]: true } }));
+    try {
+      const page = await ipc.listMessagesPage(sessionId, undefined, PAGE_SIZE);
+      set((s) => ({
+        bySession: { ...s.bySession, [sessionId]: page.messages },
+        hasMore: { ...s.hasMore, [sessionId]: page.has_more },
+      }));
+    } finally {
+      set((s) => {
+        const next = { ...s.loadingSessions };
+        delete next[sessionId];
+        return { loadingSessions: next };
+      });
+    }
   },
 
   loadOlder: async (sessionId) => {

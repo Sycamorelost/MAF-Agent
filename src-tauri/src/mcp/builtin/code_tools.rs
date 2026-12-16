@@ -71,7 +71,7 @@ pub(super) fn exec(name: &str, args: &Value, session_id: Option<&str>) -> (Strin
                 paths.push(p.to_string());
             }
             paths.truncate(20);
-            match crate::fs::impact::analyze(&paths, session_id) {
+            match crate::fs::impact::analyze(&paths, session_id, None) {
                 Ok(impact) => (
                     serde_json::to_string_pretty(&impact).unwrap_or_default(),
                     true,

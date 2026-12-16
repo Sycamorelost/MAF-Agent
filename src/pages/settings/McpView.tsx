@@ -4,6 +4,8 @@ import { ApprovalPolicyCard } from './ApprovalPolicyCard';
 import { McpServerCard } from './McpServerCard';
 import { ToolCapabilityCard } from './ToolCapabilityCard';
 import { MirrorCard } from './McpUtilityCards';
+import { BinaryRegistryCard } from './BinaryRegistryCard';
+import { ToolWatchCard } from './ToolWatchCard';
 import { WorkspaceSettingsCard } from './WorkspaceSettingsCard';
 import { useMcpSettings } from './useMcpSettings';
 
@@ -21,7 +23,6 @@ export function McpView() {
     setAllowText,
     startingAll,
     wsRoot,
-    backupCount,
     settings,
     onToggleMirror,
     onToggleTools,
@@ -39,7 +40,6 @@ export function McpView() {
     onPickWorkspace,
     onResetWorkspace,
     onOpenWorkspace,
-    onOpenBackups,
     onSecretScan,
     onDiagnose,
   } = useMcpSettings();
@@ -50,7 +50,7 @@ export function McpView() {
     <div className="mcp-view">
       <h2>MCP 工具</h2>
       <p className="set-desc">
-        开启「写入/执行工具」后,内置文件工具可全盘增删改查(覆盖/删除前自动备份);关闭则仅下发只读工具。
+        开启「写入/执行工具」后,内置文件工具可全盘增删改查;关闭则仅下发只读工具。
         系统命令按审批模式放行;外部 MCP server 默认关闭,需手动启用。
       </p>
       {msg && (
@@ -70,11 +70,9 @@ export function McpView() {
 
       <WorkspaceSettingsCard
         wsRoot={wsRoot}
-        backupCount={backupCount}
         onChange={onPickWorkspace}
         onReset={onResetWorkspace}
         onOpenWorkspace={onOpenWorkspace}
-        onOpenBackups={onOpenBackups}
       />
 
       <ApprovalPolicyCard
@@ -88,6 +86,10 @@ export function McpView() {
       <FullTrustPanel fullTrust={policy.mode === "full"} />
 
       <MirrorCard chinaMirror={cfg?.china_mirror} onToggle={onToggleMirror} />
+
+      <ToolWatchCard />
+
+      <BinaryRegistryCard />
 
       <div className="mcp-servers">
         {cfg.servers.length === 0 && (

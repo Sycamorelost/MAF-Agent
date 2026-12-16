@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   withBase,
-  withProtocol,
   DEFAULT_SYSTEM_PROMPT,
   BASE_IDENTITY,
   BASE_PHYSICAL_CONTRACT,
@@ -103,11 +102,5 @@ describe('推理协议(P0-4 / P1-2)', () => {
 
   it('协议规模受控:≤ 1100 字符', () => {
     expect(BASE_REASONING_PROTOCOL.length).toBeLessThanOrEqual(1100);
-  });
-});
-
-describe('withProtocol(兼容别名)', () => {
-  it('等价于 withBase(core)', () => {
-    expect(withProtocol('你是翻译助手')).toBe(withBase('你是翻译助手'));
   });
 });

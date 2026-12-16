@@ -14,7 +14,7 @@ use std::{fs, path::PathBuf};
 use super::template::AgentTemplate;
 
 /// 解耦存储根目录:data/agents/
-fn decoupled_root() -> PathBuf {
+pub fn decoupled_root() -> PathBuf {
     crate::paths::data_dir().join("agents")
 }
 

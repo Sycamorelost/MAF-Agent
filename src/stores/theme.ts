@@ -24,7 +24,8 @@ export const THEMES: ThemeMeta[] = [
   { key: 'sakura', label: '樱花粉', swatch: '#FBF5F8' },
 ];
 
-const readTheme = (): ThemeKey => {
+/** 从 localStorage 读取主题（跨窗同步用：其他窗口改主题后本窗重读）。 */
+export const readTheme = (): ThemeKey => {
   try {
     const v = localStorage.getItem(LS_THEME);
     if (v && THEMES.some((t) => t.key === v)) return v as ThemeKey;

@@ -1,4 +1,4 @@
-//! 项目 Project CRUD IPC(P8.1 项目化升级)。
+﻿//! 项目 Project CRUD IPC(P8.1 项目化升级)。
 //!
 //! 参考 Cursor Projects 设计:
 //! - Project = 用户选本地磁盘路径 + 名字 + 可选模型覆盖 + 可选共享上下文

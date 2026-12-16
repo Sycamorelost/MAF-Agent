@@ -99,7 +99,11 @@ pub(crate) fn host_of(url: &str) -> String {
     let authority = authority.rsplit('@').next().unwrap_or(authority);
     let host = authority.split(':').next().unwrap_or("");
     let host = host.trim_end_matches('.').to_ascii_lowercase();
-    host.strip_prefix("www.").unwrap_or(&host).to_string()
+    let mut host = host.as_str();
+    while let Some(rest) = host.strip_prefix("www.") {
+        host = rest;
+    }
+    host.to_string()
 }
 
 /// URL 规范化:去 fragment、去跟踪参数、去尾部斜杠,用于跨检索式合并去重。

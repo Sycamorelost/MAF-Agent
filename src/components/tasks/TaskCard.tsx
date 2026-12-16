@@ -13,11 +13,14 @@ import {
 export function TaskCard({
   task,
   busy,
+  highlighted = false,
   onOpen,
   onPatch,
 }: {
   task: BoardTask;
   busy: boolean;
+  /** 全局搜索命中时高亮(来自 ?task= 参数) */
+  highlighted?: boolean;
   onOpen: () => void;
   onPatch: (patch: TaskPatch) => void;
 }) {
@@ -31,7 +34,7 @@ export function TaskCard({
   const deadline = deadlineLabel(task.deadline);
 
   return (
-    <article className={`tc-card is-${bucket}`}>
+    <article className={`tc-card is-${bucket}${highlighted ? ' is-highlighted' : ''}`}>
       <div className="tc-card-head">
         <button
           type="button"

@@ -71,31 +71,50 @@ export function AboutView({ appVersion }: AboutViewProps) {
         <div className="set-card-h">本次更新{appVersion ? ` · v${appVersion}` : ''}</div>
         <div className="set-card-b">
           <p>
-            <b>文学创作项目 `novel_project`：</b>
-            在工作区维护 <code>.novel/project.json</code>（人物卡 / 关系 / 世界观 / 大纲 / 章节 / 伏笔 / 文风卡），
-            <code>audit</code> 输出五类冲突表（未登记人物、伏笔未回收、时间倒序、禁用词、未登记大纲），
-            <code>ngram</code> 做本地 Dice 相似度自查并导出 AI 生成声明。
+            <b>刷新恢复重复落库修复：</b>
+            <code>chatRuntime</code> 刷新恢复时，若快照已是 done 且 meta 已清，只清理运行态不再
+            <code>appendAssistant</code>，避免同段助手回复落库两条。
           </p>
           <p>
-            <b>文献检索 `paper_search`：</b>
-            接 arXiv Atom / PubMed E-utilities / Semantic Scholar Graph 三个源，Crossref verify 返回
-            Verified / Unverified / Failed 三态；15 分钟 TTL 缓存 + 500ms 限速，不伪造元数据。
+            <b>skill_load 白名单绕过修复：</b>
+            <code>chatTools</code> 白名单为空数组时不强制加回
+            <code>skill_load</code>/<code>skill_list</code>，尊重用户禁用工具意图。
           </p>
           <p>
-            <b>未核验引用硬阻断：</b>
-            证据条目新增 <code>verified</code> 字段，正文引用 <code>[n]</code>{' '}
-            时若该条目未通过 verify → 错误级阻断，禁止在未核验时把引用当事实断言。
+            <b>decoupled 路径穿越修复：</b>
+            <code>AgentsView</code> 新增 <code>prompt_file</code>/<code>tools_file</code>
+            白名单目录校验，必须位于 <code>agents_prompts/</code> 或 <code>skills/</code> 目录下。
           </p>
           <p>
-            <b>一致性与校验：</b>
-            docChartAudit 校验 ```chart / ```echarts 围栏 JSON + 正文数字比对；公式引用双向校验；建模 / 写作 /
-            科研评测 13 题（modeling 6 + writing 4 + science 3）；统计字段强制 2 项必备（样本量 / 效应量 /
-            置信区间）。
+            <b>启动误删草稿修复：</b>
+            <code>App.tsx</code> 启动时不再自动 <code>pruneEmpty</code>，改为 Titlebar
+            手动触发，避免删掉正在 prep 的会话草稿。
           </p>
           <p>
-            <b>质量与取舍：</b>
-            拆分超限源文件统一体积预算；新增单实例（第二次启动唤起已有窗口后退出）；
-            明确不建 LaTeX/PDF 双排版避免与 docx/OMML 管线重复。
+            <b>compactTools 联网指示：</b>
+            <code>ChatComposerArea</code> compact 模式下仍传递 <code>webSearch</code>
+            状态（只读 chip），避免静默联网无 UI 指示。
+          </p>
+          <p>
+            <b>切会话误删草稿修复：</b>
+            <code>useChatSessionEffects</code> cleanup 时若会话有未发送草稿，跳过
+            <code>removeIfEmpty</code>。
+          </p>
+          <p>
+            <b>证据块围栏：</b>
+            <code>useChatSend</code> 证据块用围栏包裹，明确区分「用户问题」与「外部检索证据」。
+          </p>
+          <p>
+            <b>「回到最新进度」按钮：</b>
+            从会话正文列中央移至输入框发送区（模型选择器左侧），改为圆形按钮（32×32px），箭头居中。
+          </p>
+          <p>
+            <b>右侧纲要面板：</b>
+            从「右缘贴边短横线 + hover 浮层」改为「右侧固定宽面板（280px）」，含统计块与
+            Q/A 徽章列表。
+          </p>
+          <p>
+            <b>质量：</b>Rust 全部通过、前端 1023 passed、tsc 通过、ESLint 0 errors。
           </p>
         </div>
       </div>
@@ -124,7 +143,7 @@ export function AboutView({ appVersion }: AboutViewProps) {
             <h3 className="set-term-h">核心开源组件</h3>
             <div className="set-term-body">
               <p>
-                <b>桌面与应用框架：</b>Tauri（Apache-2.0 OR MIT），含 tray-icon 与 single-instance；@tauri-apps/api(Apache-2.0 OR MIT);React、React DOM、React
+                <b>桌面与应用框架：</b>Tauri（Apache-2.0 OR MIT），含 tray-icon、single-instance 与 global-shortcut；@tauri-apps/api(Apache-2.0 OR MIT);React、React DOM、React
                 Router、Zustand、Virtua、xterm.js(终端)、dnd-kit(拖拽分屏)(MIT);TypeScript(Apache-2.0)、Vite(MIT)。
               </p>
               <p>

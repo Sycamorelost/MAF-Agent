@@ -12,6 +12,8 @@ import {
 } from '../../lib/ipc/session';
 import { useToast } from '../../lib/useToast';
 import Toast from '../../components/Toast';
+import { useSubagentsStore } from '../../stores/subagents';
+import { deriveAutoAdvance } from './chatTodosSubagent';
 import { ChatTodosHead } from './ChatTodosHead';
 import { ChatTodosDrawer } from './ChatTodosDrawer';
 import { currentStep, todoProgress } from './chatTodosModel';
@@ -127,6 +129,13 @@ export function ChatTodos({ sessionId, onNotice, hidden = false, compact = false
 
   const inProgressId = currentStep(todos)?.id;
 
+  // 订阅当前会话子代理快照:终态子代理触发绑定 todo 自动推进(派生,不改 db)。
+  // 注意:selector 必须返回引用稳定的值,否则 zustand 浅比较判定每次都"变了"→ 死循环。
+  // 故订阅整个 bySession map(引用只在 store 更新时变),values 在组件体内按 sessionId 取。
+  const bySession = useSubagentsStore((s) => s.bySession);
+  const subagents = Object.values(bySession[sessionId] ?? {});
+  const displayTodos = deriveAutoAdvance(todos, subagents);
+
   // 有进行中任务时每秒刷新耗时;没有则不跑定时器
   useEffect(() => {
     if (!inProgressId) return;
@@ -141,13 +150,13 @@ export function ChatTodos({ sessionId, onNotice, hidden = false, compact = false
     [],
   );
 
-  if (hidden || todos.length === 0) return null;
+  if (hidden || displayTodos.length === 0) return null;
   const now = Date.now();
 
   // 有待决策时只保留一行状态:说明还有任务在跑,点击仍可展开抽屉。
   if (compact && !expanded) {
-    const progress = todoProgress(todos);
-    const step = currentStep(todos);
+    const progress = todoProgress(displayTodos);
+    const step = currentStep(displayTodos);
     const active = progress.total - progress.done;
     return (
       <div className="chat-todos is-compact">
@@ -163,7 +172,7 @@ export function ChatTodos({ sessionId, onNotice, hidden = false, compact = false
   return (
     <div className="chat-todos">
       <ChatTodosHead
-        todos={todos}
+        todos={displayTodos}
         expanded={expanded}
         controls={drawerId}
         headRef={headRef}
@@ -174,13 +183,17 @@ export function ChatTodos({ sessionId, onNotice, hidden = false, compact = false
       {expanded && (
         <ChatTodosDrawer
           drawerId={drawerId}
-          todos={todos}
+          sessionId={sessionId}
+          todos={displayTodos}
           startedAt={startedRef.current}
           changedId={changedId}
           now={now}
           refreshing={refreshing}
           onRefresh={handleManualRefresh}
           onClose={closeDrawer}
+          onPromoted={({ lifted }) =>
+            showToast(lifted > 0 ? `已提升 ${lifted} 条为目标级任务` : '已同步任务关联')
+          }
         />
       )}
       {toast && <Toast text={toast} onClose={hideToast} />}

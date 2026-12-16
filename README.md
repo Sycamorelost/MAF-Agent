@@ -4,7 +4,7 @@
 
 myAgent 是一个基于 **Tauri 2 + Rust + React 19** 的桌面应用。它不做模型托管，也不做数据中转：你填入自己的 OpenAI 兼容端点与 API Key，应用只与该端点直连；其余数据（会话、分支、记忆、笔记、附件、产物、用量）写入本地 SQLite 与纯文本文件。
 
-**当前版本**：v3.2.2
+**当前版本**：v3.2.3
 **许可证**：Apache-2.0（第三方衍生声明见 [NOTICE](NOTICE)）
 **平台**：Windows 10 / 11（64 位）
 
@@ -13,7 +13,7 @@ myAgent 是一个基于 **Tauri 2 + Rust + React 19** 的桌面应用。它不�
 ## 目录
 
 - [概述](#概述)
-- [v3.2.2 更新摘要](#v322-更新摘要)
+- [v3.2.3 更新摘要](#v323-更新摘要)
 - [功能](#功能)
 - [技术架构](#技术架构)
 - [隐私与安全](#隐私与安全)
@@ -37,7 +37,7 @@ myAgent 是一个基于 **Tauri 2 + Rust + React 19** 的桌面应用。它不�
 | 形态     | 无边框主窗口 + 托盘常驻；双击托盘图标弹出贴任务栏的窄版小窗；主窗口可并列多个会话面板（分屏工作区）                     |
 | 前端     | React 19 + TypeScript 5.8 + Vite 6 + Zustand 5 + React Router 7                                                         |
 | 后端     | Rust（edition 2024，rust-version 1.90），约 250 个 `#[tauri::command]` IPC 入口                                            |
-| 数据库   | SQLite（rusqlite bundled），迁移版本 `SCHEMA_VERSION = 54`                                                              |
+| 数据库   | SQLite（rusqlite bundled），迁移版本 `SCHEMA_VERSION = 64`                                                              |
 | 模型接入 | OpenAI 兼容协议，内置 OpenAI / DeepSeek / Kimi / 通义千问 / 智谱 GLM 模板，可自定义端点                                 |
 | 工具     | 内置约 70 个（含 `novel_project` / `paper_search` / `math_run` / `math_check`）+ 外部 MCP Server                                                          |
 | 子代理   | `delegate` / `spawn_agents` 内置；Explorer / Worker / Reviewer 三角色，整树不限 token，读写并发闸门，可选 worktree 隔离 |
@@ -47,17 +47,40 @@ myAgent 是一个基于 **Tauri 2 + Rust + React 19** 的桌面应用。它不�
 
 ---
 
+## v3.2.3 更新摘要
+
+工作链路可靠性专项修复 + UI 简洁化调整。
+
+- **刷新恢复重复落库**：避免同段助手回复落库两条。
+- **skill_load 白名单绕过**：空数组时不强制加回，尊重用户禁用意图。
+- **decoupled 路径穿越**：新增 `prompt_file`/`tools_file` 白名单目录校验。
+- **启动误删草稿**：启动时不再自动 `pruneEmpty`，改为手动触发。
+- **compactTools 联网指示**：compact 模式下仍传递联网状态（只读 chip）。
+- **切会话误删草稿**：有未发送草稿时跳过清理。
+- **证据块围栏**：明确区分「用户问题」与「外部检索证据」。
+- **Skills 保留 id 拦截**：避免与内置 agent 同名冲突。
+- **「回到最新进度」按钮**：移至输入框发送区（模型选择器左侧），改为圆形按钮。
+- **右侧纲要面板**：改为固定宽面板（280px），含统计块与 Q/A 徽章列表。
+- **质量**：Rust 全部通过、前端 1023 passed、tsc 通过、ESLint 0 errors。
+
+完整变更见[变更日志](CHANGELOG.md)。
+
+---
+
 ## v3.2.2 更新摘要
 
-能力专项升级完整落地：数学建模、文学创作、科学科研三专项 20 项里程碑全部补齐。
+工作台能力专项升级（P0-P1）完整落地：任务域接线、截止提醒、搜索补齐、消息沉淀、自动化模型节点、任务模板、重复任务与依赖、全局唤起与命令面板、会话组织。
 
-- **文学创作项目**：新增 `novel_project` 工具 + `creative/` 模块，结构化存储人物卡、关系、世界观、大纲、章节、伏笔、文风卡到 `.novel/project.json`，支持 `audit` 五类冲突表（未登记人物、伏笔未回收、时间倒序、禁用词、未登记大纲）与本地 Dice 相似度自查。
-- **文献检索与核验**：新增 `paper_search` 工具 + `research/` 模块，接 arXiv Atom / PubMed E-utilities / Semantic Scholar Graph 三个源，Crossref verify 返回 Verified / Unverified / Failed 三态；15 分钟 TTL 缓存 + 500ms 限速。
-- **未核验引用硬阻断**：`EvidenceEntry` 新增 `verified` 字段（默认 false），`docAudit` 在正文引用 `[n]` 时若该条目未核验 → **error** 级阻断，禁止在未核验时把引用当事实断言。
-- **建模 / 写作 / 科研评测**：modeling 6 题（数值层 / 图级 / 报告层断言）、writing 4 题、science 3 题；`run.mjs` VALID_CATEGORIES 含 modeling / writing / science。
-- **图表 / 公式 / 字段一致性**：docChartAudit 校验 JSON 围栏 + 正文数字比对；公式引用双向校验；`statIssues` 识别统计检验关键字时强制 2 项必备字段（样本量 n / 效应量 / 置信区间）。
-- **设计结论**：不建双排版（LaTeX/PDF 与 docx/OMML 重复度极高，docx 可导出 PDF），保留 docx + markdown 两轨。
-- **质量**：门禁全绿——cargo test 1110 passed、vitest 889 passed、evals --self-test 43/43、ESLint 0 errors、Prettier 合规、体积 2602.3 KiB / 2610 KiB。
+- **任务域接线**：任务中心内联表单（选归属会话/标题/目标/优先级）；对话页 todo 抽屉「提升为任务(N)」回写 `todos.task_id`；模型工具 `task_create / task_update / task_list` 归入会话内状态。
+- **截止提醒**：后端 `automation/deadline` 每 tick 扫描到期任务（宽限 15 分钟，限 50 条），独立开关 `deadline_notify`（默认 true），到期首次提醒写入 `reminded_at`。
+- **搜索补齐**：全局搜索新增 tasks / decisions / deliverables 三路；结果按来源分组，任务中心按 `?task=id` 锚定高亮卡，决策跳回对应会话消息。
+- **消息沉淀**：任意 AI 消息操作区提供「存为笔记」「建为任务」，笔记带来源引用，任务自动归属当前会话。
+- **自动化模型节点**：新增 `model` 节点（provider / model / prompt 必填，输出写入 `${model_output}`），单次 token 上限 clamp [1, 4096]，运行摘要写入 `automation_runs` 表。
+- **任务模板**：复用笔记模板存储，新增 `kind=task` 区分；支持"从当前清单保存为模板"与"应用模板到会话"。
+- **重复任务与依赖**：任务可配置重复规则（daily / weekday / weekly / monthly / interval），自动化 tick 补生成下一个实例；任务可设置前置依赖，前置未完成时拒绝切换为执行中状态。
+- **全局唤起与命令面板**：`Ctrl+Alt+Space` 从任意应用唤起主窗口并打开命令面板（基于 `tauri-plugin-global-shortcut`）；命令面板空查询时展示快捷动作——新建会话、记待办、前往任务中心、前往记忆库。
+- **会话组织**：会话可置顶（重启后仍在顶部）与打标签（逗号分隔），侧栏分组标题按标签下拉筛选；全局搜索支持标签 `LIKE` 命中。
+- **质量**：Rust 1325 passed、前端 1037 passed、tsc 通过、ESLint 0 errors。
 
 完整变更见[变更日志](CHANGELOG.md)。
 
@@ -93,6 +116,15 @@ myAgent 是一个基于 **Tauri 2 + Rust + React 19** 的桌面应用。它不�
 - **计划**：项目画像（包管理器、是否 monorepo、应用数）、缺失脚本提示、文件变更与模型维护的计划步骤。
 - **性能**：预览反馈、缓存命中、终端回显、面板收放等高频动作的样本统计与预算对比。
 - 面板宽度可拖拽（240–520 px），收起后由会话头按钮重新展开；辅助功能上支持 `Ctrl+K` 之外的键盘焦点环与「减少动态效果」适配。
+
+### 任务中心与会话组织
+
+- **任务中心**：按归属会话列出目标级任务（标题 / 目标 / 优先级 / 状态 / 阶段），支持内联表单新建、更新状态、删除；步骤清单（todos）可一键提升为目标级任务并回写关联。
+- **重复任务**：任务可配置重复规则（daily / weekday / weekly / monthly / interval），自动化 tick 按规则补生成下一个实例（错过只补 1 个，不堆积）。
+- **任务依赖**：任务可设置 `blocked_by` 前置任务，前置未完成时拒绝切换为执行中状态。
+- **截止提醒**：后端 `automation/deadline` 每 tick 扫描未完成的到期任务（宽限 15 分钟，限 50 条），独立开关可关闭，到期首次提醒写入 `reminded_at` 防重复。
+- **任务模板**：复用笔记模板存储，新增 `kind=task` 区分；支持"从当前清单保存为模板"与"应用模板到会话"。
+- **会话置顶与标签**：会话可置顶（重启后仍在顶部）与打标签（逗号分隔），侧栏分组标题按标签下拉筛选；全局搜索支持标签 `LIKE` 命中。
 
 ### 编程能力闭环
 
@@ -130,6 +162,21 @@ myAgent 是一个基于 **Tauri 2 + Rust + React 19** 的桌面应用。它不�
 - 整树护栏：`depth ≤ 4`、`≤ 256` 并发任务、`≤ 200` 工具轮次、deadline、读 4 / 写 1 并发闸门、worktree 写隔离、JoinSet 异常退出保护。**整树 token 不限**。
 - 运行时刷新节流：终态锁定、等态短路、action 去重，终态后不再产生 UI 更新。
 - Worker 在 worktree 隔离下执行，失败后自动回滚隔离目录并合并 diff。
+
+### 自动化工作流
+
+- 后端 `automation/runner` 支持多种节点类型：shell 命令、文件写入、HTTP 请求、等待条件、条件分支、循环、**模型节点**（`model`）。
+- **模型节点**：可配置 provider / model / prompt，输出写入 `${model_output}` 变量供后续节点引用；单次 token 上限 clamp [1, 4096]，错误显式抛出不静默重试，运行摘要写入 `automation_runs` 表。
+- **截止提醒**：`automation/deadline` 每 tick 扫描到期任务（宽限 15 分钟，限 50 条），独立开关 `deadline_notify`（默认 true），到期首次提醒写入 `reminded_at`。
+- **重复任务补生成**：`automation/recurrence` tick 按任务重复规则（daily/weekday/weekly/monthly/interval）补生成下一个实例，错过只补 1 个。
+- **运行记录**：每次运行写入 `automation_runs`（状态 / 输出摘要 / 失败原因 / 耗时 / 下次重试时间），前端可查看历史。
+
+### 消息沉淀
+
+- 任意 AI 消息操作区提供「存为笔记」「建为任务」两个动作。
+- 「存为笔记」走现有 notes 写入，正文附带来源引用（会话链接）。
+- 「建为任务」走 `task_create`，消息正文作为任务 `goal`，自动归属当前会话。
+- 来源可追溯：笔记头部带来源引用，任务带 `session_id`。
 
 ### 产物与导出
 
@@ -205,10 +252,12 @@ myAgent 是一个基于 **Tauri 2 + Rust + React 19** 的桌面应用。它不�
 - 拖拽、粘贴、选择文件与从附件中心导入，四条入口走同一解析与拦截链路（黑名单 + 可执行魔数）。
 - 附件中心支持统一预览：图片、文档、ZIP 与音视频均可在原地打开。
 
-### 全局搜索
+### 全局搜索与命令面板
 
 - `Ctrl+K` 或标题栏放大镜唤起居中搜索面板，`Esc` 或点击遮罩关闭。
-- 检索范围：会话标题、消息全文（FTS5）、`memory.md`、知识库笔记、附件解析内容（文件名 / 摘要 / 提取正文）。结果按来源分组并支持跳转定位。
+- **全局唤起**：`Ctrl+Alt+Space` 从任意应用唤起主窗口并自动打开命令面板（基于 `tauri-plugin-global-shortcut`）。
+- 检索范围：会话标题、消息全文（FTS5）、`memory.md`、知识库笔记、附件解析内容（文件名 / 摘要 / 提取正文）、任务标题/目标、决策问题/答案摘要、产物文件名/备注、会话标签（`tags LIKE`）。结果按来源分组并支持跳转定位（任务中心按 id 锚定高亮、消息锚定到具体块）。
+- **命令面板动作区**：空查询时除最近会话外，还展示快捷动作——新建会话、记待办（当前会话下创建目标级任务）、前往任务中心、前往记忆库。
 
 ### 智能体
 
@@ -462,7 +511,8 @@ data/
 
 | 快捷键               | 作用                      |
 | -------------------- | ------------------------- |
-| `Ctrl + K`           | 打开全局搜索面板          |
+| `Ctrl + K`           | 打开全局搜索 / 命令面板   |
+| `Ctrl + Alt + Space` | 全局唤起主窗口并打开命令面板 |
 | `Ctrl + S`（笔记页） | 保存笔记                  |
 | `Esc`                | 关闭搜索面板 / 取消重命名 |
 
@@ -487,7 +537,7 @@ data/
 
 | 组件                                                                                                                                                                                                                                                         | 许可证              | 用途或引用范围                                                        |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------- | --------------------------------------------------------------------- |
-| [Tauri](https://github.com/tauri-apps/tauri) / @tauri-apps/api                                                                                                                                                                                               | Apache-2.0 OR MIT   | 桌面窗口、系统能力与前后端 IPC                                        |
+| [Tauri](https://github.com/tauri-apps/tauri) / @tauri-apps/api / tauri-plugin-global-shortcut | Apache-2.0 OR MIT   | 桌面窗口、系统能力、前后端 IPC 与全局快捷键                            |
 | [React](https://github.com/facebook/react)、React DOM、[React Router](https://github.com/remix-run/react-router)、[Zustand](https://github.com/pmndrs/zustand)、[Virtua](https://github.com/inokawa/virtua)、[dnd-kit](https://github.com/clauderic/dnd-kit) | MIT                 | 界面、路由、状态、长列表与拖拽排序                                    |
 | [TypeScript](https://github.com/microsoft/TypeScript)                                                                                                                                                                                                        | Apache-2.0          | 前端类型系统                                                          |
 | [Vite](https://github.com/vitejs/vite)                                                                                                                                                                                                                       | MIT                 | 前端开发服务器与构建                                                  |

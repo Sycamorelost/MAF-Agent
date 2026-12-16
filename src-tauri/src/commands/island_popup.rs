@@ -119,7 +119,8 @@ pub fn place(
 }
 
 /// 当前横条矩形与是否竖排(物理像素)。
-fn bar_geometry(app: &AppHandle) -> Option<((i32, i32, i32, i32), (i32, i32, i32, i32), bool)> {
+type Rect = (i32, i32, i32, i32);
+fn bar_geometry(app: &AppHandle) -> Option<(Rect, Rect, bool)> {
     super::island_window::bar_geometry(app)
 }
 

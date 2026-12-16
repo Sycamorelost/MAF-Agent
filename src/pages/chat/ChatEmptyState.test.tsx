@@ -29,16 +29,18 @@ async function render(agent: AgentTemplate | null) {
 }
 
 describe('ChatEmptyState', () => {
-  it('普通空会话不渲染气泡图标与空容器', async () => {
+  it('默认空会话渲染 Obsidian 风格中央 pill 队列', async () => {
     await render(null);
-    expect(container.innerHTML).toBe('');
-    expect(container.querySelector('svg')).toBeNull();
-    expect(container.querySelector('.main-empty')).toBeNull();
+    // 标题 + 4 条示例 prompt
+    expect(container.querySelector('.main-empty')).not.toBeNull();
+    expect(container.querySelector('.main-empty-title')?.textContent).toContain('今天想做点什么');
+    expect(container.querySelectorAll('.main-empty-sug').length).toBe(4);
   });
 
-  it('保留智能体明确配置的开场白', async () => {
+  it('智能体绑定分支不混入默认示例', async () => {
     await render({ opening_message: '我是本次任务的助手' } as AgentTemplate);
     expect(container.textContent).toBe('我是本次任务的助手');
     expect(container.textContent).not.toContain('开始你的第一段对话吧');
+    expect(container.textContent).not.toContain('今天想做点什么');
   });
 });

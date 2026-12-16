@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+﻿import { invoke } from '@tauri-apps/api/core';
 
 // ============ websearch(通用联网搜索;P0 自 research 迁出,IPC 名不变)============
 

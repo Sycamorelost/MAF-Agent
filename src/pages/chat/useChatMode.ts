@@ -39,9 +39,7 @@ export function useChatMode(sessionId: string | undefined, session: SessionRow |
         try {
           if (!(await bindWorkspace(sessionId))) return;
         } catch {
-          useChatRunsStore
-            .getState()
-            .setError(sessionId, '选择工作区失败，未切换到 Task 模式');
+          useChatRunsStore.getState().setError(sessionId, '选择工作区失败，未切换到 Task 模式');
           return;
         }
       }
@@ -55,5 +53,21 @@ export function useChatMode(sessionId: string | undefined, session: SessionRow |
     },
     [sessionId, mode, hasWorkspace],
   );
-  return { mode, changeMode };
+  /**
+   * 计划模式(D-05):只读闸门开关。仅在 Task 模式下有意义,
+   * 写库成功后才更新界面;失败保留原状态并提示。
+   */
+  const planMode = !!session?.plan_mode;
+  const changePlanMode = useCallback(
+    async (next: boolean) => {
+      if (!sessionId || next === planMode) return;
+      try {
+        await useSessionsStore.getState().setPlanMode(sessionId, next);
+      } catch {
+        useChatRunsStore.getState().setError(sessionId, '计划模式切换未保存，请重试');
+      }
+    },
+    [sessionId, planMode],
+  );
+  return { mode, changeMode, planMode, changePlanMode };
 }

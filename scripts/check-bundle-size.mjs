@@ -16,17 +16,15 @@ import { existsSync } from 'node:fs';
 
 /** 单位 KiB(gzip)。更新预算时先跑 --report。 */
 const BUDGET = {
-  totalJs: 2610,
+  totalJs: 2340,
   totalCss: 60,
-  largestChunk: 520,
+  largestChunk: 180,
   /** 路由入口 chunk 预算:页面级代码不应无限膨胀(第三方可视化库走独立 vendor chunk)。 */
   routeChunk: 120,
 };
 
 /** 路由 chunk 例外登记(只降不升):文件名前缀 → 当前预算。新增页面默认受 120 KiB 约束。 */
-const ROUTE_EXCEPTIONS = {
-  WorkspacePage: 150,
-};
+const ROUTE_EXCEPTIONS = {};
 
 const root = resolve(process.cwd());
 const dist = join(root, 'dist');

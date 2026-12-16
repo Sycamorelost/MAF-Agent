@@ -45,6 +45,7 @@ pub(super) const GROUPS: &[(&str, &[&str])] = &[
         "test",
         &["test_run", "debug_run", "task_output", "task_stop"],
     ),
+    ("task", &["task_create", "task_update", "task_list"]),
     ("math", &["math_run", "math_check"]),
     ("creative", &["novel_project"]),
     ("research", &["paper_search"]),
@@ -142,6 +143,10 @@ pub(super) const TRIGGERS: &[(&str, &[&str])] = &[
         ],
     ),
     ("batch", &["大文件", "几十万", "分批写"]),
+    (
+        "task",
+        &["目标级任务", "建任务", "任务卡", "里程碑", "截止时间", "任务进度"],
+    ),
     (
         "memory",
         &["记忆", "记住", "remember", "之前说过", "长期偏好"],

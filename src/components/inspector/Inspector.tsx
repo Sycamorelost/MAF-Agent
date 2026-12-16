@@ -1,4 +1,4 @@
-//! 检查器面板:工具流水 / 终端 / 运行 / 计划 / 性能 五个页签。
+//! 检查器面板:工具流水 / 终端 / 运行 / 计划 / 场景 / 性能 / 评审 / Git 页签。
 //! 只作为工作区分屏面板使用(不再有侧边栏形态),宽度与开合由分割树负责。
 
 import { useEffect, useMemo, useState } from 'react';
@@ -17,8 +17,9 @@ import { OutlineCard } from '../scenario/OutlineCard';
 import { EvidenceCard } from '../scenario/EvidenceCard';
 import { MilestoneCard } from '../scenario/MilestoneCard';
 import { ReviewCard } from './ReviewCard';
+import { GitPanel } from './GitPanel';
 
-type InspTab = 'tools' | 'terminal' | 'run' | 'plan' | 'scenario' | 'perf' | 'review';
+type InspTab = 'tools' | 'terminal' | 'run' | 'plan' | 'scenario' | 'perf' | 'review' | 'git';
 
 const TAB_KEY = 'wbinspector.tab';
 
@@ -33,7 +34,8 @@ export function Inspector({ sessionId }: { sessionId: string }) {
       saved === 'plan' ||
       saved === 'scenario' ||
       saved === 'perf' ||
-      saved === 'review'
+      saved === 'review' ||
+      saved === 'git'
     ) {
       return saved;
     }
@@ -83,9 +85,7 @@ export function Inspector({ sessionId }: { sessionId: string }) {
     <aside className="wb-inspector is-embedded" aria-label="检查器">
       <div className="wb-inspector-head">
         <span className="wb-inspector-title">检查器</span>
-        <span className="wb-inspector-count">
-          {tab === 'tools' ? data.traces.length : ''}
-        </span>
+        <span className="wb-inspector-count">{tab === 'tools' ? data.traces.length : ''}</span>
       </div>
 
       <div className="wb-inspector-tabs" role="tablist">
@@ -152,6 +152,15 @@ export function Inspector({ sessionId }: { sessionId: string }) {
         >
           评审
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'git'}
+          className={`wb-inspector-tab${tab === 'git' ? ' active' : ''}`}
+          onClick={() => selectTab('git')}
+        >
+          Git
+        </button>
       </div>
 
       {/* 页签面板保持挂载,切页签只切可见性。
@@ -198,11 +207,7 @@ export function Inspector({ sessionId }: { sessionId: string }) {
       >
         <div className="dwb-stack">
           <ScenarioPresets sessionId={sessionId} />
-          <OutlineCard
-            sessionId={sessionId}
-            lastMessageId={lastAssistantId}
-            artifactPaths={artifactPaths}
-          />
+          <OutlineCard sessionId={sessionId} lastMessageId={lastAssistantId} artifactPaths={artifactPaths} />
           <EvidenceCard sessionId={sessionId} latestReply={latestReply} />
           <MilestoneCard sessionId={sessionId} />
         </div>
@@ -219,6 +224,13 @@ export function Inspector({ sessionId }: { sessionId: string }) {
       >
         {/* N4:变更 / 风险 / 证据(检查点 + 静态扫描 + 工具日志) */}
         <ReviewCard sessionId={sessionId} />
+      </div>
+      <div
+        className={`wb-inspector-body${enteringTab === 'git' ? ' tab-enter' : ''}`}
+        style={tab === 'git' ? undefined : { display: 'none' }}
+      >
+        {/* D-03:本地 Git 状态 / 差异 / 暂存 / 提交 / 分支 / stash / blame */}
+        <GitPanel sessionId={sessionId} visible={tab === 'git'} />
       </div>
     </aside>
   );

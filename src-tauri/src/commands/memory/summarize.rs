@@ -79,6 +79,7 @@ pub async fn summarize_memory(
         &input.model,
         input.custom_base_url.as_deref(),
         input.custom_display_name.as_deref(),
+        false,
     )?;
     let req = crate::provider::ChatRequest {
         model: input.model.clone(),

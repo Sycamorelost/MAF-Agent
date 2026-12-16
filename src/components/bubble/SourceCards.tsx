@@ -11,7 +11,15 @@ export function SourceCards({
   raw: string | null;
   onSaveSources?: (sources: SourceItem[]) => void;
 }) {
-  const [saved, setSaved] = useState(false);
+  // L4 修复:用 raw hash 作为 key,重挂后恢复 saved 状态,避免重复存入
+  const savedKey = raw ? 'maf-src-saved:' + btoa(unescape(encodeURIComponent(raw))).slice(0, 32) : '';
+  const [saved, setSaved] = useState(() => {
+    try {
+      return savedKey ? localStorage.getItem(savedKey) === '1' : false;
+    } catch {
+      return false;
+    }
+  });
   const [open, setOpen] = useState(false);
   if (!raw) return null;
   let sources: SourceItem[] = [];
@@ -49,6 +57,11 @@ export function SourceCards({
             onClick={() => {
               onSaveSources(sources);
               setSaved(true);
+              try {
+                localStorage.setItem(savedKey, '1');
+              } catch {
+                /* ignore */
+              }
             }}
             title="将来源摘要写入 memory.md 资料节"
           >

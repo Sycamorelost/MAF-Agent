@@ -8,6 +8,9 @@ export const EMPTY_RESULTS: SearchResults = {
   memory: [],
   notes: [],
   attachments: [],
+  tasks: [],
+  decisions: [],
+  deliverables: [],
 };
 
 interface SearchState {
@@ -32,6 +35,12 @@ export function useSearchAll(query: string, delay = 250): SearchState {
     const kw = query.trim();
     const id = ++seq.current;
     if (!kw) {
+      setState({ res: EMPTY_RESULTS, loading: false, error: null });
+      return;
+    }
+    // 非 Tauri 环境(纯浏览器/测试)没有 __TAURI_INTERNALS__,invoke 不可用;
+    // 降级为空结果不报错,避免搜索框显示"搜索失败"。
+    if (!('__TAURI_INTERNALS__' in window)) {
       setState({ res: EMPTY_RESULTS, loading: false, error: null });
       return;
     }

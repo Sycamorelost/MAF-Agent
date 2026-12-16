@@ -245,14 +245,22 @@ pub(super) fn row_to_entry(r: &rusqlite::Row<'_>) -> rusqlite::Result<Entry> {
     })
 }
 
+/// 读取后解密正文字段(未加密值原样返回;错密钥报错不静默)。
+fn decode_entry(mut entry: Entry) -> Result<Entry, String> {
+    entry.content = crate::field_crypt::reveal(&entry.content)?;
+    Ok(entry)
+}
+
 pub fn get(conn: &Connection, id: i64) -> Result<Option<Entry>, String> {
-    conn.query_row(
-        &format!("SELECT {ENTRY_COLS} FROM memory_entries WHERE id=?1"),
-        params![id],
-        row_to_entry,
-    )
-    .optional()
-    .map_err(|e| e.to_string())
+    let row = conn
+        .query_row(
+            &format!("SELECT {ENTRY_COLS} FROM memory_entries WHERE id=?1"),
+            params![id],
+            row_to_entry,
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    row.map(decode_entry).transpose()
 }
 
 /// 列出条目。query 非空时按标题/正文模糊匹配;status=none 表示不过滤,
@@ -284,18 +292,33 @@ pub fn list(
             sql.push_str(&format!(" AND status=?{}", args.len()));
         }
     }
-    if let Some(q) = query.filter(|q| !q.trim().is_empty()) {
-        args.push(format!("%{}%", q.trim()));
+    // 加密开启时正文已不是明文,SQL LIKE 会全部落空:改为读取后内存过滤,
+    // 保证开启加密不牺牲记忆检索。
+    let needle = query
+        .filter(|q| !q.trim().is_empty())
+        .map(|q| q.trim().to_lowercase());
+    let encrypted = crate::field_crypt::enabled();
+    if let Some(q) = needle.as_ref().filter(|_| !encrypted) {
+        args.push(format!("%{q}%"));
         let idx = args.len();
         sql.push_str(&format!(" AND (title LIKE ?{idx} OR content LIKE ?{idx})"));
     }
     sql.push_str(" ORDER BY pinned DESC, status='candidate' DESC, kind, updated DESC, id DESC");
     let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
-    let rows = stmt
+    let collected = stmt
         .query_map(rusqlite::params_from_iter(args), row_to_entry)
         .map_err(|e| e.to_string())?;
-    rows.collect::<rusqlite::Result<Vec<_>>>()
-        .map_err(|e| e.to_string())
+    let mut rows: Vec<Entry> = collected
+        .collect::<rusqlite::Result<_>>()
+        .map_err(|e| e.to_string())?;
+    drop(stmt);
+    for row in &mut rows {
+        row.content = crate::field_crypt::reveal(&row.content)?;
+    }
+    if let Some(q) = needle.as_ref().filter(|_| encrypted) {
+        rows.retain(|e| e.title.to_lowercase().contains(q) || e.content.to_lowercase().contains(q));
+    }
+    Ok(rows)
 }
 
 // 写入与元数据分别拆到子模块,对外 API 保持 `entries::xxx` 不变。

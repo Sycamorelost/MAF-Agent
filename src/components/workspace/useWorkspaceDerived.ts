@@ -4,7 +4,6 @@
 import { useMemo } from 'react';
 
 import type { PaneNode } from '../../lib/workspace/tree';
-import type { TabInfo } from './TabStrip';
 
 export interface InspectorEntry {
   key: string;
@@ -15,7 +14,6 @@ export interface InspectorEntry {
 
 export function useWorkspaceDerived(
   leaves: PaneNode[],
-  tabOrder: string[],
   sessions: { id: string; title: string }[],
 ) {
   const paneMap = useMemo(() => new Map(leaves.map((n) => [n.id, n])), [leaves]);
@@ -45,25 +43,5 @@ export function useWorkspaceDerived(
     [leaves, sessions, inspectorSessionIds],
   );
 
-  const tabs = useMemo<TabInfo[]>(
-    () =>
-      tabOrder
-        .map((id) => paneMap.get(id))
-        .filter((n): n is PaneNode => !!n)
-        .map((n) => {
-          if (n.pane.kind === 'doc') {
-            return { id: n.id, kind: 'doc', title: n.pane.doc?.name ?? '文件' };
-          }
-          const sessionTitle = n.pane.sessionId
-            ? sessions.find((s) => s.id === n.pane.sessionId)?.title || '未命名会话'
-            : '';
-          if (n.pane.kind === 'inspector') {
-            return { id: n.id, kind: 'inspector', title: `检查器 · ${sessionTitle || '未绑定'}` };
-          }
-          return { id: n.id, kind: 'session', title: sessionTitle || '选择会话' };
-        }),
-    [tabOrder, paneMap, sessions],
-  );
-
-  return { paneMap, inspectorSessionIds, inspectorItems, tabs };
+  return { paneMap, inspectorSessionIds, inspectorItems };
 }
