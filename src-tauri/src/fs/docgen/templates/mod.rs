@@ -84,7 +84,7 @@ pub fn spec_of(id: &str) -> TemplateSpec {
     match lookup(id).map(|t| t.id).unwrap_or("general") {
         "thesis" => thesis::SPEC,
         "book" => book::SPEC,
-        "modeling" => modeling::SPEC,
+        "modeling" | "modeling_outstanding" => modeling::SPEC,
         _ => TemplateSpec::DEFAULT,
     }
 }
@@ -140,6 +140,7 @@ const TEMPLATES: &[Template] = &[
     thesis::TEMPLATE,
     book::TEMPLATE,
     modeling::TEMPLATE,
+    modeling::TEMPLATE_OUTSTANDING,
     Template {
         id: "lab",
         name: "实验报告",
@@ -299,6 +300,7 @@ pub fn lookup(id: &str) -> Option<&'static Template> {
         "学位论文" | "毕业论文" | "thesis" => "thesis",
         "书稿" | "图书" | "book" => "book",
         "数学建模" | "建模" | "建模论文" | "modeling" => "modeling",
+        "数学建模o奖" | "建模o奖" | "modeling_outstanding" | "outstanding" => "modeling_outstanding",
         "实验" | "实验报告" | "experiment" => "lab",
         "实践" | "调研" | "调研报告" | "practice" | "report" => "practice",
         "总结" | "工作总结" | "work_summary" => "summary",

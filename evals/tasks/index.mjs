@@ -10,6 +10,9 @@ import { processTasks } from './process.mjs';
 import { modelingLpTasks } from './modeling-lp.mjs';
 import { modelingStatsTasks } from './modeling-stats.mjs';
 import { modelingNumericTasks } from './modeling-numeric.mjs';
+import { modelingMultiTaskCTasks } from './modeling-multi-task-c.mjs';
+import { modelingMultiTaskATasks } from './modeling-multi-task-a.mjs';
+import { modelingSummarySheetTasks } from './modeling-summary-sheet.mjs';
 import { writingTasks } from './writing.mjs';
 import { scienceTasks } from './science.mjs';
 
@@ -26,6 +29,9 @@ export const tasks = [
   ...modelingLpTasks,
   ...modelingStatsTasks,
   ...modelingNumericTasks,
+  ...modelingMultiTaskCTasks,
+  ...modelingMultiTaskATasks,
+  ...modelingSummarySheetTasks,
   ...writingTasks,
   ...scienceTasks,
 ];

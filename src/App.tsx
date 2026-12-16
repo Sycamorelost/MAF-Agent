@@ -183,9 +183,11 @@ function MainApp() {
   );
 }
 
-/** 首启预热提示:后端自启 MCP 组件期间(首次安装 npx 拉包)右下角显示初始化状态,完成即消失。 */
+/** 首启预热提示:后端自启 MCP 组件期间(首次安装 npx 拉包)右下角显示初始化状态,完成即消失。
+ *  渐变式缩放:出现时 scale(0.92)+opacity(0) 渐入;消失时先渐出再卸载,避免瞬切。 */
 function BootstrapHint() {
   const [show, setShow] = useState(false);
+  const [hiding, setHiding] = useState(false);
   useEffect(() => {
     let disposed = false;
     let delayTimer = 0;
@@ -198,14 +200,19 @@ function BootstrapHint() {
         delayTimer = window.setTimeout(() => {
           if (disposed) return;
           setShow(true);
-          safetyTimer = window.setTimeout(() => setShow(false), 600_000);
+          safetyTimer = window.setTimeout(() => {
+            setHiding(true);
+            window.setTimeout(() => setShow(false), 300);
+          }, 600_000);
         }, 3000);
       })
       .catch(() => {});
     void listen('bootstrap_done', () => {
       window.clearTimeout(delayTimer);
       window.clearTimeout(safetyTimer);
-      setShow(false);
+      // 先播渐出动画(300ms),再卸载元素
+      setHiding(true);
+      window.setTimeout(() => setShow(false), 300);
     }).then((f) => {
       unDone = f;
     });
@@ -218,7 +225,7 @@ function BootstrapHint() {
   }, []);
   if (!show) return null;
   return (
-    <div className="boot-hint" role="status">
+    <div className={`boot-hint${hiding ? ' hiding' : ''}`} role="status">
       <span className="boot-spinner" aria-hidden="true" />
       正在初始化组件…
     </div>
@@ -237,6 +244,12 @@ export default function App() {
   useEffect(() => {
     // 托盘菜单 / 状态岛只需要自身样式,不做会话/Provider 初始化
     if (label === 'tray-menu' || label === 'island') return;
+    // 主窗口启动时清掉遗留空会话(5 分钟宽限,避免误删刚创建还没发消息的会话)
+    // 主窗冷启动:给根节点加 boot-anim 类,触发渐变式缩放渐入(400ms),动画结束即移除
+    if (label === 'main') {
+      document.documentElement.classList.add('boot-anim');
+      window.setTimeout(() => document.documentElement.classList.remove('boot-anim'), 500);
+    }
     // 应用名称固定为 myAgent;显式同步原生标题栏,避免任务栏/Alt-Tab 显示 dev server 地址
     // 文档窗/多会话窗用各自的原生标题,不能被主窗名称覆盖
     if (label === 'main') {

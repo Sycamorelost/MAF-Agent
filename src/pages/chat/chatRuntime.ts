@@ -308,7 +308,7 @@ export async function runChatStream(params: RunChatStreamParams): Promise<void> 
   writeMeta(sessionId, { runId, model: params.model, providerId: params.providerId, sourcesJson });
 
   try {
-    const tools = await collectSessionTools(params.agent, sessionId);
+    const tools = await collectSessionTools(params.agent, sessionId, params.mode);
     // 工具收集期间用户点了停止:不发起请求(interrupted 覆盖「后端尚未登记」的情况)
     if (pendingCancels.delete(sessionId) || run.interrupted || !runs.has(runId)) {
       abandon(run);

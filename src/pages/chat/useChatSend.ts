@@ -10,7 +10,7 @@ import { cancelChatRun } from './chatRuntime';
 import type { AttachmentMeta, AgentTemplate, MessageRow, MemoryStrategy, SessionRow } from '../../lib/ipc';
 import * as ipc from '../../lib/ipc';
 import { composeSystemPrompt, compressMemoryIfOverBudget } from './memoryContext';
-import { withBase } from '../../lib/systemPrompt';
+import { withBaseForMode } from '../../lib/systemPrompt';
 import { buildUserContent, buildSendHistory, rebuildSendHistory, formatDocManifest } from './attachments';
 import { useChatSettings } from './useChatSettings';
 import { useChatStream } from './useChatStream';
@@ -112,13 +112,14 @@ export function useChatSend({
     (memBody: string, strategy: MemoryStrategy): string => {
       const core = session?.system_prompt?.trim() || '';
       // Base 分层:人格来自会话/智能体提示,系统层追加身份锚 + 物理契约。
+      // 双流程:chat 用精简契约(不含 shell/工程交付),task 用全量契约。
       // 顺序按「稳定 → 易变」:文档清单在前、记忆注入在后,
       // 记忆更新时只失效尾部,保留更长的可缓存前缀。
-      const sys = withBase(core);
+      const sys = withBaseForMode(core, mode);
       const stable = docManifest ? `${sys}\n\n${docManifest}` : sys;
       return composeSystemPrompt(stable, memBody, strategy);
     },
-    [session?.system_prompt, docManifest],
+    [session?.system_prompt, docManifest, mode],
   );
   const buildSystem = useCallback(
     (): string => buildSystemWith(memoryBody, session?.memory_injection_strategy ?? 'hybrid'),
@@ -278,15 +279,19 @@ export function useChatSend({
       if (prepCancelRef.current) throw new PrepCancelled();
       // 3. 记忆注入以后端 memory_compose 为准(项目/会话/全局三层 + 预算裁剪);
       //    失败时回退到本地 memory.md 正文,保证发送不被记忆服务阻断。
+      //    优化:chat 模式纯闲聊(消息短且无工具需求)跳过记忆注入,省 token。
       let memText = memoryBody;
-      try {
-        const composed = await ipc.memoryCompose(
-          sessionId,
-          session?.memory_injection_strategy ?? 'hybrid',
-        );
-        memText = composed.text;
-      } catch {
-        // 保持回退
+      const isChitChat = mode === 'chat' && llmContent.length < 100;
+      if (!isChitChat) {
+        try {
+          const composed = await ipc.memoryCompose(
+            sessionId,
+            session?.memory_injection_strategy ?? 'hybrid',
+          );
+          memText = composed.text;
+        } catch {
+          // 保持回退
+        }
       }
       await runStream(buildHistory({ content: llmContent, images }, memText), sources);
       // N2:本轮写过文件就自动落一个检查点(后端无写入直接返回 null,零开销)

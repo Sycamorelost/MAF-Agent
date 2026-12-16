@@ -120,7 +120,8 @@ export function ChatComposerArea({
         // M5 修复:compactTools 时 webSearch 仍传递状态,但 onToggle 为 undefined(只读 chip)
         webSearch={session?.web_search_enabled ?? false}
         onToggleWebSearch={showFullTools ? onToggleWebSearch : undefined}
-        mode={{ value: mode, onChange: onChangeMode }}
+        // 小窗(compactTools)锁死 chat 模式:不传 mode,彻底隐藏切换器
+        mode={showFullTools ? { value: mode, onChange: onChangeMode } : null}
         model={{
           name: current ? current.model : '未配置模型',
           full: current ? `${current.providerId}/${current.model}` : '未配置模型',

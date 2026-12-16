@@ -4,6 +4,28 @@
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-16
+
+Chat / Task 双流程分流 + token 开销优化。无破坏性变更。
+
+### 新增
+
+- **Chat / Task 双流程分流**：`withBaseForMode` 按模式组装系统提示——chat 用精简物理契约（不含 shell/工程交付/400 行规范），task 用全量契约 + 工程门控（TASK_GATE）。
+- **Chat 工具 schema 裁剪**：chat 模式白名单从 19 个减至 2 个（`present` + `get_now`），闲聊不注入本机工具 schema，省 ~5-8K token。
+- **Chat 思考降级**：`resolveReasoningEffort` chat 模式从 medium 降为 low，task 保持 ultra。
+- **闲聊跳过记忆注入**：chat 模式短消息（<100 字）跳过 `memoryCompose`。
+- **小窗锁 Chat**：`PopoutApp` 新建会话显式 `setMode(id, 'chat')`。
+- **启动动画渐变缩放**：`boot-hint` 改为 scale+opacity 400ms 缓动渐入，主窗 `app-boot-zoom` 整窗渐入。
+- **Task 工程门控**：`task_gate.md` 注入 task 模式系统提示——Write Gate / Test Gate / Deliver Gate。
+- **结构化错误信封**：`errorEnvelope.ts` 把自由文本错误映射为 {code, category, remediation, correlationId}。
+- **计划 digest 校验**：`planDigest.ts` 内容哈希 + localStorage 持久化，检测 dev_plan 外部修改。
+- **Skill 质量门禁**：`skillQuality.ts` 三维评分（metadata/documentation/security）+ 安全风险 flags。
+
+### 变更
+
+- **前后端白名单对齐**：`tool_spec/mod.rs` 补齐 `skill_list`/`web_search` 与前端一致。
+- **chat 模式开销**：从 ~12.6K token 降至 ~2K 以内。
+
 ## [3.2.3] - 2026-12-16
 
 工作链路可靠性专项修复 + UI 简洁化调整。无破坏性变更。

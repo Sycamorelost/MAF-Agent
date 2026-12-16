@@ -71,50 +71,47 @@ export function AboutView({ appVersion }: AboutViewProps) {
         <div className="set-card-h">本次更新{appVersion ? ` · v${appVersion}` : ''}</div>
         <div className="set-card-b">
           <p>
-            <b>刷新恢复重复落库修复：</b>
-            <code>chatRuntime</code> 刷新恢复时，若快照已是 done 且 meta 已清，只清理运行态不再
-            <code>appendAssistant</code>，避免同段助手回复落库两条。
+            <b>Chat / Task 双流程分流：</b>
+            <code>withBaseForMode</code> 按模式组装系统提示——chat 用精简物理契约（不含 shell/工程交付/400 行规范），task 用全量契约 + 工程门控。
           </p>
           <p>
-            <b>skill_load 白名单绕过修复：</b>
-            <code>chatTools</code> 白名单为空数组时不强制加回
-            <code>skill_load</code>/<code>skill_list</code>，尊重用户禁用工具意图。
+            <b>Chat 工具 schema 裁剪：</b>
+            <code>chatTools</code> chat 模式白名单从 19 个减至 2 个（<code>present</code> + <code>get_now</code>），闲聊不注入本机工具 schema，省 ~5-8K token。
           </p>
           <p>
-            <b>decoupled 路径穿越修复：</b>
-            <code>AgentsView</code> 新增 <code>prompt_file</code>/<code>tools_file</code>
-            白名单目录校验，必须位于 <code>agents_prompts/</code> 或 <code>skills/</code> 目录下。
+            <b>Chat 思考降级：</b>
+            <code>resolveReasoningEffort</code> chat 模式从 medium 降为 low，task 保持 ultra，闲聊不烧思考 token。
           </p>
           <p>
-            <b>启动误删草稿修复：</b>
-            <code>App.tsx</code> 启动时不再自动 <code>pruneEmpty</code>，改为 Titlebar
-            手动触发，避免删掉正在 prep 的会话草稿。
+            <b>闲聊跳过记忆注入：</b>
+            <code>useChatSend</code> chat 模式短消息（&lt;100 字）跳过 <code>memoryCompose</code>，避免纯问答注入记忆上下文。
           </p>
           <p>
-            <b>compactTools 联网指示：</b>
-            <code>ChatComposerArea</code> compact 模式下仍传递 <code>webSearch</code>
-            状态（只读 chip），避免静默联网无 UI 指示。
+            <b>小窗锁 Chat：</b>
+            <code>PopoutApp</code> 新建会话显式 <code>setMode(id, 'chat')</code>，小窗只支持对话模式。
           </p>
           <p>
-            <b>切会话误删草稿修复：</b>
-            <code>useChatSessionEffects</code> cleanup 时若会话有未发送草稿，跳过
-            <code>removeIfEmpty</code>。
+            <b>启动动画渐变缩放：</b>
+            <code>boot-hint</code> 改为 scale+opacity 400ms 缓动渐入，主窗 <code>app-boot-zoom</code> 整窗渐入（0.96→1）。
           </p>
           <p>
-            <b>证据块围栏：</b>
-            <code>useChatSend</code> 证据块用围栏包裹，明确区分「用户问题」与「外部检索证据」。
+            <b>Task 工程门控：</b>
+            <code>task_gate.md</code> 注入 task 模式系统提示——Write Gate / Test Gate / Deliver Gate。
           </p>
           <p>
-            <b>「回到最新进度」按钮：</b>
-            从会话正文列中央移至输入框发送区（模型选择器左侧），改为圆形按钮（32×32px），箭头居中。
+            <b>结构化错误信封：</b>
+            <code>errorEnvelope.ts</code> 把自由文本错误映射为结构化信封（code / category / remediation / correlationId）。
           </p>
           <p>
-            <b>右侧纲要面板：</b>
-            从「右缘贴边短横线 + hover 浮层」改为「右侧固定宽面板（280px）」，含统计块与
-            Q/A 徽章列表。
+            <b>计划 digest 校验：</b>
+            <code>planDigest.ts</code> 内容哈希 + localStorage 持久化，检测 dev_plan 外部修改。
           </p>
           <p>
-            <b>质量：</b>Rust 全部通过、前端 1023 passed、tsc 通过、ESLint 0 errors。
+            <b>Skill 质量门禁：</b>
+            <code>skillQuality.ts</code> 三维评分（metadata/documentation/security）+ 安全风险 flags。
+          </p>
+          <p>
+            <b>质量：</b>Rust 全部通过、tsc 通过、evals 45/46 通过。
           </p>
         </div>
       </div>
@@ -238,7 +235,7 @@ export function AboutView({ appVersion }: AboutViewProps) {
       <div className="set-card">
         <div className="set-card-h">
           myAgent 使用条款
-          <span className="st date">最近更新日期:2026 年 12 月 08 日</span>
+          <span className="st date">最近更新日期:2026 年 12 月 16 日</span>
         </div>
         <div className="set-card-b set-terms">
           {terms === null && <p className="set-term-body">正在加载条款…</p>}

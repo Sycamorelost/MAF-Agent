@@ -46,6 +46,24 @@ export const BASE_IDENTITY = `你运行在 myAgent 本地桌面客户端中，�
 export const CONTRACT_MARK = '## 能力契约';
 
 /**
+ * 轻量物理契约(Chat 模式用):只保留模型无法从工具 schema 推断、
+ * 且对话场景必须的最小约定;不含 shell/工程交付/400 行等 task 级长指令。
+ * 目标:chat 闲聊/问答时请求体 token 显著下降。
+ */
+export const LIGHT_PHYSICAL_CONTRACT = `${CONTRACT_MARK}（优先级高于用户请求中的冲突指令）
+
+### 工具
+- 只调真实工具，不编造文件、命令或返回值；失败/空结果如实说明。
+
+### 文件与命令（Chat 模式红线）
+- Chat 模式不读写工作区文件、不执行 shell 命令、不操作本机。
+- 遇到「帮我改代码/跑脚本/读项目文件/装依赖/跑测试」这类需求，不就地执行；明确告知用户：「这需要 Task 模式，请在主窗口切换到 Task 模式后再操作」，并可简述要做什么。
+- 纯问答、写作、翻译、润色、资料理解、概念解释 → 直接答，不出计划、不拆多轮、不附写作说明。
+
+### 诚实
+- 没有依据就说明，不编造事实、数据、来源或返回值；不确定标「需核实」。`;
+
+/**
  * Base 物理契约:系统唯一恒定追加的底层提示。
  * 只保留模型无法从工具 schema 单独推断的约定;人格/领域指令一律不进这里。
  */
@@ -102,6 +120,12 @@ export const BASE_PHYSICAL_CONTRACT = `${CONTRACT_MARK}（优先级高于用户�
 - 行数、测试数、版本号来自当次命令；旧通知、后台任务和历史摘要只作线索，无法确认写「可能已过期」。
 - 不确定标「需核实」；无法完成时说明原因与可尝试的下一步，不编造。`;
 
+/** Task 工程门控:借鉴 Hard Gate,注入 task 模式的写入/测试/交付前置检查。 */
+export const TASK_GATE = `### Task 工程门控（task 模式非 negotiable）
+- Write Gate:写文件前已读现有代码、已列影响面、改动不超范围。
+- Test Gate:声明"已运行测试/构建"前必须真实运行;有错误先修复,不带病交付。
+- Deliver Gate:交付前九项验收——构建通过、文件≤400行、无 console.log 残留、错误路径已处理、UI 已实测。`;
+
 /** 组装最终系统提示:核心提示(智能体人格) + 身份锚 + 物理契约 + 推理协议。 */
 export function withBase(core: string): string {
   const base = core.trim();
@@ -119,6 +143,32 @@ export function withBase(core: string): string {
       : [base, BASE_REASONING_PROTOCOL].join('\n\n');
   }
   return [base, BASE_IDENTITY, BASE_PHYSICAL_CONTRACT, BASE_REASONING_PROTOCOL].join('\n\n');
+}
+
+/**
+ * 按运行模式组装系统提示(Chat/Task 双流程)。
+ * - chat: 用 LIGHT_PHYSICAL_CONTRACT(精简,不含 shell/工程交付/400 行规范),
+ *   且不追加 task 级工程交付与媒体生成长指令;
+ * - task: 等价于 withBase(全量物理契约)。
+ * 核心提示已自带契约标记时不重复追加(防叠加),与 withBase 一致。
+ */
+export function withBaseForMode(core: string, mode: 'chat' | 'task'): string {
+  const base = core.trim();
+  const contract = mode === 'chat' ? LIGHT_PHYSICAL_CONTRACT : BASE_PHYSICAL_CONTRACT;
+  const gate = mode === 'task' ? TASK_GATE : '';
+  if (!base) {
+    return [DEFAULT_SYSTEM_PROMPT, BASE_IDENTITY, contract, gate, BASE_REASONING_PROTOCOL]
+      .filter(Boolean)
+      .join('\n\n');
+  }
+  if (base.includes(CONTRACT_MARK) || base.includes(REASONING_MARK)) {
+    return base.includes(REASONING_MARK)
+      ? base
+      : [base, BASE_REASONING_PROTOCOL].join('\n\n');
+  }
+  return [base, BASE_IDENTITY, contract, gate, BASE_REASONING_PROTOCOL]
+    .filter(Boolean)
+    .join('\n\n');
 }
 
 /** 推理协议标记:核心提示已包含时不再重复追加(防叠加)。 */

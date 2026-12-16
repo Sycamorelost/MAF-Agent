@@ -75,6 +75,8 @@ function PopoutApp() {
       try {
         const { id } = await ipc.createSession('', '');
         if (!alive) return;
+        // 小窗锁死 chat 模式:显式落库,防止被推断为 task
+        await useSessionsStore.getState().setMode(id, 'chat').catch(() => {});
         await useSessionsStore.getState().refresh();
         if (!alive) return;
         void nav(`/chat/${id}`, { replace: true });
@@ -165,6 +167,7 @@ function PopoutApp() {
     setShowDropdown(false);
     try {
       const { id } = await ipc.createSession('', '');
+      await useSessionsStore.getState().setMode(id, 'chat').catch(() => {});
       await useSessionsStore.getState().refresh();
       localStorage.setItem('popout_last_session', id);
       void nav(`/chat/${id}`, { replace: true });

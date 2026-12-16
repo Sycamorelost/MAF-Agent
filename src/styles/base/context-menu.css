@@ -66,6 +66,7 @@
 .ctx-path-item.disabled{opacity:.75}
 
 /* ---------- 首启预热提示(后端自启组件期间右下角浮层,完成即消失) ---------- */
+/* 渐变式缩放渐入:从 scale(0.92)+opacity(0) 缩放到 scale(1)+opacity(1),缓动柔和 */
 .boot-hint{
   position:fixed;right:var(--space-4);bottom:var(--space-4);z-index:var(--z-toast);
   display:flex;align-items:center;gap:var(--space-2);
@@ -73,6 +74,20 @@
   background:var(--bg-surface);border:1px solid var(--composer-border);border-radius:var(--radius-m);
   box-shadow:var(--shadow-card-h);
   font-size:var(--font-caption);color:var(--text-2);
+  transform:scale(0.92);opacity:0;
+  animation: boot-fade-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+/* 渐出:隐藏时反向缩放淡出 */
+.boot-hint.hiding{
+  animation: boot-fade-out 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+@keyframes boot-fade-in{
+  from{transform:scale(0.92);opacity:0}
+  to{transform:scale(1);opacity:1}
+}
+@keyframes boot-fade-out{
+  from{transform:scale(1);opacity:1}
+  to{transform:scale(0.92);opacity:0}
 }
 .boot-spinner{
   width:calc(12px * var(--ui-scale));height:calc(12px * var(--ui-scale));flex:none;
@@ -80,4 +95,14 @@
   animation: boot-spin var(--motion-spin) linear infinite;
 }
 @keyframes boot-spin{to{transform:rotate(360deg)}}
+
+/* ---------- 主窗口内容启动渐变式缩放(整窗渐入) ---------- */
+/* 根容器从 scale(0.96)+opacity(0) 平滑渐入,避免冷启动突兀跳变 */
+:root.boot-anim .app-root{
+  animation: app-boot-zoom 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes app-boot-zoom{
+  from{transform:scale(0.96);opacity:0}
+  to{transform:scale(1);opacity:1}
+}
 

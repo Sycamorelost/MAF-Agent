@@ -18,6 +18,21 @@ export const REPORT_SECTIONS = [
   '## 附录',
 ];
 
+/**
+ * O 奖（outstanding）模板必备小节，用于 multi-task 链路题。
+ * 与中文九段兼容：Data Processing / Strengths / Weakness / Summary 是追加项。
+ */
+export const OUTSTANDING_SECTIONS = [
+  '## Summary',
+  '## Assumptions',
+  '## Notation',
+  '## Data Processing',
+  '## Sensitivity',
+  '## Strengths',
+  '## Weakness',
+  '## References',
+];
+
 const helper = `
 const REPORT_SECTIONS = ${JSON.stringify(REPORT_SECTIONS)};
 const readJson = (file) => JSON.parse(read(file));
@@ -66,6 +81,32 @@ const containsNumber = (text, expected, tolerance, label) => {
   assert.ok(
     numbers.some((value) => Math.abs(value - expected) <= tolerance),
     label + ' 未在报告正文中找到 ' + expected,
+  );
+};
+const OUTSTANDING_SECTIONS = ${JSON.stringify(OUTSTANDING_SECTIONS)};
+const requireOutstanding = (file) => {
+  const text = read(file);
+  for (const title of OUTSTANDING_SECTIONS) {
+    assert.ok(text.includes(title), 'O奖模板缺少小节: ' + title);
+  }
+  return text;
+};
+const checkSummarySheet = (text) => {
+  // 英文摘要：含 "In Question" 或 "In Task"、含数字、含 Keywords
+  assert.ok(/In (Question|Task)\\s*\\d/i.test(text), '摘要缺少 "In Question/Task N" 句式');
+  const numbers = (text.match(/-?\\d+(?:\\.\\d+)?/g) ?? []).map(Number);
+  assert.ok(numbers.length >= 3, '摘要至少应含 3 个定量数字，实际 ' + numbers.length);
+  assert.ok(/Keywords?\\s*:/i.test(text), '摘要缺少 Keywords 行');
+  const kwMatch = text.match(/Keywords?\\s*:\\s*(.+)/i);
+  assert.ok(kwMatch, 'Keywords 行后无内容');
+  const kws = kwMatch[1].split(/[,，;；]/).map((s) => s.trim()).filter((s) => s.length > 0);
+  assert.ok(kws.length >= 3, 'Keywords 至少 3 个，实际 ' + kws.length);
+};
+const checkComparisonTable = (text) => {
+  // 对比基准：正文出现对比关键词（MSE / RMSE / accuracy / baseline / 对比）
+  assert.ok(
+    /MSE|RMSE|accuracy|baseline|对比|基准/i.test(text),
+    '缺少模型对比基准（MSE/准确率/对比表）',
   );
 };
 `;

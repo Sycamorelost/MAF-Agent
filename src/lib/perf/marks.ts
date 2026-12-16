@@ -79,6 +79,10 @@ export const PERF_BUDGETS: readonly Budget[] = [
 /** 仅观测、§9.2 未设固定门槛的指标:仍需在性能面板可见,但不参与预算通过判定。 */
 export const OBSERVED_METRICS: readonly { key: string; label: string }[] = [
   { key: 'preview.load', label: '未缓存首预览(含 Office 解析)' },
+  { key: 'chat.first_token', label: 'chat 首 token 延迟' },
+  { key: 'task.first_token', label: 'task 首 token 延迟' },
+  { key: 'chat.token_total', label: 'chat 请求 token 总量' },
+  { key: 'task.token_total', label: 'task 请求 token 总量' },
 ];
 
 export interface BudgetResult {
